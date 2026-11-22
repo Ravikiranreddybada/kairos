@@ -1,0 +1,12 @@
+{
+  "id": "E-01",
+  "at": "2026-11-22T08:30:52+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_executors.py -q",
+      "exit": 1,
+      "tail": "    def __getattr__(self, key: Any) -> Any:\n        try:\n            return self._state[key]\n        except KeyError:\n            message = \"'{}' object has no attribute '{}'\"\n>           raise AttributeError(message.format(self.__class__.__name__, key))\nE           AttributeError: 'State' object has no attribute 'executors'\n\n.venv/lib/python3.14/site-packages/starlette/datastructures.py:699: AttributeError\n=========================== short test summary info ============================\nFAILED tests/integration/test_executors.py::test_sse_streams_node_events_then_result\nFAILED tests/integration/test_executors.py::test_health_stays_fast_while_agent_pool_is_full\nFAILED tests/integration/test_executors.py::test_saturated_agent_pool_returns_503_with_retry_after\nFAILED tests/integration/test_executors.py::test_stream_runs_in_the_agent_executor_not_the_default_pool\nFAILED tests/integration/test_executors.py::test_executors_are_separate_and_closed_on_shutdown"
+    }
+  ],
+  "all_failed_before_change": true
+}

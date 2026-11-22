@@ -7,17 +7,20 @@ All behaviour lives in the domain packages, reached through ``bootstrap``.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import math
+import threading
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, TypeVar
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -42,7 +45,7 @@ from kairos.api.security import (
     require_approver_key,
 )
 from kairos.bootstrap import System, build
-from kairos.config import get_settings
+from kairos.config import Settings, get_settings
 from kairos.decisions.ledger import LedgerError
 from kairos.forecasting.service import NotFound, NotReady
 from kairos.llm.client import LLMOverloaded
@@ -141,6 +144,71 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_security_headers)
 
 
+T = TypeVar("T")
+
+
+class Saturated(RuntimeError):
+    """A bounded executor has no free thread and no free queue slot. The API answers 503 + Retry-After."""
+
+    retry_after_s = 1.0
+
+
+class BoundedExecutor:
+    """ThreadPoolExecutor with a hard cap on running + waiting jobs, so overload fails fast instead of hanging.
+
+    One pool per kind of work (agent, query, train): a slow agent stream cannot starve a forecast query,
+    and training never competes with request handling (E-01).
+    """
+
+    def __init__(self, name: str, workers: int, queue: int) -> None:
+        self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"kairos-{name}")
+        self._limit = workers + queue
+        self._pending = 0
+        self._lock = threading.Lock()
+
+    def _done(self, _: Future[Any]) -> None:
+        with self._lock:
+            self._pending -= 1
+
+    def submit_raw(self, fn: Callable[..., T], *args: Any) -> Future[T]:
+        """Run ``fn`` on a pool thread with the caller's context vars (trace ids, OTel parent span)."""
+        with self._lock:
+            if self._pending >= self._limit:
+                raise Saturated("executor saturated")
+            self._pending += 1
+        try:
+            fut = self._pool.submit(contextvars.copy_context().run, fn, *args)
+        except BaseException:
+            with self._lock:
+                self._pending -= 1
+            raise
+        fut.add_done_callback(self._done)
+        return fut
+
+    async def run(self, fn: Callable[..., T], *args: Any) -> T:
+        return await asyncio.wrap_future(self.submit_raw(fn, *args))
+
+    def shutdown(self) -> None:
+        self._pool.shutdown(wait=False, cancel_futures=True)
+
+
+@dataclass
+class Executors:
+    agent: BoundedExecutor
+    query: BoundedExecutor
+    train: BoundedExecutor
+
+    @classmethod
+    def build(cls, s: Settings) -> Executors:
+        return cls(BoundedExecutor("agent", s.agent_executor_workers, s.agent_executor_queue),
+                   BoundedExecutor("query", s.query_executor_workers, s.query_executor_queue),
+                   BoundedExecutor("train", s.train_executor_workers, 0))
+
+    def shutdown(self) -> None:
+        for ex in (self.agent, self.query, self.train):
+            ex.shutdown()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
@@ -150,9 +218,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.system = build(settings)
     app.state.limiter = build_limiter(app.state.system.settings)
     app.state.training = asyncio.Lock()
+    app.state.executors = Executors.build(app.state.system.settings)
     if not hasattr(app.state, "idempotency"):  # tests may inject a store
         app.state.idempotency = build_store(settings)
     yield
+    app.state.executors.shutdown()
     if settings.otlp_endpoint:
         shutdown_otel()  # flush pending spans; tests with an injected exporter keep theirs
 
@@ -205,6 +275,12 @@ async def _not_found(_: Request, exc: NotFound) -> JSONResponse:
     return JSONResponse({"detail": str(exc).strip("'\"")}, status_code=404)
 
 
+@app.exception_handler(Saturated)
+async def _saturated(_: Request, exc: Saturated) -> JSONResponse:
+    return JSONResponse({"detail": "server busy: worker pool is full"}, status_code=503,
+                        headers={"Retry-After": str(max(1, math.ceil(exc.retry_after_s)))})
+
+
 @app.exception_handler(LLMOverloaded)
 async def _llm_overloaded(_: Request, exc: LLMOverloaded) -> JSONResponse:
     return JSONResponse({"detail": "server busy: too many chats waiting for the LLM"}, status_code=429,
@@ -219,6 +295,12 @@ async def _ledger_conflict(_: Request, exc: LedgerError) -> JSONResponse:
 def system(request: Request) -> System:
     sys_: System = request.app.state.system
     return sys_
+
+
+async def _query(request: Request, fn: Callable[..., T], *args: Any) -> T:
+    """Run a warehouse/forecast query on the query executor (bounded; 503 when full)."""
+    ex: Executors = request.app.state.executors
+    return await ex.query.run(fn, *args)
 
 
 # ---------------------------------------------------------------- health / ops
@@ -241,57 +323,61 @@ def metrics() -> PlainTextResponse:
 
 # ------------------------------------------------------------------ decisions
 @app.get("/v1/model", tags=["forecast"])
-def model_card(s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
-    return s.forecasts.model_card()
+async def model_card(request: Request, s: System = Depends(system), _: str = Depends(require_api_key)
+                     ) -> dict[str, Any]:
+    return await _query(request, s.forecasts.model_card)
 
 
 @app.get("/v1/forecast/{store_id}/{sku_id}", tags=["forecast"])
-def forecast(store_id: str, sku_id: str, horizon_days: int = Query(28, ge=1, le=28),
-             s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
-    return s.forecasts.forecast(store_id.upper(), sku_id.upper(), horizon_days)
+async def forecast(request: Request, store_id: str, sku_id: str, horizon_days: int = Query(28, ge=1, le=28),
+                   s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
+    return await _query(request, s.forecasts.forecast, store_id.upper(), sku_id.upper(), horizon_days)
 
 
 @app.get("/v1/forecast/{store_id}/{sku_id}/explain", tags=["forecast"])
-def explain(store_id: str, sku_id: str, horizon_days: int = Query(28, ge=1, le=28),
-            s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
-    return s.forecasts.explain(store_id.upper(), sku_id.upper(), horizon_days)
+async def explain(request: Request, store_id: str, sku_id: str, horizon_days: int = Query(28, ge=1, le=28),
+                  s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
+    return await _query(request, s.forecasts.explain, store_id.upper(), sku_id.upper(), horizon_days)
 
 
 @app.get("/v1/inventory/worklist/{store_id}", tags=["inventory"])
-def worklist(store_id: str, service_level: float = Query(0.95, ge=0.5, lt=1.0), top_k: int = Query(10, ge=1, le=50),
-             s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
-    return s.forecasts.reorder_worklist(store_id.upper(), service_level, top_k)
+async def worklist(request: Request, store_id: str, service_level: float = Query(0.95, ge=0.5, lt=1.0),
+                   top_k: int = Query(10, ge=1, le=50), s: System = Depends(system),
+                   _: str = Depends(require_api_key)) -> dict[str, Any]:
+    return await _query(request, s.forecasts.reorder_worklist, store_id.upper(), service_level, top_k)
 
 
 @app.post("/v1/inventory/policy", tags=["inventory"])
-def inventory_policy(req: PolicyRequest, s: System = Depends(system), _: str = Depends(require_api_key)
-                     ) -> dict[str, Any]:
-    return s.forecasts.inventory_policy(req.store_id, req.sku_id, req.service_level, req.lead_time_override_days)
+async def inventory_policy(request: Request, req: PolicyRequest, s: System = Depends(system),
+                           _: str = Depends(require_api_key)) -> dict[str, Any]:
+    return await _query(request, s.forecasts.inventory_policy, req.store_id, req.sku_id, req.service_level,
+                        req.lead_time_override_days)
 
 
 @app.post("/v1/whatif/promo", tags=["forecast"])
-def what_if(req: WhatIfRequest, s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
-    return s.forecasts.what_if_promo(req.store_id, req.sku_id, req.start_date, req.days)
+async def what_if(request: Request, req: WhatIfRequest, s: System = Depends(system),
+                  _: str = Depends(require_api_key)) -> dict[str, Any]:
+    return await _query(request, s.forecasts.what_if_promo, req.store_id, req.sku_id, req.start_date, req.days)
 
 
 @app.post("/v1/inventory/stress-test", tags=["inventory"])
-def stress_test(req: StressRequest, s: System = Depends(system), _: str = Depends(require_api_key)
-                ) -> dict[str, Any]:
-    return s.forecasts.stress_test(req.store_id, req.sku_id, req.service_level, req.lead_time_delay_days,
-                                   req.demand_shock_pct)
+async def stress_test(request: Request, req: StressRequest, s: System = Depends(system),
+                      _: str = Depends(require_api_key)) -> dict[str, Any]:
+    return await _query(request, s.forecasts.stress_test, req.store_id, req.sku_id, req.service_level,
+                        req.lead_time_delay_days, req.demand_shock_pct)
 
 
 @app.get("/v1/inventory/network/{sku_id}", tags=["inventory"])
-def network(sku_id: str, service_level: float = Query(0.95, ge=0.5, lt=1.0),
-            dc_to_store_days: float | None = Query(None, gt=0, le=14),
-            s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
-    return s.forecasts.network_pooling(sku_id.upper(), service_level, dc_to_store_days)
+async def network(request: Request, sku_id: str, service_level: float = Query(0.95, ge=0.5, lt=1.0),
+                  dc_to_store_days: float | None = Query(None, gt=0, le=14),
+                  s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
+    return await _query(request, s.forecasts.network_pooling, sku_id.upper(), service_level, dc_to_store_days)
 
 
 @app.get("/v1/model/health", tags=["forecast"])
-def model_health(top_k: int = Query(5, ge=1, le=50), s: System = Depends(system),
-                 _: str = Depends(require_api_key)) -> dict[str, Any]:
-    return s.forecasts.model_health(top_k)
+async def model_health(request: Request, top_k: int = Query(5, ge=1, le=50), s: System = Depends(system),
+                       _: str = Depends(require_api_key)) -> dict[str, Any]:
+    return await _query(request, s.forecasts.model_health, top_k)
 
 
 # ------------------------------------------------------------- decisions (HITL)
@@ -353,12 +439,15 @@ def verify_audit(s: System = Depends(system), _: str = Depends(require_api_key))
 
 
 @app.get("/v1/anomalies", tags=["anomaly"])
-def anomalies(store_id: str | None = None, sku_id: str | None = None, limit: int = Query(20, ge=1, le=200),
-              threshold: float = Query(5.0, ge=2.0, le=20.0), s: System = Depends(system),
-              _: str = Depends(require_api_key)) -> dict[str, Any]:
-    flags = detect(s.wh.sales(store_id, sku_id), DetectorConfig(threshold=threshold)).head(limit)
-    flags["date"] = flags["date"].dt.date.astype(str)
-    return {"count": len(flags), "anomalies": json.loads(flags.round(3).to_json(orient="records"))}
+async def anomalies(request: Request, store_id: str | None = None, sku_id: str | None = None,
+                    limit: int = Query(20, ge=1, le=200), threshold: float = Query(5.0, ge=2.0, le=20.0),
+                    s: System = Depends(system), _: str = Depends(require_api_key)) -> dict[str, Any]:
+    def work() -> dict[str, Any]:
+        flags = detect(s.wh.sales(store_id, sku_id), DetectorConfig(threshold=threshold)).head(limit)
+        flags["date"] = flags["date"].dt.date.astype(str)
+        return {"count": len(flags), "anomalies": json.loads(flags.round(3).to_json(orient="records"))}
+
+    return await _query(request, work)
 
 
 # --------------------------------------------------------------------- agent
@@ -374,12 +463,48 @@ async def chat(req: ChatRequest, s: System = Depends(system), _: str = Depends(r
 
 
 @app.post("/v1/agent/chat/stream", tags=["agent"])
-async def chat_stream(req: ChatRequest, s: System = Depends(system), _: str = Depends(require_api_key)
-                      ) -> StreamingResponse:
-    """Server-sent events: one event per graph step, then the final result."""
-    def events() -> Any:
-        for ev in s.copilot.stream(req.message, req.session_id):
-            yield f"event: {ev['event']}\ndata: {json.dumps(ev, default=str)}\n\n"
+async def chat_stream(request: Request, req: ChatRequest, s: System = Depends(system),
+                      _: str = Depends(require_api_key)) -> StreamingResponse:
+    """Server-sent events: one event per graph step, then the final result.
+
+    The sync generator runs on the agent executor; events cross to the event loop through a queue, so the
+    loop never blocks. A full agent pool fails here, before the response starts, with 503 (E-01).
+    """
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[Any] = asyncio.Queue()
+    stop = threading.Event()  # set when the client goes away; the producer stops at the next event
+    end = object()
+
+    def put(item: Any) -> None:
+        try:
+            loop.call_soon_threadsafe(queue.put_nowait, item)
+        except RuntimeError:  # loop already closed (shutdown)
+            stop.set()
+
+    def produce() -> None:
+        try:
+            for ev in s.copilot.stream(req.message, req.session_id):
+                if stop.is_set():
+                    return
+                put(ev)
+        except Exception as e:  # reported to the client as an SSE error event
+            put(e)
+        finally:
+            put(end)
+
+    ex: Executors = request.app.state.executors
+    ex.agent.submit_raw(produce)
+
+    async def events() -> AsyncIterator[str]:
+        try:
+            while (item := await queue.get()) is not end:
+                if isinstance(item, Exception):
+                    err = {"event": "error", "detail": type(item).__name__}
+                    yield f"event: error\ndata: {json.dumps(err)}\n\n"
+                    break
+                yield f"event: {item['event']}\ndata: {json.dumps(item, default=str)}\n\n"
+        finally:
+            stop.set()
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -398,7 +523,7 @@ async def trigger_train(request: Request, background: BackgroundTasks, s: System
         from kairos.forecasting.pipeline import train
 
         try:
-            await run_in_threadpool(train, s.wh, s.settings)
+            await request.app.state.executors.train.run(train, s.wh, s.settings)
         finally:
             lock.release()
 
@@ -417,7 +542,7 @@ async def trigger_rollback(request: Request, s: System = Depends(system), _: str
         raise HTTPException(409, "training running; roll back after it finishes")
     async with lock:
         try:
-            champion = await run_in_threadpool(rollback, s.wh, s.settings)
+            champion = await request.app.state.executors.train.run(rollback, s.wh, s.settings)
         except (RuntimeError, FileNotFoundError) as e:
             raise HTTPException(409, str(e)) from e
     return {"champion": champion}

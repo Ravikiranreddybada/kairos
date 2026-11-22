@@ -4,7 +4,7 @@ title: Dedicated bounded executors; async SSE streaming
 priority: P1
 phase: 1
 source: MD §3 (extra)
-status: TODO
+status: DONE
 depends_on: [P0-04]
 effort: 2d
 adr: none

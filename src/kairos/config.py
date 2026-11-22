@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     # --- Optional production backends (ADR-0023) ---------------------------
     warehouse_backend: Literal["duckdb", "postgres"] = Field(
         "duckdb", description="serving warehouse; postgres needs KAIROS_PG_DSN (ADR-0024)")
+    redis_url: str | None = Field(None, description="Redis URL; None keeps in-process state")
+    cache_backend: Literal["memory", "redis"] = Field(
+        "memory", description="semantic answer cache backend (redis needs KAIROS_REDIS_URL)")
+    cache_ttl_s: float = 3600.0
+    cache_max_per_scope: int = Field(200, description="Redis lookup scans at most this many entries")
     pg_dsn: str | None = Field(None, description="Postgres DSN; None keeps DuckDB/SQLite defaults")
 
     # --- Forecasting --------------------------------------------------------
@@ -86,6 +91,12 @@ class Settings(BaseSettings):
         description="maximum HTTP header bytes; configure the ASGI server or ingress to the same value",
     )
     flags: dict[str, bool | int | float | dict[str, Any]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _redis_needs_url(self) -> Settings:
+        if self.cache_backend == "redis" and not self.redis_url:
+            raise ValueError("KAIROS_CACHE_BACKEND=redis needs KAIROS_REDIS_URL")
+        return self
 
     @model_validator(mode="after")
     def _postgres_needs_dsn(self) -> Settings:

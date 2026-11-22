@@ -4,7 +4,7 @@ title: Shared semantic cache (Redis, TTL, versioned keys)
 priority: P0
 phase: 1
 source: PDF P0#3, P1#2; MD §2
-status: TODO
+status: DONE
 depends_on: [P0-17]
 effort: 2d
 adr: none

@@ -23,7 +23,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -36,6 +36,14 @@ _ENTITY = re.compile(r"\b(?:S\d{2}|SKU\d{3}|SUP\d{2}|20\d{2}-\d{2}-\d{2}|\d+(?:\
 def entities(question: str) -> frozenset[str]:
     """Ids, dates and numbers in a question: the parts that must match exactly for a cache hit."""
     return frozenset(m.upper() for m in _ENTITY.findall(question))
+
+
+class CacheBackend(Protocol):
+    """What the agent graph needs from an answer cache (memory or Redis)."""
+
+    def get(self, question: str, data_version: str, scope: str = "") -> dict[str, Any] | None: ...
+
+    def put(self, question: str, data_version: str, payload: dict[str, Any], scope: str = "") -> None: ...
 
 
 @dataclass

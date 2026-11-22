@@ -76,6 +76,15 @@ def build(settings: Settings | None = None, llm: LLMClient | None = None, wh: Wa
     ctx = ToolContext(wh=sql_wh, forecasts=forecasts, index=index, sql_timeout_s=settings.sql_timeout_s,
                       ledger=ledger, tree=DocTree.from_dir())
     memory = Memory(settings.memory_path if settings.env != "test" else ":memory:")
-    cache = SemanticCache(embedder, settings.semantic_cache_threshold) if use_cache else None
+    cache: SemanticCache | None = None
+    if use_cache and settings.cache_backend == "redis":
+        from kairos.infra.redis import make_redis
+        from kairos.llm.redis_cache import RedisSemanticCache
+
+        assert settings.redis_url is not None
+        cache = RedisSemanticCache(embedder, make_redis(settings.redis_url), settings.semantic_cache_threshold,
+                                   ttl_s=settings.cache_ttl_s, max_per_scope=settings.cache_max_per_scope)
+    elif use_cache:
+        cache = SemanticCache(embedder, settings.semantic_cache_threshold, ttl_s=settings.cache_ttl_s)
     copilot = Copilot(ctx, llm or build_client(settings), settings, memory=memory, cache=cache)
     return System(settings, wh, forecasts, index, ctx, copilot)

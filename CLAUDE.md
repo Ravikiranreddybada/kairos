@@ -4,6 +4,10 @@ Kairos = supply-chain decision platform: probabilistic forecasting → inventory
 policy → grounded LangGraph copilot, exposed over REST and MCP. Deep docs live
 in `docs/` (start at `docs/README.md`); decisions in `docs/05-decisions/`.
 
+**Production-readiness plan:** `docs/10-production-readiness/` (66 tasks, roadmap, verifier `scripts/taskctl.py`).
+Codex reads `AGENTS.md` (same invariants as below plus the work protocol). Work one task at a time and finish
+with `python3 scripts/taskctl.py verify <ID>`. Do not mark a task done any other way.
+
 ## Commands
 
 ```bash

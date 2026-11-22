@@ -50,6 +50,10 @@ gantt
 
 ## Next (prioritised backlog)
 
+> Superseded for production work by [10-production-readiness](../10-production-readiness/README.md) (2026-11-22 audit, 66 tasks).
+> Mapping: item 1 -> P0-16, P0-01; item 2 -> P2-04; item 3 -> P0-02, E-06; item 4 -> P3-03; item 5 -> P3-04, P2-09; item 6 -> P3-05.
+> The list below is kept as the original product backlog.
+
 1. **Real data connector** (Snowflake/Postgres) behind `Warehouse`; dbt models for the facts.
 2. **Log served forecasts** so realised accuracy (WAPE by week and segment) is measured, not only backtested.
 3. **ERP hand-off** for approved proposals (outbox table + idempotent push), Postgres ledger for many replicas.

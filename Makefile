@@ -1,7 +1,7 @@
 PY ?= .venv/bin/python
 BIN = .venv/bin
 
-.PHONY: setup seed train serve ask eval test lint type check docker up down mcp clean
+.PHONY: setup seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean
 
 setup:            ## create venv + install everything
 	python3 -m venv .venv && $(BIN)/pip install -U pip && $(BIN)/pip install -e ".[dev,mcp,llm]"
@@ -34,6 +34,12 @@ type:
 	$(BIN)/mypy src
 
 check: lint type test eval   ## everything CI runs
+
+plan-audit:       ## production-readiness plan: files consistent, no false DONE
+	python3 scripts/taskctl.py audit
+
+plan-board:       ## production-readiness plan: refresh docs/10-production-readiness/STATUS.md
+	python3 scripts/taskctl.py board
 
 docker:
 	docker build -t kairos:local .

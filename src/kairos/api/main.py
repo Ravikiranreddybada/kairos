@@ -101,6 +101,31 @@ class RequestBodyLimitMiddleware:
             await self._reject(scope, receive, send)
 
 
+class SecurityHeadersMiddleware:
+    """Attach browser security headers to every production HTTP response."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["app"].state.system.settings.env != "prod":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_security_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                headers.extend([
+                    (b"strict-transport-security", b"max-age=31536000; includeSubDomains"),
+                    (b"x-content-type-options", b"nosniff"),
+                    (b"referrer-policy", b"no-referrer"),
+                ])
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_security_headers)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
@@ -140,6 +165,7 @@ async def observe(request: Request, call_next: Any) -> Any:
 
 
 app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=get_settings().max_body_bytes)
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 @app.exception_handler(NotReady)

@@ -4,7 +4,7 @@ title: TLS ingress, cert-manager, HSTS
 priority: P0
 phase: 1
 source: PDF P0#10
-status: TODO
+status: DONE
 depends_on: []
 effort: 1d
 adr: none
@@ -67,8 +67,8 @@ Extra checks: `.venv/bin/python -c "import yaml;k={d['kind'] for d in yaml.safe_
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+commit: NOT RUN (the task commit is created immediately after this evidence block)
+taskctl red:    Red check ok: the new tests fail before the change. Now write the code.
+taskctl verify: VERIFY PASSED -> docs/10-production-readiness/evidence/P0-10.evidence.json
+git diff --stat base..HEAD: 9 files changed, 194 insertions(+), 3 deletions(-)
 ```

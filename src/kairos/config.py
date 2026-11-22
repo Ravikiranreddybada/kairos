@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     redis_url: str | None = Field(None, description="Redis URL; None keeps in-process state")
     cache_backend: Literal["memory", "redis"] = Field(
         "memory", description="semantic answer cache backend (redis needs KAIROS_REDIS_URL)")
+    idempotency_backend: Literal["memory", "redis", "postgres"] = Field(
+        "memory", description="store for the Idempotency-Key header (redis needs redis_url, postgres pg_dsn)")
+    idempotency_ttl_s: float = 86400.0
     cache_ttl_s: float = 3600.0
     cache_max_per_scope: int = Field(200, description="Redis lookup scans at most this many entries")
     pg_dsn: str | None = Field(None, description="Postgres DSN; None keeps DuckDB/SQLite defaults")
@@ -96,6 +99,14 @@ class Settings(BaseSettings):
     def _redis_needs_url(self) -> Settings:
         if self.cache_backend == "redis" and not self.redis_url:
             raise ValueError("KAIROS_CACHE_BACKEND=redis needs KAIROS_REDIS_URL")
+        return self
+
+    @model_validator(mode="after")
+    def _idempotency_backend_needs_url(self) -> Settings:
+        if self.idempotency_backend == "redis" and not self.redis_url:
+            raise ValueError("KAIROS_IDEMPOTENCY_BACKEND=redis needs KAIROS_REDIS_URL")
+        if self.idempotency_backend == "postgres" and not self.pg_dsn:
+            raise ValueError("KAIROS_IDEMPOTENCY_BACKEND=postgres needs KAIROS_PG_DSN")
         return self
 
     @model_validator(mode="after")

@@ -1,0 +1,42 @@
+{
+  "id": "P0-13",
+  "at": "2026-11-22T07:58:40+00:00",
+  "base": "b199e12bc04b8f77a025e2acc4082cf83f122821",
+  "head": "b199e12bc04b8f77a025e2acc4082cf83f122821",
+  "fingerprint": "2da35ba582737d876dd3bc33cb0b8f4c1d08e0d41b617c9285fd9b2eafff4723",
+  "quick": false,
+  "changed_files": [
+    "migrations/versions/0002_idempotency.py",
+    "src/kairos/api/idempotency.py",
+    "src/kairos/api/main.py",
+    "src/kairos/config.py",
+    "tests/integration/test_idempotency.py",
+    "tests/service/test_idempotency_redis.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 162.0985,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_idempotency.py -q",
+      "exit": 0,
+      "tail": ".........                                                                [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_idempotency_redis.py -q",
+      "exit": 0,
+      "tail": ".................                                                        [100%]"
+    },
+    {
+      "cmd": "grep -c 'Idempotency' src/kairos/api/main.py | grep -qv '^0$'",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "7d3ebfccc4d2404d90ee543d15d14c6120c12d37699204f9d17fc2e48a44467f"
+}

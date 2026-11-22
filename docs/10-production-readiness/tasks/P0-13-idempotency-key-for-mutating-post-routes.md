@@ -4,7 +4,7 @@ title: Idempotency-Key for mutating POST routes
 priority: P0
 phase: 1
 source: PDF P0#13
-status: TODO
+status: DONE
 depends_on: [P0-03, P0-01]
 effort: 2d
 adr: none

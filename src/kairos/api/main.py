@@ -22,6 +22,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kairos import __version__
 from kairos.anomaly.detector import DetectorConfig, detect
+from kairos.api.idempotency import IdempotentRoute, build_store
 from kairos.api.schemas import (
     ChatRequest,
     ChatResponse,
@@ -147,6 +148,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.system = build(settings)
     app.state.limiter = TokenBucket(app.state.system.settings.rate_limit_per_min)
     app.state.training = asyncio.Lock()
+    if not hasattr(app.state, "idempotency"):  # tests may inject a store
+        app.state.idempotency = build_store(settings)
     yield
     if settings.otlp_endpoint:
         shutdown_otel()  # flush pending spans; tests with an injected exporter keep theirs
@@ -154,6 +157,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Kairos", version=__version__, lifespan=lifespan,
               description="Supply-chain decision intelligence: forecasts, inventory policy and a grounded copilot.")
+app.router.route_class = IdempotentRoute  # honours the Idempotency-Key header on POST routes
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,

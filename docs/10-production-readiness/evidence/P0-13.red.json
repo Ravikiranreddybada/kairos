@@ -1,0 +1,17 @@
+{
+  "id": "P0-13",
+  "at": "2026-11-22T07:55:16+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_idempotency.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n____________ ERROR collecting tests/integration/test_idempotency.py ____________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/integration/test_idempotency.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/integration/test_idempotency.py:13: in <module>\n    from kairos.api.idempotency import IdempotencyStore, IdempotentRoute, MemoryIdempotencyStore\nE   ModuleNotFoundError: No module named 'kairos.api.idempotency'\n=========================== short test summary info ============================\nERROR tests/integration/test_idempotency.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_idempotency_redis.py -q",
+      "exit": 4,
+      "tail": "ERROR: file or directory not found: tests/service/test_idempotency_redis.py"
+    }
+  ],
+  "all_failed_before_change": true
+}

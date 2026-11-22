@@ -4,7 +4,7 @@ title: Async LLM client, bounded concurrency, request timeouts
 priority: P0
 phase: 1
 source: PDF P0#4; MD §3
-status: TODO
+status: DONE
 depends_on: [E-05]
 effort: 3d
 adr: required: async agent path

@@ -30,3 +30,4 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0023](0023-optional-production-backends-and-migrations.md) | Optional production backends (Postgres, Redis, S3) and Alembic migrations | Accepted |
 | [0024](0024-postgres-serving-warehouse.md) | Postgres serving warehouse behind the Warehouse seam | Accepted |
 | [0025](0025-shared-state-stores.md) | Shared state stores: Postgres ledger and memory, S3 model registry | Accepted |
+| [0026](0026-async-agent-path.md) | Async agent path: async LLM client, bounded concurrency, request deadline | Accepted |

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -44,6 +45,7 @@ from kairos.bootstrap import System, build
 from kairos.config import get_settings
 from kairos.decisions.ledger import LedgerError
 from kairos.forecasting.service import NotFound, NotReady
+from kairos.llm.client import LLMOverloaded
 from kairos.observability import (
     HTTP_LATENCY,
     configure_logging,
@@ -203,6 +205,12 @@ async def _not_found(_: Request, exc: NotFound) -> JSONResponse:
     return JSONResponse({"detail": str(exc).strip("'\"")}, status_code=404)
 
 
+@app.exception_handler(LLMOverloaded)
+async def _llm_overloaded(_: Request, exc: LLMOverloaded) -> JSONResponse:
+    return JSONResponse({"detail": "server busy: too many chats waiting for the LLM"}, status_code=429,
+                        headers={"Retry-After": str(max(1, math.ceil(exc.retry_after_s)))})
+
+
 @app.exception_handler(LedgerError)
 async def _ledger_conflict(_: Request, exc: LedgerError) -> JSONResponse:
     return JSONResponse({"detail": str(exc).strip("'\"")}, status_code=409)
@@ -215,7 +223,7 @@ def system(request: Request) -> System:
 
 # ---------------------------------------------------------------- health / ops
 @app.get("/healthz", tags=["ops"])
-def healthz() -> dict[str, str]:
+async def healthz() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
 
 
@@ -356,8 +364,12 @@ def anomalies(store_id: str | None = None, sku_id: str | None = None, limit: int
 # --------------------------------------------------------------------- agent
 @app.post("/v1/agent/chat", response_model=ChatResponse, tags=["agent"])
 async def chat(req: ChatRequest, s: System = Depends(system), _: str = Depends(require_api_key)) -> ChatResponse:
-    # The graph is sync (LLM + DuckDB calls); run it off the event loop.
-    res = await run_in_threadpool(s.copilot.ask, req.message, req.session_id)
+    # The LLM wait is async (no thread held); tools run in LangGraph's executor. Hard deadline below.
+    try:
+        async with asyncio.timeout(s.settings.request_timeout_s):
+            res = await s.copilot.aask(req.message, req.session_id)
+    except TimeoutError:
+        raise HTTPException(504, f"chat exceeded the {s.settings.request_timeout_s:g}s deadline") from None
     return ChatResponse(**{k: v for k, v in res.to_dict().items() if k in ChatResponse.model_fields})
 
 

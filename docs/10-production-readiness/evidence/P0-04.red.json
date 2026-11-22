@@ -1,0 +1,12 @@
+{
+  "id": "P0-04",
+  "at": "2026-11-22T08:11:32+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_async_chat.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n____________ ERROR collecting tests/integration/test_async_chat.py _____________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/integration/test_async_chat.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/integration/test_async_chat.py:13: in <module>\n    from kairos.llm.client import FakeLLM, LLMGate, LLMOverloaded\nE   ImportError: cannot import name 'LLMGate' from 'kairos.llm.client' (/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/src/kairos/llm/client.py)\n=========================== short test summary info ============================\nERROR tests/integration/test_async_chat.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

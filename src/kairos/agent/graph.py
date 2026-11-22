@@ -31,6 +31,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
+from langchain_core.runnables import RunnableLambda
 from langgraph.graph import END, START, StateGraph
 
 from kairos.agent.memory import Memory
@@ -38,7 +39,7 @@ from kairos.agent.tools import ToolContext, execute, tool_definitions
 from kairos.config import Settings
 from kairos.flags import FlagSet
 from kairos.llm.cache import SemanticCache
-from kairos.llm.client import FakeLLM, LLMClient, LLMUnavailable, Tier, Usage
+from kairos.llm.client import FakeLLM, LLMClient, LLMGate, LLMResponse, LLMUnavailable, Tier, Usage
 from kairos.llm.guardrails import looks_like_injection, numeric_grounding, redact_pii
 from kairos.observability import current_trace_id, get_logger, new_trace_id, span, trace
 
@@ -81,6 +82,9 @@ def route_tier(question: str) -> Tier:
     return "fast"
 
 
+Status = Literal["ok", "blocked", "cached", "degraded", "budget_exhausted"]
+
+
 class AgentState(TypedDict, total=False):
     session_id: str
     question: str
@@ -94,7 +98,7 @@ class AgentState(TypedDict, total=False):
     citations: list[str]
     grounding: dict[str, Any]
     revisions: int
-    status: Literal["ok", "blocked", "cached", "degraded", "budget_exhausted"]
+    status: Status
     pending_calls: list[dict[str, Any]]
     revise: bool
     cached_payload: dict[str, Any] | None
@@ -131,6 +135,7 @@ class Copilot:
         self.cache = cache
         self.flags = FlagSet(settings.flags)
         self.tools = tool_definitions()
+        self.gate = LLMGate(settings.llm_max_concurrency, settings.llm_max_queue, settings.llm_retry_after_s)
         self._fallback = FakeLLM()  # deterministic summariser for graceful degradation
         self.graph = self._build()
 
@@ -180,7 +185,7 @@ class Copilot:
     def _over_budget(self, s: AgentState) -> bool:
         return s["steps"] >= self.settings.agent_max_steps or sum(s["usage"].values()) >= self.settings.agent_token_budget
 
-    def _llm(self, s: AgentState) -> AgentState:
+    def _llm_inputs(self, s: AgentState) -> tuple[list[dict[str, Any]], list[dict[str, Any]], Status]:
         messages = list(s["messages"])
         tools = tool_definitions(self._session_ctx(s).enabled_tools)
         status = s["status"]
@@ -189,14 +194,16 @@ class Copilot:
             tools, status = [], "budget_exhausted"
             messages.append({"role": "user", "content": [{"type": "text", "text":
                              "Step budget reached. Answer now using only the tool results above."}]})
-        with span("llm.call", tier=s["tier"], step=s["steps"]) as rec:
-            try:
-                resp = self.llm.complete(tier=s["tier"], system=SYSTEM_PROMPT, messages=messages, tools=tools)
-            except LLMUnavailable as e:
-                rec["degraded"] = str(e)
-                return self._degrade(s)
-            rec.update(model=resp.model, in_tok=resp.usage.input_tokens, out_tok=resp.usage.output_tokens,
-                       cache_read=resp.usage.cache_read_tokens, cost_usd=round(resp.cost_usd, 6))
+        return messages, tools, status
+
+    @staticmethod
+    def _llm_record(rec: dict[str, Any], resp: LLMResponse) -> None:
+        rec.update(model=resp.model, in_tok=resp.usage.input_tokens, out_tok=resp.usage.output_tokens,
+                   cache_read=resp.usage.cache_read_tokens, cost_usd=round(resp.cost_usd, 6))
+
+    @staticmethod
+    def _llm_state(s: AgentState, resp: LLMResponse, messages: list[dict[str, Any]],
+                   tools: list[dict[str, Any]], status: Status) -> AgentState:
         usage = Usage(**s["usage"]) if s["usage"] else Usage()
         usage += resp.usage
         messages.append({"role": "assistant", "content": resp.assistant_content})
@@ -210,6 +217,32 @@ class Copilot:
             "status": status,
             "revise": False,
         }
+
+    def _llm(self, s: AgentState) -> AgentState:
+        """Sync node: CLI, tests, SSE stream. The API path uses ``_allm``."""
+        messages, tools, status = self._llm_inputs(s)
+        with span("llm.call", tier=s["tier"], step=s["steps"]) as rec:
+            try:
+                resp = self.llm.complete(tier=s["tier"], system=SYSTEM_PROMPT, messages=messages, tools=tools)
+            except LLMUnavailable as e:
+                rec["degraded"] = str(e)
+                return self._degrade(s)
+            self._llm_record(rec, resp)
+        return self._llm_state(s, resp, messages, tools, status)
+
+    async def _allm(self, s: AgentState) -> AgentState:
+        """Async node: the LLM wait does not hold a thread. ``LLMOverloaded`` propagates (API: 429)."""
+        messages, tools, status = self._llm_inputs(s)
+        with span("llm.call", tier=s["tier"], step=s["steps"]) as rec:
+            try:
+                async with self.gate.slot():
+                    resp = await self.llm.acomplete(tier=s["tier"], system=SYSTEM_PROMPT, messages=messages,
+                                                    tools=tools)
+            except LLMUnavailable as e:
+                rec["degraded"] = str(e)
+                return self._degrade(s)
+            self._llm_record(rec, resp)
+        return self._llm_state(s, resp, messages, tools, status)
 
     def _degrade(self, s: AgentState) -> AgentState:
         """Provider outage: answer deterministically from tool evidence already gathered."""
@@ -295,7 +328,7 @@ class Copilot:
     def _build(self) -> Any:
         g = StateGraph(AgentState)
         for name, fn in [("guard", self._guard), ("cache", self._cache_lookup), ("route", self._route),
-                         ("llm", self._llm), ("tools", self._tools), ("verify", self._verify),
+                         ("llm", RunnableLambda(self._llm, afunc=self._allm)), ("tools", self._tools), ("verify", self._verify),
                          ("finalize", self._finalize)]:
             g.add_node(name, fn)  # type: ignore[call-overload]
         g.add_edge(START, "guard")
@@ -314,6 +347,17 @@ class Copilot:
         flag_state = self.flags.state(tenant=session_id, user=session_id)
         with trace(current_trace_id()) as tid, span("agent.ask", session=session_id, flags=flag_state):
             state: AgentState = self.graph.invoke(
+                {"session_id": session_id, "question": question.strip(), "status": "ok", "tool_log": []},
+                {"recursion_limit": 4 * self.settings.agent_max_steps + 10},
+            )
+            return self._finish(state, question, session_id, start, tid)
+
+    async def aask(self, question: str, session_id: str = "default") -> AgentResult:
+        """Async twin of ``ask``: the LLM node awaits the provider, the other nodes run in LangGraph's executor."""
+        start = time.perf_counter()
+        flag_state = self.flags.state(tenant=session_id, user=session_id)
+        with trace(current_trace_id()) as tid, span("agent.ask", session=session_id, flags=flag_state):
+            state: AgentState = await self.graph.ainvoke(
                 {"session_id": session_id, "question": question.strip(), "status": "ok", "tool_log": []},
                 {"recursion_limit": 4 * self.settings.agent_max_steps + 10},
             )

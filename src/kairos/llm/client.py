@@ -15,11 +15,14 @@ blocks). The agent never imports a provider SDK; it depends on ``LLMClient``.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, NoReturn, Protocol
 
 from kairos.config import Settings
 from kairos.observability import LLM_COST, LLM_LATENCY, LLM_TOKENS, get_logger
@@ -34,6 +37,42 @@ class LLMUnavailable(RuntimeError):
 
 class LLMBadRequest(RuntimeError):
     """Our request was invalid. Not retryable; indicates a bug."""
+
+
+class LLMOverloaded(RuntimeError):
+    """All LLM slots are busy and the wait queue is full. The API answers 429 + Retry-After."""
+
+    def __init__(self, retry_after_s: float = 1.0) -> None:
+        super().__init__("LLM capacity exhausted; try again shortly")
+        self.retry_after_s = retry_after_s
+
+
+class LLMGate:
+    """Caps concurrent LLM calls (``max_concurrency``) and the number waiting for a slot (``max_queue``).
+
+    asyncio-only. One instance per process; it is the back-pressure that keeps slow LLM calls
+    from piling up without limit (ADR-0026).
+    """
+
+    def __init__(self, max_concurrency: int, max_queue: int, retry_after_s: float = 1.0) -> None:
+        self._sem = asyncio.Semaphore(max_concurrency)
+        self.max_queue = max_queue
+        self.retry_after_s = retry_after_s
+        self._waiting = 0
+
+    @asynccontextmanager
+    async def slot(self) -> AsyncIterator[None]:
+        if self._sem.locked() and self._waiting >= self.max_queue:
+            raise LLMOverloaded(self.retry_after_s)
+        self._waiting += 1
+        try:
+            await self._sem.acquire()
+        finally:
+            self._waiting -= 1
+        try:
+            yield
+        finally:
+            self._sem.release()
 
 
 @dataclass
@@ -87,6 +126,16 @@ class LLMClient(Protocol):
         max_tokens: int = 16000,
     ) -> LLMResponse: ...
 
+    async def acomplete(
+        self,
+        *,
+        tier: Tier,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int = 16000,
+    ) -> LLMResponse: ...
+
 
 def _cost(usage: Usage, price: tuple[float, float]) -> float:
     pin, pout = price
@@ -115,17 +164,11 @@ class AnthropicClient:
         if settings.anthropic_api_key:
             kwargs["api_key"] = settings.anthropic_api_key
         self.client = anthropic.Anthropic(**kwargs)
+        self.aclient = anthropic.AsyncAnthropic(**kwargs)  # the serving path (ADR-0026)
         self.settings = settings
 
-    def complete(
-        self,
-        *,
-        tier: Tier,
-        system: str,
-        messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]],
-        max_tokens: int = 16000,
-    ) -> LLMResponse:
+    def _params(self, tier: Tier, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
+                max_tokens: int) -> tuple[dict[str, Any], tuple[float, float]]:
         s = self.settings
         model = s.llm_strong_model if tier == "strong" else s.llm_fast_model
         effort = s.llm_strong_effort if tier == "strong" else s.llm_fast_effort
@@ -145,25 +188,27 @@ class AnthropicClient:
             # On a policy decline the API re-runs on a fallback model in the same call.
             params["betas"] = ["server-side-fallback-2026-07-01"]
             params["fallbacks"] = "default"
+        return params, price
 
+    def _raise_mapped(self, e: Exception) -> NoReturn:
         a = self._anthropic
-        start = time.perf_counter()
-        try:
-            resp = self.client.beta.messages.create(**params)
-        except a.BadRequestError as e:
+        if isinstance(e, a.BadRequestError):
             raise LLMBadRequest(str(e)) from e
-        except (a.AuthenticationError, a.PermissionDeniedError) as e:
+        if isinstance(e, (a.AuthenticationError, a.PermissionDeniedError)):
             raise LLMUnavailable(f"auth: {e}") from e
-        except a.RateLimitError as e:
+        if isinstance(e, a.RateLimitError):
             raise LLMUnavailable("rate limited after retries") from e
-        except a.APIStatusError as e:
+        if isinstance(e, a.APIStatusError):
             if e.status_code >= 500:
                 raise LLMUnavailable(f"provider {e.status_code}") from e
             raise LLMBadRequest(str(e)) from e
-        except a.APIConnectionError as e:  # includes APITimeoutError
+        if isinstance(e, a.APIConnectionError):  # includes APITimeoutError
             raise LLMUnavailable("connection/timeout") from e
-        latency = time.perf_counter() - start
+        raise e
 
+    @staticmethod
+    def _to_response(resp: Any, price: tuple[float, float], start: float) -> LLMResponse:
+        latency = time.perf_counter() - start
         u = resp.usage
         usage = Usage(
             input_tokens=u.input_tokens or 0,
@@ -181,6 +226,40 @@ class AnthropicClient:
             calls = []
         return LLMResponse(text, calls, list(resp.content), resp.stop_reason or "end_turn", resp.model,
                            usage, cost, latency * 1000)
+
+    def complete(
+        self,
+        *,
+        tier: Tier,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int = 16000,
+    ) -> LLMResponse:
+        params, price = self._params(tier, system, messages, tools, max_tokens)
+        start = time.perf_counter()
+        try:
+            resp = self.client.beta.messages.create(**params)
+        except self._anthropic.APIError as e:
+            self._raise_mapped(e)
+        return self._to_response(resp, price, start)
+
+    async def acomplete(
+        self,
+        *,
+        tier: Tier,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int = 16000,
+    ) -> LLMResponse:
+        params, price = self._params(tier, system, messages, tools, max_tokens)
+        start = time.perf_counter()
+        try:
+            resp = await self.aclient.beta.messages.create(**params)
+        except self._anthropic.APIError as e:
+            self._raise_mapped(e)
+        return self._to_response(resp, price, start)
 
 
 # ----------------------------------------------------------------------------
@@ -202,6 +281,7 @@ class FakeLLM:
     """Rule-based stand-in for Claude. Deterministic by design."""
 
     model = "fake-llm"
+    delay_s = 0.0  # simulated provider latency; tests set it to prove the async path
 
     def plan(self, question: str) -> list[ToolCall]:
         q = question.lower()
@@ -398,6 +478,24 @@ class FakeLLM:
         tools: list[dict[str, Any]],
         max_tokens: int = 16000,
     ) -> LLMResponse:
+        if self.delay_s:
+            time.sleep(self.delay_s)
+        return self._respond(system, messages, tools)
+
+    async def acomplete(
+        self,
+        *,
+        tier: Tier,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int = 16000,
+    ) -> LLMResponse:
+        if self.delay_s:
+            await asyncio.sleep(self.delay_s)
+        return self._respond(system, messages, tools)
+
+    def _respond(self, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LLMResponse:
         start = time.perf_counter()
         # Last user turn is the newest question (history may precede it).
         question = [m["content"] for m in messages if m["role"] == "user" and isinstance(m["content"], str)][-1]

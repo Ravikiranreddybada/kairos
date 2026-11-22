@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     llm_strong_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     llm_timeout_s: float = 60.0
     llm_max_retries: int = 3
+    llm_max_concurrency: int = Field(16, ge=1, description="LLM calls allowed at once per process (ADR-0026)")
+    llm_max_queue: int = Field(64, ge=0, description="chats allowed to wait for an LLM slot; more get 429")
+    llm_retry_after_s: float = Field(2.0, gt=0, description="Retry-After sent with a 429 when the queue is full")
+    request_timeout_s: float = Field(120.0, gt=0, description="hard deadline for one /v1/agent/chat request")
     # USD per 1M tokens (input, output). Override per deployment; used for cost accounting.
     llm_price_fast: tuple[float, float] = (0.10, 0.50)
     llm_price_strong: tuple[float, float] = (4.0, 20.0)

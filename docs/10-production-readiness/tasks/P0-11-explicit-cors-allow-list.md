@@ -4,7 +4,7 @@ title: Explicit CORS allow-list
 priority: P0
 phase: 1
 source: PDF P0#11; MD §5
-status: TODO
+status: DONE
 depends_on: [E-05]
 effort: 0.5d
 adr: none
@@ -67,8 +67,8 @@ Extra checks: `grep -q 'cors_origins' src/kairos/config.py`
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+commit: NOT RUN (the task commit is created immediately after this evidence block)
+taskctl red:    Red check ok: the new tests fail before the change. Now write the code.
+taskctl verify: VERIFY PASSED -> docs/10-production-readiness/evidence/P0-11.evidence.json
+git diff --stat base..HEAD: 9 files changed, 130 insertions(+), 3 deletions(-)
 ```

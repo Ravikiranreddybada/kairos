@@ -68,9 +68,14 @@ class Settings(BaseSettings):
     # May approve/reject purchase-order proposals (four-eyes: never the proposer's own).
     approver_api_keys: list[str] = Field(default_factory=lambda: ["dev-approver-key"])
     rate_limit_per_min: int = 120
+    cors_origins: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _no_dev_keys_in_prod(self) -> Settings:
+        if "cors_origins" not in self.model_fields_set and self.env != "prod":
+            self.cors_origins = ["http://localhost:5173"]
+        if self.env == "prod" and "*" in self.cors_origins:
+            raise ValueError("wildcard CORS origin is not allowed when KAIROS_ENV=prod")
         dev = {"dev-key", "dev-admin-key", "dev-approver-key"}
         used = dev & {*self.api_keys, *self.admin_api_keys, *self.approver_api_keys}
         if self.env == "prod" and used:

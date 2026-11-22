@@ -1,0 +1,12 @@
+{
+  "id": "P0-11",
+  "at": "2026-11-22T05:01:04+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_cors.py -q",
+      "exit": 1,
+      "tail": "\n.venv/lib/python3.14/site-packages/pydantic/main.py:1105: AttributeError\n________________ test_wildcard_origin_is_rejected_in_production ________________\n\n    def test_wildcard_origin_is_rejected_in_production():\n>       with pytest.raises(ValidationError, match=\"wildcard CORS origin\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValidationError\n\ntests/integration/test_cors.py:54: Failed\n=========================== short test summary info ============================\nFAILED tests/integration/test_cors.py::test_allowed_origin_receives_cors_header\nFAILED tests/integration/test_cors.py::test_preflight_allows_explicit_methods_and_headers\nFAILED tests/integration/test_cors.py::test_cors_defaults_are_environment_safe\nFAILED tests/integration/test_cors.py::test_wildcard_origin_is_rejected_in_production"
+    }
+  ],
+  "all_failed_before_change": true
+}

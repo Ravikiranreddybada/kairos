@@ -76,6 +76,9 @@ class Settings(BaseSettings):
     llm_max_concurrency: int = Field(16, ge=1, description="LLM calls allowed at once per process (ADR-0026)")
     llm_max_queue: int = Field(64, ge=0, description="chats allowed to wait for an LLM slot; more get 429")
     llm_retry_after_s: float = Field(2.0, gt=0, description="Retry-After sent with a 429 when the queue is full")
+    llm_breaker_failures: int = Field(5, ge=1, description="consecutive LLMUnavailable errors that open a tier's breaker")
+    llm_breaker_cooldown_s: float = Field(30.0, gt=0, description="seconds a breaker stays open before one probe")
+    llm_daily_budget_usd: float = Field(0.0, ge=0, description="UTC-day LLM spend cap; 0 = no cap. Over it: degrade")
     request_timeout_s: float = Field(120.0, gt=0, description="hard deadline for one /v1/agent/chat request")
     # USD per 1M tokens (input, output). Override per deployment; used for cost accounting.
     llm_price_fast: tuple[float, float] = (0.10, 0.50)

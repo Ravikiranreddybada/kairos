@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 51, IN_PROGRESS 0, BLOCKED 0, DONE 15. Generated 2026-11-22T08:05:27+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 48, IN_PROGRESS 0, BLOCKED 0, DONE 18. Generated 2026-11-22T08:26:16+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -35,12 +35,12 @@ Total **66** tasks. TODO 51, IN_PROGRESS 0, BLOCKED 0, DONE 15. Generated 2026-1
 | [E-11](tasks/E-11-business-metrics-accuracy-approvals-stockouts-va.md) | P2 | 2 | TODO | E-06 | - | Business metrics: accuracy, approvals, stockouts, value |
 | [E-12](tasks/E-12-artifact-strategy-stop-baking-data-into-the-imag.md) | P1 | 1 | TODO | P0-02, P0-08 | - | Artifact strategy: stop baking data into the image |
 | [E-13](tasks/E-13-canary-or-blue-green-rollout-with-automatic-roll.md) | P1 | 2 | TODO | P0-08 | - | Canary or blue-green rollout with automatic rollback |
-| [E-14](tasks/E-14-ledger-concurrent-append-correctness-under-postg.md) | P0 | 1 | TODO | P0-02 | - | Ledger concurrent-append correctness under Postgres |
+| [E-14](tasks/E-14-ledger-concurrent-append-correctness-under-postg.md) | P0 | 1 | DONE | P0-02 | `db1160c73f` pass | Ledger concurrent-append correctness under Postgres |
 | [P0-01](tasks/P0-01-postgres-serving-backend-behind-the-warehouse-se.md) | P0 | 1 | DONE | P0-17 | `e0a6215294` pass | Postgres serving backend behind the Warehouse seam |
 | [P0-02](tasks/P0-02-move-all-state-off-the-local-disk-ledger-memory-.md) | P0 | 1 | DONE | P0-01 | `f6367f125f` pass | Move all state off the local disk (ledger, memory, models) |
 | [P0-03](tasks/P0-03-shared-semantic-cache-redis-ttl-versioned-keys.md) | P0 | 1 | DONE | P0-17 | `baa4a7b923` pass | Shared semantic cache (Redis, TTL, versioned keys) |
-| [P0-04](tasks/P0-04-async-llm-client-bounded-concurrency-request-tim.md) | P0 | 1 | TODO | E-05 | - | Async LLM client, bounded concurrency, request timeouts |
-| [P0-05](tasks/P0-05-redis-backed-rate-limiter-per-key-and-tenant.md) | P0 | 1 | TODO | P0-03 | - | Redis-backed rate limiter per key and tenant |
+| [P0-04](tasks/P0-04-async-llm-client-bounded-concurrency-request-tim.md) | P0 | 1 | DONE | E-05 | `63d55bdd47` pass | Async LLM client, bounded concurrency, request timeouts |
+| [P0-05](tasks/P0-05-redis-backed-rate-limiter-per-key-and-tenant.md) | P0 | 1 | DONE | P0-03 | `1341372f32` pass | Redis-backed rate limiter per key and tenant |
 | [P0-06](tasks/P0-06-hashed-api-keys-in-db-with-scopes-expiry-rotatio.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Hashed API keys in DB with scopes, expiry, rotation; OIDC/JWT for users |
 | [P0-07](tasks/P0-07-layered-prompt-injection-defence-and-red-team-su.md) | P0 | 1 | TODO | E-05 | - | Layered prompt-injection defence and red-team suite |
 | [P0-08](tasks/P0-08-ci-cd-pipeline-build-scan-sign-push-deploy-by-di.md) | P0 | 1 | TODO | - | - | CI/CD pipeline: build, scan, sign, push, deploy by digest |

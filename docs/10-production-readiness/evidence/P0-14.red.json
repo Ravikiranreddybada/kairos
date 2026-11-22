@@ -1,0 +1,17 @@
+{
+  "id": "P0-14",
+  "at": "2026-11-22T08:27:26+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_breaker.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_________________ ERROR collecting tests/unit/test_breaker.py __________________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/unit/test_breaker.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_breaker.py:10: in <module>\n    from kairos.llm.breaker import CircuitBreaker\nE   ModuleNotFoundError: No module named 'kairos.llm.breaker'\n=========================== short test summary info ============================\nERROR tests/unit/test_breaker.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_llm_outage.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n____________ ERROR collecting tests/integration/test_llm_outage.py _____________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/integration/test_llm_outage.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/integration/test_llm_outage.py:11: in <module>\n    from kairos.llm.client import FakeLLM, LLMUnavailable, ResilientLLM\nE   ImportError: cannot import name 'ResilientLLM' from 'kairos.llm.client' (/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/src/kairos/llm/client.py)\n=========================== short test summary info ============================\nERROR tests/integration/test_llm_outage.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

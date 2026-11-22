@@ -4,7 +4,7 @@ title: LLM circuit breaker, fallback tier, budget caps
 priority: P0
 phase: 1
 source: PDF P0#14; MD §4
-status: TODO
+status: DONE
 depends_on: [P0-04]
 effort: 2d
 adr: none

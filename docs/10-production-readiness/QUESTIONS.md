@@ -59,3 +59,9 @@ Question: May P1-04 edit `src/kairos/agent/graph.py`? Tool spans become separate
 Evidence: `graph.py:233` ThreadPoolExecutor + lambda with `copy_context()` inside; test `test_chat_request_is_one_root_with_agent_llm_and_tool_children` saw roots `['tool.call', 'http.request']`.
 Options: A) add graph.py to allowed, copy the context in the submitting thread; B) keep scope, tool spans stay root.
 Answer: A. Approved by the user in this session. graph.py added to P1-04 allowed.
+
+## Q-5 2026-11-22 Claude task P0-14
+Question: May a follow-up task add breaker/budget state to `/readyz` details? P0-14's Goal asks for it, but `src/kairos/api/main.py` is not in P0-14's `allowed` list.
+Evidence: `/readyz` is defined in `api/main.py`. `ResilientLLM.status()` already returns `{"breakers", "spent_usd", "daily_budget_usd"}`; only the one-line wiring is missing. State is exported as gauges `llm_breaker_state{tier}` and `llm_budget_spent_usd`.
+Options: A) add `api/main.py` to P0-14 allowed and wire `status()` into `/readyz` (never as a failure); B) leave readyz out, rely on gauges.
+Answer: (open) P0-14 shipped with B. Not done: readyz details.

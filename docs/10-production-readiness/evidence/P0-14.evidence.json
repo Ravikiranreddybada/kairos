@@ -1,0 +1,42 @@
+{
+  "id": "P0-14",
+  "at": "2026-11-22T08:29:57+00:00",
+  "base": "8e9f3080414878d6ef09af1917312dd0e35570cf",
+  "head": "8e9f3080414878d6ef09af1917312dd0e35570cf",
+  "fingerprint": "369c393b3102f1884c6eb27b3b5b1c79ea1bbdbbb55adbc4ba7e5c39f44322f6",
+  "quick": false,
+  "changed_files": [
+    "src/kairos/config.py",
+    "src/kairos/llm/breaker.py",
+    "src/kairos/llm/client.py",
+    "src/kairos/observability.py",
+    "tests/integration/test_llm_outage.py",
+    "tests/unit/test_breaker.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 157.6853,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_breaker.py -q",
+      "exit": 0,
+      "tail": "..................                                                       [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_llm_outage.py -q",
+      "exit": 0,
+      "tail": "..                                                                       [100%]"
+    },
+    {
+      "cmd": "grep -q 'llm_breaker_state' src/kairos/observability.py",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "9c87f897df2cb11f26d5c51476a21130708c8b6dc4b21530184408a90666ffe5"
+}

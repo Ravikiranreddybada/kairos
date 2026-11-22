@@ -18,14 +18,23 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import threading
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal, NoReturn, Protocol
 
 from kairos.config import Settings
-from kairos.observability import LLM_COST, LLM_LATENCY, LLM_TOKENS, get_logger
+from kairos.llm.breaker import CircuitBreaker
+from kairos.observability import (
+    LLM_BREAKER_STATE,
+    LLM_BUDGET_SPENT,
+    LLM_COST,
+    LLM_LATENCY,
+    LLM_TOKENS,
+    get_logger,
+)
 
 log = get_logger(__name__)
 Tier = Literal["fast", "strong"]
@@ -260,6 +269,136 @@ class AnthropicClient:
         except self._anthropic.APIError as e:
             self._raise_mapped(e)
         return self._to_response(resp, price, start)
+
+
+_BREAKER_CODE = {"closed": 0.0, "half_open": 1.0, "open": 2.0}
+
+
+class ResilientLLM:
+    """Wraps a provider client with a breaker per tier, strong->fast fallback and a daily cost cap (P0-14).
+
+    * Only ``LLMUnavailable`` counts as a failure. ``LLMBadRequest`` is our bug: it never trips a breaker.
+    * Strong tier open (or failing) -> the same request is served by the fast tier.
+    * Both open, or the daily budget spent -> ``LLMUnavailable`` WITHOUT touching the provider; the graph
+      then degrades to deterministic tool-evidence answers (the last tier).
+    """
+
+    def __init__(self, inner: LLMClient, settings: Settings, clock: Callable[[], float] = time.time) -> None:
+        self.inner = inner
+        self.budget_usd = settings.llm_daily_budget_usd
+        self._clock = clock
+        mono = clock  # breaker cooldown only needs a monotone-enough clock; tests inject one clock for both
+        self.breakers: dict[str, CircuitBreaker] = {
+            t: CircuitBreaker(settings.llm_breaker_failures, settings.llm_breaker_cooldown_s, mono)
+            for t in ("strong", "fast")
+        }
+        self._lock = threading.Lock()
+        self._day = self._today()
+        self._spent = 0.0
+        for t in self.breakers:
+            self._publish(t)
+        LLM_BUDGET_SPENT.set(0.0)
+
+    # --- budget -----------------------------------------------------------
+    def _today(self) -> int:
+        return int(self._clock() // 86_400)
+
+    @property
+    def spent_usd(self) -> float:
+        with self._lock:
+            self._roll_day()
+            return self._spent
+
+    def _roll_day(self) -> None:
+        today = self._today()
+        if today != self._day:
+            self._day, self._spent = today, 0.0
+            LLM_BUDGET_SPENT.set(0.0)
+
+    def _budget_left(self) -> bool:
+        with self._lock:
+            self._roll_day()
+            return self.budget_usd <= 0 or self._spent < self.budget_usd
+
+    def _charge(self, cost: float) -> None:
+        with self._lock:
+            self._roll_day()
+            self._spent += cost
+            LLM_BUDGET_SPENT.set(self._spent)
+
+    # --- breaker plumbing ---------------------------------------------------
+    def _publish(self, tier: str) -> None:
+        LLM_BREAKER_STATE.labels(tier).set(_BREAKER_CODE[self.breakers[tier].state])
+
+    def status(self) -> dict[str, Any]:
+        """Snapshot for ops views (kept out of readiness: an LLM outage degrades, it does not fail)."""
+        return {"breakers": {t: b.state for t, b in self.breakers.items()},
+                "spent_usd": round(self.spent_usd, 6), "daily_budget_usd": self.budget_usd}
+
+    def _order(self, tier: Tier) -> list[Tier]:
+        return ["strong", "fast"] if tier == "strong" else ["fast"]
+
+    def _begin(self, tier: Tier) -> list[Tier]:
+        if not self._budget_left():
+            raise LLMUnavailable("daily LLM budget spent")
+        return [t for t in self._order(tier) if self.breakers[t].allow()]
+
+    def _outcome(self, t: Tier, error: BaseException | None) -> None:
+        b = self.breakers[t]
+        if error is None:
+            b.record_success()
+        elif isinstance(error, LLMUnavailable):
+            b.record_failure()
+        else:  # bad request, refusal handling bug, cancellation: no verdict on provider health
+            b.release()
+        self._publish(t)
+
+    @staticmethod
+    def _none_available() -> LLMUnavailable:
+        return LLMUnavailable("LLM circuit open")
+
+    # --- calls ------------------------------------------------------------
+    def complete(self, *, tier: Tier, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
+                 max_tokens: int = 16000) -> LLMResponse:
+        last: LLMUnavailable | None = None
+        for t in self._begin(tier):
+            err: BaseException | None = None
+            try:
+                resp = self.inner.complete(tier=t, system=system, messages=messages, tools=tools,
+                                           max_tokens=max_tokens)
+            except LLMUnavailable as e:
+                err, last = e, e
+                continue
+            except BaseException as e:
+                err = e
+                raise
+            else:
+                self._charge(resp.cost_usd)
+                return resp
+            finally:
+                self._outcome(t, err)
+        raise last or self._none_available()
+
+    async def acomplete(self, *, tier: Tier, system: str, messages: list[dict[str, Any]],
+                        tools: list[dict[str, Any]], max_tokens: int = 16000) -> LLMResponse:
+        last: LLMUnavailable | None = None
+        for t in self._begin(tier):
+            err: BaseException | None = None
+            try:
+                resp = await self.inner.acomplete(tier=t, system=system, messages=messages, tools=tools,
+                                                  max_tokens=max_tokens)
+            except LLMUnavailable as e:
+                err, last = e, e
+                continue
+            except BaseException as e:
+                err = e
+                raise
+            else:
+                self._charge(resp.cost_usd)
+                return resp
+            finally:
+                self._outcome(t, err)
+        raise last or self._none_available()
 
 
 # ----------------------------------------------------------------------------
@@ -537,5 +676,5 @@ def _collect_tool_results(messages: list[dict[str, Any]]) -> list[tuple[str, dic
 
 def build_client(settings: Settings) -> LLMClient:
     if settings.llm_provider == "anthropic":
-        return AnthropicClient(settings)
+        return ResilientLLM(AnthropicClient(settings), settings)
     return FakeLLM()

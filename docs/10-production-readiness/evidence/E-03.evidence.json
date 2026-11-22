@@ -1,0 +1,37 @@
+{
+  "id": "E-03",
+  "at": "2026-11-22T04:59:46+00:00",
+  "base": "c60aef3998a33339f863d3f939ff7078da32bb69",
+  "head": "c60aef3998a33339f863d3f939ff7078da32bb69",
+  "fingerprint": "09731b0d17cc95251f94be6aabbe5d8845ee81f2729be1c327bc3644f5cb473b",
+  "quick": false,
+  "changed_files": [
+    "src/kairos/agent/tools.py",
+    "src/kairos/data/warehouse.py",
+    "src/kairos/infra/__init__.py",
+    "src/kairos/infra/retry.py",
+    "tests/unit/test_retry.py",
+    "tests/unit/test_tool_errors.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 179.8507,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_tool_errors.py -q",
+      "exit": 0,
+      "tail": ".                                                                        [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_retry.py -q",
+      "exit": 0,
+      "tail": "....                                                                     [100%]"
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "f559a6b7ef0b06c5b7fa9724685056109f61a0aa7244fcc196471740b04b2536"
+}

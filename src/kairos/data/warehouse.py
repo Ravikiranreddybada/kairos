@@ -21,10 +21,17 @@ import duckdb
 import pandas as pd
 
 from kairos.data.synthetic import SyntheticDataset
+from kairos.infra.retry import retry
 
 # pandas DataFrames passed to ``cursor.register`` still work with this config.
 SANDBOX_CONFIG: dict[str, str | bool | int | float | list[str]] = {
     "enable_external_access": False, "lock_configuration": True}
+TRANSIENT_DUCKDB_ERRORS = (
+    duckdb.ConnectionException,
+    duckdb.IOException,
+    duckdb.OperationalError,
+    duckdb.TransactionException,
+)
 
 
 class QueryTimeout(RuntimeError):
@@ -78,17 +85,20 @@ class Warehouse:
             cur.execute("CREATE OR REPLACE VIEW v_sales AS SELECT * FROM fact_sales")
 
     def query(self, sql: str, params: list[object] | None = None, timeout_s: float | None = None) -> pd.DataFrame:
-        with self.cursor() as cur:
-            if timeout_s is None:
-                return cur.execute(sql, params or []).df()
-            timer = threading.Timer(timeout_s, cur.interrupt)
-            timer.start()
-            try:
-                return cur.execute(sql, params or []).df()
-            except duckdb.InterruptException as e:
-                raise QueryTimeout(f"query exceeded {timeout_s:g}s and was stopped") from e
-            finally:
-                timer.cancel()
+        def run() -> pd.DataFrame:
+            with self.cursor() as cur:
+                if timeout_s is None:
+                    return cur.execute(sql, params or []).df()
+                timer = threading.Timer(timeout_s, cur.interrupt)
+                timer.start()
+                try:
+                    return cur.execute(sql, params or []).df()
+                except duckdb.InterruptException as e:
+                    raise QueryTimeout(f"query exceeded {timeout_s:g}s and was stopped") from e
+                finally:
+                    timer.cancel()
+
+        return retry(run, transient_exceptions=TRANSIENT_DUCKDB_ERRORS)
 
     def sales(self, store_id: str | None = None, sku_id: str | None = None) -> pd.DataFrame:
         where: list[str] = []

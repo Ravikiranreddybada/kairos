@@ -1,0 +1,17 @@
+{
+  "id": "E-03",
+  "at": "2026-11-22T04:56:59+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_tool_errors.py -q",
+      "exit": 1,
+      "tail": "                \"get_forecast\",\n                {\"store_id\": \"S01\", \"sku_id\": \"SKU002\", \"horizon_days\": 7},\n            )\n    \n        assert outcome.is_error\n        assert outcome.output == {\"error\": \"internal tool error: RuntimeError\"}\n        assert secret not in str(outcome.output)\n>       assert len(caplog.records) == 1\nE       assert 0 == 1\nE        +  where 0 = len([])\nE        +    where [] = <_pytest.logging.LogCaptureFixture object at 0x119209a90>.records\n\ntests/unit/test_tool_errors.py:36: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_tool_errors.py::test_unexpected_tool_error_logs_traceback_and_returns_sanitised_text"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_retry.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n__________________ ERROR collecting tests/unit/test_retry.py ___________________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/unit/test_retry.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_retry.py:7: in <module>\n    from kairos.infra.retry import retry\nE   ModuleNotFoundError: No module named 'kairos.infra'\n=========================== short test summary info ============================\nERROR tests/unit/test_retry.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

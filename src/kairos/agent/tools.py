@@ -28,12 +28,13 @@ from kairos.anomaly.detector import DetectorConfig, detect
 from kairos.data.warehouse import SCHEMA_DOC, QueryTimeout, Warehouse
 from kairos.decisions.ledger import DecisionLedger
 from kairos.forecasting.service import ForecastService, NotFound, NotReady
-from kairos.observability import TOOL_CALLS, span
+from kairos.observability import TOOL_CALLS, current_trace_id, get_logger, span
 from kairos.rag.index import HybridIndex
 from kairos.rag.tree import DocTree
 
 StoreId = Field(..., pattern=r"^S\d{2}$", description="Store id, e.g. S01")
 SkuId = Field(..., pattern=r"^SKU\d{3}$", description="SKU id, e.g. SKU002")
+log = get_logger(__name__)
 
 
 class ForecastIn(BaseModel):
@@ -307,6 +308,7 @@ class ToolOutcome:
 def execute(ctx: ToolContext, name: str, raw_input: dict[str, Any]) -> ToolOutcome:
     start = time.perf_counter()
     tool = TOOLS.get(name)
+    metric_status = "ok"
     with span("tool.call", tool=name) as rec:
         try:
             if tool is None:
@@ -316,12 +318,17 @@ def execute(ctx: ToolContext, name: str, raw_input: dict[str, Any]) -> ToolOutco
         except ValidationError as e:
             out, err = {"error": "invalid arguments",
                         "details": [f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()]}, True
+            metric_status = "error"
         except UnsafeSQL as e:
             out, err = {"error": f"query rejected by SQL guard: {e}"}, True
+            metric_status = "error"
         except (NotFound, NotReady, LookupError, ValueError, QueryTimeout) as e:
             out, err = {"error": str(e).strip("'\"")}, True
+            metric_status = "error"
         except Exception as e:  # tool bugs must not kill the conversation
+            log.exception("internal tool error", fields={"tool": name, "trace_id": current_trace_id()})
             out, err = {"error": f"internal tool error: {type(e).__name__}"}, True
+            metric_status = "internal_error"
         rec["is_error"] = err
-    TOOL_CALLS.labels(name, "error" if err else "ok").inc()
+    TOOL_CALLS.labels(name, metric_status).inc()
     return ToolOutcome(name, raw_input, out, err, (time.perf_counter() - start) * 1000)

@@ -1,0 +1,22 @@
+{
+  "id": "P0-02",
+  "at": "2026-11-22T07:59:55+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_store_contracts.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_____________ ERROR collecting tests/unit/test_store_contracts.py ______________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/unit/test_store_contracts.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_store_contracts.py:12: in <module>\n    from kairos.data.stores import ArtifactStore, LedgerStore, LocalArtifactStore, MemoryStore\nE   ModuleNotFoundError: No module named 'kairos.data.stores'\n=========================== short test summary info ============================\nERROR tests/unit/test_store_contracts.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_pg_ledger.py -q",
+      "exit": 4,
+      "tail": "ERROR: file or directory not found: tests/service/test_pg_ledger.py"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_s3_registry.py -q",
+      "exit": 4,
+      "tail": "ERROR: file or directory not found: tests/service/test_s3_registry.py"
+    }
+  ],
+  "all_failed_before_change": true
+}

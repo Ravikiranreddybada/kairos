@@ -38,6 +38,15 @@ class Settings(BaseSettings):
     idempotency_ttl_s: float = 86400.0
     cache_ttl_s: float = 3600.0
     cache_max_per_scope: int = Field(200, description="Redis lookup scans at most this many entries")
+    ledger_backend: Literal["local", "postgres"] = Field("local", description="decision ledger store (ADR-0025)")
+    memory_backend: Literal["local", "postgres"] = Field("local", description="agent memory store (ADR-0025)")
+    artifact_backend: Literal["local", "s3"] = Field("local", description="model registry store (ADR-0025)")
+    s3_bucket: str | None = None
+    s3_prefix: str = "kairos"
+    s3_endpoint_url: str | None = Field(None, description="set for MinIO / non-AWS S3")
+    s3_access_key: str | None = None
+    s3_secret_key: str | None = None
+    s3_region: str | None = None
     pg_dsn: str | None = Field(None, description="Postgres DSN; None keeps DuckDB/SQLite defaults")
 
     # --- Forecasting --------------------------------------------------------
@@ -107,6 +116,14 @@ class Settings(BaseSettings):
             raise ValueError("KAIROS_IDEMPOTENCY_BACKEND=redis needs KAIROS_REDIS_URL")
         if self.idempotency_backend == "postgres" and not self.pg_dsn:
             raise ValueError("KAIROS_IDEMPOTENCY_BACKEND=postgres needs KAIROS_PG_DSN")
+        return self
+
+    @model_validator(mode="after")
+    def _shared_stores_need_config(self) -> Settings:
+        if "postgres" in (self.ledger_backend, self.memory_backend) and not self.pg_dsn:
+            raise ValueError("KAIROS_LEDGER_BACKEND / KAIROS_MEMORY_BACKEND=postgres need KAIROS_PG_DSN")
+        if self.artifact_backend == "s3" and not self.s3_bucket:
+            raise ValueError("KAIROS_ARTIFACT_BACKEND=s3 needs KAIROS_S3_BUCKET")
         return self
 
     @model_validator(mode="after")

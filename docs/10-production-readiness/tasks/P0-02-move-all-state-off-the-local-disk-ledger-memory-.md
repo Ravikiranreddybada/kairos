@@ -4,7 +4,7 @@ title: Move all state off the local disk (ledger, memory, models)
 priority: P0
 phase: 1
 source: PDF P0#2; MD §1, §2
-status: TODO
+status: DONE
 depends_on: [P0-01]
 effort: 4d
 adr: required: shared state stores

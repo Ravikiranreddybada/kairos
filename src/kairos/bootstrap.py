@@ -50,6 +50,25 @@ def open_warehouse(settings: Settings, read_only: bool = False) -> WarehouseProt
     return Warehouse(settings.warehouse_path, read_only=read_only)
 
 
+def open_ledger(settings: Settings) -> DecisionLedger:
+    """The only place a decision ledger is constructed (ADR-0025)."""
+    if settings.ledger_backend == "postgres":
+        from kairos.decisions.pg_ledger import PgDecisionLedger
+
+        assert settings.pg_dsn is not None
+        return PgDecisionLedger(settings.pg_dsn)
+    return DecisionLedger(settings.decisions_path if settings.env != "test" else ":memory:")
+
+
+def open_memory(settings: Settings) -> Memory:
+    if settings.memory_backend == "postgres":
+        from kairos.agent.pg_memory import PgMemory
+
+        assert settings.pg_dsn is not None
+        return PgMemory(settings.pg_dsn)
+    return Memory(settings.memory_path if settings.env != "test" else ":memory:")
+
+
 def seed(settings: Settings, wh: WarehouseProtocol | None = None) -> WarehouseProtocol:
     wh = wh or open_warehouse(settings)
     wh.load(generate(settings.n_stores, settings.n_skus, settings.history_days, seed=settings.seed))
@@ -72,10 +91,10 @@ def build(settings: Settings | None = None, llm: LLMClient | None = None, wh: Wa
         sql_wh = Warehouse(settings.sql_snapshot_path, read_only=True)
     embedder = HashingEmbedder()
     index = HybridIndex.from_dir(embedder=embedder)
-    ledger = DecisionLedger(settings.decisions_path if settings.env != "test" else ":memory:")
+    ledger = open_ledger(settings)
     ctx = ToolContext(wh=sql_wh, forecasts=forecasts, index=index, sql_timeout_s=settings.sql_timeout_s,
                       ledger=ledger, tree=DocTree.from_dir())
-    memory = Memory(settings.memory_path if settings.env != "test" else ":memory:")
+    memory = open_memory(settings)
     cache: SemanticCache | None = None
     if use_cache and settings.cache_backend == "redis":
         from kairos.infra.redis import make_redis

@@ -16,6 +16,8 @@ import re
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -39,9 +41,27 @@ class Memory:
                 """
             )
 
-    def history(self, session_id: str) -> list[dict[str, Any]]:
+    _UPSERT_PREF = "INSERT OR REPLACE INTO prefs VALUES (?,?,?)"
+
+    # Subclasses (PgMemory) override these two hooks.
+    @contextmanager
+    def _tx(self) -> Iterator[Any]:
         with self._lock:
-            rows = self._con.execute(
+            try:
+                yield self._con
+            except BaseException:
+                self._con.rollback()
+                raise
+            self._con.commit()
+
+    @contextmanager
+    def _read(self) -> Iterator[Any]:
+        with self._lock:
+            yield self._con
+
+    def history(self, session_id: str) -> list[dict[str, Any]]:
+        with self._read() as con:
+            rows = con.execute(
                 "SELECT question, answer FROM turns WHERE session_id=? ORDER BY ts DESC LIMIT ?",
                 (session_id, self.max_turns),
             ).fetchall()
@@ -51,22 +71,20 @@ class Memory:
         return msgs
 
     def append(self, session_id: str, question: str, answer: str) -> None:
-        with self._lock:
-            self._con.execute("INSERT INTO turns VALUES (?,?,?,?)", (session_id, time.time(), question, answer))
-            self._con.commit()
+        with self._tx() as con:
+            con.execute("INSERT INTO turns VALUES (?,?,?,?)", (session_id, time.time(), question, answer))
 
     def learn(self, session_id: str, question: str) -> dict[str, str]:
         learned = {}
         m = _SL.search(question)
         if m:
             learned["service_level"] = str(float(m.group(1)) / 100)
-        with self._lock:
+        with self._tx() as con:
             for k, v in learned.items():
-                self._con.execute("INSERT OR REPLACE INTO prefs VALUES (?,?,?)", (session_id, k, v))
-            self._con.commit()
+                con.execute(self._UPSERT_PREF, (session_id, k, v))
         return learned
 
     def prefs(self, session_id: str) -> dict[str, str]:
-        with self._lock:
-            rows = self._con.execute("SELECT key, value FROM prefs WHERE session_id=?", (session_id,)).fetchall()
+        with self._read() as con:
+            rows = con.execute("SELECT key, value FROM prefs WHERE session_id=?", (session_id,)).fetchall()
         return dict(rows)

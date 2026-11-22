@@ -22,7 +22,7 @@ from kairos.data.warehouse import Warehouse
 from kairos.forecasting.features import KEYS, build_frame, feature_columns, future_frame
 from kairos.forecasting.models import LightGBMGlobal
 from kairos.forecasting.monitor import assess
-from kairos.forecasting.registry import Registry
+from kairos.forecasting.registry import open_registry
 from kairos.inventory.network import NodeDemand, demand_correlation, pooling
 from kairos.inventory.policy import PolicyInput, decide, service_level_tradeoff, sigma_from_interval
 from kairos.inventory.simulate import SimInput, simulate
@@ -71,7 +71,7 @@ class ForecastService:
     def __init__(self, wh: Warehouse, settings: Settings) -> None:
         self.wh = wh
         self.settings = settings
-        self.registry = Registry(settings.registry_dir)
+        self.registry = open_registry(settings)
         self._loaded: _Loaded | None = None
         self._lock = threading.Lock()
 

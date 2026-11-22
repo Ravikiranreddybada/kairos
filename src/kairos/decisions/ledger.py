@@ -30,6 +30,8 @@ import sqlite3
 import threading
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -70,20 +72,39 @@ class DecisionLedger:
                 """
             )
 
+    # ----------------------------------------------------- transaction hooks
+    # Subclasses (PgDecisionLedger) override these two; every method below goes through them.
+    @contextmanager
+    def _tx(self) -> Iterator[Any]:
+        """Write transaction: exclusive, committed on success, rolled back on error."""
+        with self._lock:
+            try:
+                yield self._con
+            except BaseException:
+                self._con.rollback()
+                raise
+            self._con.commit()
+
+    @contextmanager
+    def _read(self) -> Iterator[Any]:
+        with self._lock:
+            yield self._con
+
     # ------------------------------------------------------------- audit chain
-    def _append(self, proposal_id: str, action: str, actor: str, data: dict[str, Any]) -> None:
-        """Caller holds the lock and commits."""
-        row = self._con.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
+    @staticmethod
+    def _append(con: Any, proposal_id: str, action: str, actor: str, data: dict[str, Any]) -> None:
+        """Caller is inside ``_tx``."""
+        row = con.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
         prev = row["hash"] if row else GENESIS
         ts = time.time()
         event = {"ts": ts, "proposal_id": proposal_id, "action": action, "actor": actor, "data": data}
         h = hashlib.sha256((prev + _canon(event)).encode()).hexdigest()
-        self._con.execute("INSERT INTO audit(ts, proposal_id, action, actor, data, prev_hash, hash) "
-                          "VALUES (?,?,?,?,?,?,?)", (ts, proposal_id, action, actor, _canon(data), prev, h))
+        con.execute("INSERT INTO audit(ts, proposal_id, action, actor, data, prev_hash, hash) "
+                    "VALUES (?,?,?,?,?,?,?)", (ts, proposal_id, action, actor, _canon(data), prev, h))
 
     def verify_chain(self) -> dict[str, Any]:
-        with self._lock:
-            rows = self._con.execute("SELECT * FROM audit ORDER BY seq").fetchall()
+        with self._read() as con:
+            rows = con.execute("SELECT * FROM audit ORDER BY seq").fetchall()
         prev = GENESIS
         for r in rows:
             event = {"ts": r["ts"], "proposal_id": r["proposal_id"], "action": r["action"], "actor": r["actor"],
@@ -95,9 +116,9 @@ class DecisionLedger:
         return {"ok": True, "entries": len(rows), "head": prev}
 
     def audit_log(self, proposal_id: str) -> list[dict[str, Any]]:
-        with self._lock:
-            rows = self._con.execute("SELECT seq, ts, action, actor, data, hash FROM audit WHERE proposal_id=? "
-                                     "ORDER BY seq", (proposal_id,)).fetchall()
+        with self._read() as con:
+            rows = con.execute("SELECT seq, ts, action, actor, data, hash FROM audit WHERE proposal_id=? "
+                               "ORDER BY seq", (proposal_id,)).fetchall()
         return [{**dict(r), "data": json.loads(r["data"])} for r in rows]
 
     # ----------------------------------------------------------- transitions
@@ -105,20 +126,20 @@ class DecisionLedger:
         """Freeze a policy recommendation (output of ``ForecastService.inventory_policy``)."""
         d = snapshot["decision"]
         pid = f"PO-{uuid.uuid4().hex[:10]}"
-        with self._lock:
-            self._con.execute(
+        with self._tx() as con:
+            con.execute(
                 "INSERT INTO proposals(id, created_at, store_id, sku_id, run_id, proposed_by, recommended_qty, "
                 "snapshot, status) VALUES (?,?,?,?,?,?,?,?, 'pending')",
                 (pid, time.time(), d["store_id"], d["sku_id"], snapshot.get("run_id"), actor,
                  float(d["order_qty"]), _canon(snapshot)))
-            self._append(pid, "proposed", actor, {"recommended_qty": d["order_qty"], "run_id": snapshot.get("run_id")})
-            self._con.commit()
+            self._append(con, pid, "proposed", actor,
+                         {"recommended_qty": d["order_qty"], "run_id": snapshot.get("run_id")})
         return self.get(pid)
 
     def decide(self, proposal_id: str, approve: bool, actor: str, qty: float | None = None,
                reason: str | None = None) -> dict[str, Any]:
-        with self._lock:
-            p = self._row(proposal_id)
+        with self._tx() as con:
+            p = self._row(con, proposal_id)
             if p["status"] != "pending":
                 raise LedgerError(f"{proposal_id} is already {p['status']}")
             if p["proposed_by"] == actor:
@@ -127,37 +148,36 @@ class DecisionLedger:
             if approve and qty is not None and float(qty) != float(p["recommended_qty"]) and not reason:
                 raise LedgerError("an override quantity needs a reason")
             status = "approved" if approve else "rejected"
-            self._con.execute("UPDATE proposals SET status=?, final_qty=?, decided_by=?, reason=?, decided_at=? "
-                              "WHERE id=?", (status, final, actor, reason, time.time(), proposal_id))
-            self._append(proposal_id, status, actor, {"final_qty": final, "reason": reason})
-            self._con.commit()
+            con.execute("UPDATE proposals SET status=?, final_qty=?, decided_by=?, reason=?, decided_at=? "
+                        "WHERE id=?", (status, final, actor, reason, time.time(), proposal_id))
+            self._append(con, proposal_id, status, actor, {"final_qty": final, "reason": reason})
         return self.get(proposal_id)
 
     def record_outcome(self, proposal_id: str, actual_demand: float, actor: str) -> dict[str, Any]:
         """Realised demand over the decision's coverage window (lead time + review period)."""
         if actual_demand < 0:
             raise LedgerError("actual_demand must be >= 0")
-        with self._lock:
-            p = self._row(proposal_id)
+        with self._tx() as con:
+            p = self._row(con, proposal_id)
             if p["status"] != "approved":
                 raise LedgerError("outcomes can only be recorded for approved proposals")
             if p["actual_demand"] is not None:
                 raise LedgerError(f"{proposal_id} already has an outcome")
-            self._con.execute("UPDATE proposals SET actual_demand=?, outcome_at=? WHERE id=?",
-                              (float(actual_demand), time.time(), proposal_id))
-            self._append(proposal_id, "outcome", actor, {"actual_demand": actual_demand})
-            self._con.commit()
+            con.execute("UPDATE proposals SET actual_demand=?, outcome_at=? WHERE id=?",
+                        (float(actual_demand), time.time(), proposal_id))
+            self._append(con, proposal_id, "outcome", actor, {"actual_demand": actual_demand})
         return self.get(proposal_id)
 
     # ----------------------------------------------------------------- reads
-    def _row(self, proposal_id: str) -> sqlite3.Row:
-        r = self._con.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
+    @staticmethod
+    def _row(con: Any, proposal_id: str) -> Any:
+        r = con.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
         if r is None:
             raise LedgerError(f"unknown proposal {proposal_id}")
         return r
 
     @staticmethod
-    def _public(r: sqlite3.Row) -> dict[str, Any]:
+    def _public(r: Any) -> dict[str, Any]:
         out = dict(r)
         snap = json.loads(out.pop("snapshot"))
         d = snap["decision"]
@@ -167,8 +187,8 @@ class DecisionLedger:
         return out
 
     def get(self, proposal_id: str) -> dict[str, Any]:
-        with self._lock:
-            return self._public(self._row(proposal_id))
+        with self._read() as con:
+            return self._public(self._row(con, proposal_id))
 
     def find(self, store_id: str | None = None, sku_id: str | None = None, status: str | None = None,
              limit: int = 20) -> list[dict[str, Any]]:
@@ -178,9 +198,9 @@ class DecisionLedger:
                 where.append(f"{col}=?")
                 params.append(v)
         clause = f"WHERE {' AND '.join(where)}" if where else ""
-        with self._lock:
-            rows = self._con.execute(f"SELECT * FROM proposals {clause} ORDER BY created_at DESC LIMIT ?",
-                                     [*params, limit]).fetchall()
+        with self._read() as con:
+            rows = con.execute(f"SELECT * FROM proposals {clause} ORDER BY created_at DESC LIMIT ?",
+                               [*params, limit]).fetchall()
         return [self._public(r) for r in rows]
 
     def lessons(self, store_id: str | None = None, sku_id: str | None = None) -> list[dict[str, Any]]:

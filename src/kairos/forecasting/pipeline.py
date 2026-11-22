@@ -37,7 +37,7 @@ from kairos.forecasting.models import (
     _ets_one,
 )
 from kairos.forecasting.reconcile import reconcile_frame
-from kairos.forecasting.registry import Registry, evaluate_gates
+from kairos.forecasting.registry import Registry, evaluate_gates, open_registry
 from kairos.forecasting.segmentation import classify_demand, model_segment
 from kairos.forecasting.significance import compare_forecasts
 from kairos.observability import get_logger, span
@@ -115,7 +115,7 @@ def score_spec(oof: dict[str, pd.DataFrame], spec: dict[str, str], segs: Segment
 
 
 def train(wh: WarehouseProtocol, settings: Settings, promote: bool = True) -> TrainResult:
-    registry = Registry(settings.registry_dir)
+    registry = open_registry(settings)
     sales, skus = wh.sales(), wh.table("dim_sku")
     H, alpha = settings.horizon_days, settings.interval_alpha
 
@@ -271,7 +271,7 @@ def rollback(wh: WarehouseProtocol, settings: Settings) -> str:
     Flipping ``champion.json`` alone would leave planners reading the newer
     run's numbers under the older run's id: provenance silently wrong.
     """
-    registry = Registry(settings.registry_dir)
+    registry = open_registry(settings)
     current = registry.champion()
     previous = registry.rollback()
     try:

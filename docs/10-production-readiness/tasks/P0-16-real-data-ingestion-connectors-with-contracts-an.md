@@ -4,7 +4,7 @@ title: Real data ingestion connectors with contracts and quarantine
 priority: P0
 phase: 1
 source: PDF P0#16
-status: TODO
+status: DONE
 depends_on: [P0-01, P0-17]
 effort: 5d
 adr: required: ingestion architecture

@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 42, IN_PROGRESS 0, BLOCKED 0, DONE 24. Generated 2026-11-22T09:12:03+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 41, IN_PROGRESS 0, BLOCKED 0, DONE 25. Generated 2026-11-22T09:19:25+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -51,7 +51,7 @@ Total **66** tasks. TODO 42, IN_PROGRESS 0, BLOCKED 0, DONE 24. Generated 2026-1
 | [P0-13](tasks/P0-13-idempotency-key-for-mutating-post-routes.md) | P0 | 1 | DONE | P0-03, P0-01 | `7d3ebfccc4` pass | Idempotency-Key for mutating POST routes |
 | [P0-14](tasks/P0-14-llm-circuit-breaker-fallback-tier-budget-caps.md) | P0 | 1 | DONE | P0-04 | `9c87f897df` pass | LLM circuit breaker, fallback tier, budget caps |
 | [P0-15](tasks/P0-15-multi-tenancy-tenant-id-on-every-table-row-level.md) | P0 | 1 | TODO | P0-01, P0-06, P0-17 | - | Multi-tenancy: tenant id on every table, row-level security, per-tenant quotas |
-| [P0-16](tasks/P0-16-real-data-ingestion-connectors-with-contracts-an.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Real data ingestion connectors with contracts and quarantine |
+| [P0-16](tasks/P0-16-real-data-ingestion-connectors-with-contracts-an.md) | P0 | 1 | DONE | P0-01, P0-17 | `0c4345537f` pass | Real data ingestion connectors with contracts and quarantine |
 | [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | DONE | - | `be84afbc06` pass | Schema migrations (Alembic) and test services |
 | [P0-18](tasks/P0-18-backups-pitr-tested-restore-rpo-and-rto.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Backups, PITR, tested restore, RPO and RTO |
 | [P1-01](tasks/P1-01-postgres-pgvector-for-ledger-memory-and-rag-inde.md) | P1 | 2 | TODO | P0-02 | - | Postgres + pgvector for ledger, memory and RAG index; DuckDB analytics only |

@@ -18,7 +18,12 @@ import psycopg
 from psycopg import errors as pg_errors
 from psycopg_pool import ConnectionPool
 
-from kairos.data.protocol import FORECAST_COLS, HIERARCHY_COLS
+from kairos.data.protocol import (
+    FORECAST_COLS,
+    HIERARCHY_COLS,
+    INGEST_UPSERT_KEYS,
+    check_ingest_tables,
+)
 from kairos.data.synthetic import SyntheticDataset
 from kairos.data.warehouse import TABLES, QueryTimeout, Warehouse
 
@@ -109,6 +114,25 @@ class PgWarehouse:
             for name in _LOAD_ORDER:
                 _copy(cur, name, frames[name])
         self.export_snapshot()
+
+    def load_frames(self, frames: dict[str, pd.DataFrame]) -> None:
+        """Ingestion writer (P0-16): upsert fact tables by key, append log tables, one transaction."""
+        check_ingest_tables(frames)
+        with self._pool.connection() as con, con.cursor() as cur:
+            for name, df in frames.items():
+                keys = INGEST_UPSERT_KEYS.get(name)
+                if not keys:
+                    _copy(cur, name, df)
+                    continue
+                cols = ", ".join(df.columns)
+                cur.execute(f"CREATE TEMP TABLE _stage ON COMMIT DROP AS SELECT {cols} FROM {name} WITH NO DATA")
+                _copy(cur, "_stage", df)
+                on = " AND ".join(f"{name}.{k} = _stage.{k}" for k in keys)
+                cur.execute(f"DELETE FROM {name} USING _stage WHERE {on}")
+                cur.execute(f"INSERT INTO {name} ({cols}) SELECT {cols} FROM _stage")
+                cur.execute("DROP TABLE _stage")
+        if any(n in INGEST_UPSERT_KEYS for n in frames):
+            self.export_snapshot()
 
     def publish_forecasts(self, bottom: pd.DataFrame, coherent: pd.DataFrame) -> None:
         """One transaction: readers (READ COMMITTED) see the old rows or the new rows."""

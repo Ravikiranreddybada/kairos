@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     s3_sse_kms_key_id: str | None = Field(None, description="KMS key id/ARN when s3_sse=aws:kms (else the bucket default)")
     pg_dsn: str | None = Field(None, description="Postgres DSN; None keeps DuckDB/SQLite defaults")
 
+    # --- Ingestion (ADR-0029) ---------------------------------------------
+    ingest_max_quarantine_ratio: float = Field(
+        0.5, ge=0.0, le=1.0, description="reject a whole file when more than this share of its rows fail the contracts")
+
     # --- Forecasting --------------------------------------------------------
     horizon_days: int = 28
     backtest_folds: int = 3

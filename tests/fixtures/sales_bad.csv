@@ -1,0 +1,16 @@
+date,store_id,sku_id,units_sold,price,on_promo,stockout
+2026-01-01,S01,SKU001,5,9.99,false,false
+2026-01-02,S01,SKU001,7,9.99,false,false
+2026-01-03,S01,SKU001,-3,9.99,false,false
+2026-01-01,S02,SKU001,4,0,false,false
+2026-01-02,S02,SKU001,6,9.99,maybe,false
+not-a-date,S02,SKU001,3,9.99,false,false
+2026-01-03,,SKU001,3,9.99,false,false
+2026-01-01,S01,SKU002,abc,9.99,false,false
+2026-01-01,S01,SKU001,5,9.99,false,false
+2026-01-02,S01,SKU002,8,12.50,true,false
+2026-01-03,S02,SKU002,9,12.50,false,true
+2026-01-01,S02,SKU002,2,12.50,false,false
+2026-01-02,S02,SKU002,3,12.50,true,false
+2026-01-03,S01,SKU002,6,12.50,false,false
+2026-01-04,S01,SKU001,5,9.99,false,false

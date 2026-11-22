@@ -1,0 +1,12 @@
+{
+  "id": "P0-16",
+  "at": "2026-11-22T09:14:05+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_ingest.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n__________________ ERROR collecting tests/unit/test_ingest.py __________________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/unit/test_ingest.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_ingest.py:18: in <module>\n    from kairos.data.contracts import SchemaDrift, check_columns, split_rows, validate_sales\nE   ImportError: cannot import name 'SchemaDrift' from 'kairos.data.contracts' (/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/src/kairos/data/contracts.py)\n=========================== short test summary info ============================\nERROR tests/unit/test_ingest.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

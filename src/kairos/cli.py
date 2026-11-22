@@ -9,6 +9,8 @@
     kairos rollback             restore the previous champion
     kairos ledger-verify        check the audit hash chain; exits 1 if broken
     kairos keys create|list|revoke|rotate   manage hashed API keys (secret shown once, never listed)
+    kairos ingest csv|s3 <path|prefix> [--table fact_sales|fact_inventory] [--map src=canonical ...]
+                                real data in; bad rows go to `quarantine`; exits 1 if a file is rejected
     kairos doctor [--json]      pass/fail list of production hardening checks (TLS, SSE, keys); exits 1 on any FAIL
     kairos health               model drift / staleness report (JSON)
     kairos stress S01 SKU002 [--delay 7] [--shock 30]   Monte-Carlo supply-risk stress test
@@ -83,6 +85,37 @@ def doctor_checks(settings: Settings) -> list[tuple[str, bool, str]]:
     return checks
 
 
+def _ingest(args: argparse.Namespace, settings: Settings) -> int:
+    """`kairos ingest`. JSON list of per-file results on stdout; exit 1 if any file was rejected or on error."""
+    from kairos.bootstrap import open_warehouse
+    from kairos.ingest.base import IngestError
+    from kairos.ingest.pipeline import build_connector, ingest
+
+    mapping: dict[str, str] = {}
+    for item in args.map:
+        src, sep, dst = item.partition("=")
+        if not sep or not src or not dst:
+            print(f"bad --map entry {item!r}: use SRC=CANONICAL", file=sys.stderr)
+            return 1
+        mapping[src] = dst
+    source = args.path
+    try:
+        if args.connector == "s3" and source.startswith("s3://"):
+            bucket, _, source = source[5:].partition("/")
+            settings = settings.model_copy(update={"s3_bucket": bucket})
+        wh = open_warehouse(settings)
+        try:
+            results = ingest(wh, build_connector(args.connector, settings), source, table=args.table,
+                             mapping=mapping or None, max_quarantine_ratio=settings.ingest_max_quarantine_ratio)
+        finally:
+            wh.close()
+    except IngestError as e:
+        print(f"ingest failed: {e}", file=sys.stderr)
+        return 1
+    print(json.dumps([r.to_dict() for r in results], indent=2, default=str))
+    return 1 if any(r.status == "rejected" for r in results) else 0
+
+
 def _doctor(as_json: bool) -> int:
     from pydantic import ValidationError
 
@@ -118,6 +151,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("mcp")
     sub.add_parser("rollback")
     sub.add_parser("health")
+    ig = sub.add_parser("ingest")
+    ig.add_argument("connector", choices=["csv", "s3"])
+    ig.add_argument("path", help="file or directory (csv), or key prefix / s3://bucket/prefix (s3)")
+    ig.add_argument("--table", default="fact_sales", choices=["fact_sales", "fact_inventory"])
+    ig.add_argument("--map", nargs="*", default=[], metavar="SRC=CANONICAL", help="rename source columns")
     dr = sub.add_parser("doctor")
     dr.add_argument("--json", action="store_true")
     sub.add_parser("ledger-verify")
@@ -202,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     elif args.cmd == "keys":
         return _keys(args, settings)
+    elif args.cmd == "ingest":
+        return _ingest(args, settings)
     elif args.cmd in ("health", "stress"):
         from typing import cast
 

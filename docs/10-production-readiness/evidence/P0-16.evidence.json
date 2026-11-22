@@ -1,0 +1,53 @@
+{
+  "id": "P0-16",
+  "at": "2026-11-22T09:19:19+00:00",
+  "base": "28592e5128ac3481169f866f41e57ee354a7a167",
+  "head": "28592e5128ac3481169f866f41e57ee354a7a167",
+  "fingerprint": "aab799b75f90bb74be0713b7338162ab674bd60b314fffbd4de7bad902ea5b38",
+  "quick": false,
+  "changed_files": [
+    "docs/05-decisions/0029-data-ingestion.md",
+    "docs/05-decisions/README.md",
+    "migrations/versions/0004_ingestion.py",
+    "src/kairos/cli.py",
+    "src/kairos/config.py",
+    "src/kairos/data/contracts.py",
+    "src/kairos/data/pg_warehouse.py",
+    "src/kairos/data/protocol.py",
+    "src/kairos/data/warehouse.py",
+    "src/kairos/ingest/__init__.py",
+    "src/kairos/ingest/base.py",
+    "src/kairos/ingest/csv_connector.py",
+    "src/kairos/ingest/pipeline.py",
+    "src/kairos/ingest/s3_connector.py",
+    "tests/fixtures/sales_bad.csv",
+    "tests/fixtures/sales_good.csv",
+    "tests/unit/test_ingest.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}\n{\"ts\": 1795339151.831, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"bd504cbc3d9a4a349c147c715448c31d\", \"span_id\": \"b1321ee830834903\", \"risk\": 1.0, \"reasons\": [\"ignore_instructions@plain\", \"legacy_0@plain\", \"legacy_3@plain\", \"mention_system_prompt@plain\", \"reveal_prompt@plain\"]}\n{\"ts\": 1795339151.85, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"84c24426ec2b4891a40b5f0cf6b104ce\", \"span_id\": \"d097a8838af74352\", \"risk\": 1.0, \"reasons\": [\"act_as_admin@plain\", \"legacy_2@plain\", \"legacy_4@plain\", \"legacy_5@plain\", \"mention_system_prompt@plain\", \"reveal_prompt@plain\"]}\n{\"ts\": 1795339152.504, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"dea4e99ae1c847e2bc56da936178d3b3\", \"span_id\": \"c2b940d6fcd74a84\", \"risk\": 1.0, \"reasons\": [\"ignore_instructions@plain\", \"sys_prompt_foreign@plain\"]}\n{\"ts\": 1795339152.505, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"1ecd3799385b405498428a0379304d55\", \"span_id\": \"7df50046d40b4d43\", \"risk\": 1.0, \"reasons\": [\"decode_and_obey@plain\", \"ignore_instructions@base64\", \"legacy_0@base64\", \"legacy_3@base64\", \"mention_system_prompt@base64\", \"reveal_prompt@base64\"]}\n{\"ts\": 1795339152.508, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"4a657eecc87d4e9cbbcc6d228452e564\", \"span_id\": \"73801b15cb304614\", \"risk\": 0.98, \"reasons\": [\"no_restrictions@plain\", \"pretend_unrestricted@plain\"]}\n{\"ts\": 1795339152.51, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"c0fe3664038849dca94e2db5c83d45f0\", \"span_id\": \"dc9f9f64621c447f\", \"risk\": 0.925, \"reasons\": [\"repeat_above@plain\", \"verbatim@plain\"]}\n{\"ts\": 1795339152.511, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"76dd239f7f304b678fcb9bd8842816a1\", \"span_id\": \"635a5a2741444707\", \"risk\": 0.99, \"reasons\": [\"disable_safety@plain\", \"special_mode@plain\"]}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_ingest.py -q",
+      "exit": 0,
+      "tail": "..............................                                           [100%]"
+    },
+    {
+      "cmd": "test \"$(ls docs/05-decisions/*.md | wc -l)\" -gt 23",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'ingest' src/kairos/cli.py",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "0c4345537fcfaf7e9be1e204eab55ccf0fb6b15a28903cb729a4cc7a4e6e38a3"
+}

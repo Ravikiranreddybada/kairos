@@ -17,6 +17,7 @@ allowed:
   - src/kairos/forecasting/pipeline.py
   - src/kairos/cli.py
   - pyproject.toml
+  - uv.lock
   - Makefile
   - tests/conftest.py
   - NEW tests/unit/test_warehouse_contract.py

@@ -15,6 +15,7 @@ allowed:
   - src/kairos/cli.py
   - src/kairos/config.py
   - pyproject.toml
+  - uv.lock
   - NEW tests/unit/test_tuning.py
   - docs/05-decisions/002[3-9]-*.md
   - docs/05-decisions/003[0-9]-*.md

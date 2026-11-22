@@ -17,6 +17,7 @@ allowed:
   - infra/k8s/kairos.yaml
   - migrations/versions/*.py
   - pyproject.toml
+  - uv.lock
   - NEW tests/unit/test_jobs.py
   - docs/05-decisions/002[3-9]-*.md
   - docs/05-decisions/003[0-9]-*.md

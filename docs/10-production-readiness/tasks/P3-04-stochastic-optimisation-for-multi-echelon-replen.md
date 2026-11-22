@@ -13,6 +13,7 @@ allowed:
   - src/kairos/inventory/network.py
   - src/kairos/inventory/policy.py
   - pyproject.toml
+  - uv.lock
   - NEW tests/unit/test_optimise.py
   - docs/06-evaluation/results.md
   - docs/05-decisions/002[3-9]-*.md

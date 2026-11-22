@@ -17,6 +17,7 @@ allowed:
   - src/kairos/bootstrap.py
   - src/kairos/config.py
   - pyproject.toml
+  - uv.lock
   - NEW src/kairos/data/stores.py
   - NEW src/kairos/decisions/pg_ledger.py
   - NEW src/kairos/agent/pg_memory.py

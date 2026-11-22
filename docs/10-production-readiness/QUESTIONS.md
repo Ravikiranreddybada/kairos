@@ -10,7 +10,7 @@ Entry format:
 Question: <one clear question>
 Evidence: <command and output that shows the conflict>
 Options: <A>, <B>
-Answer: (human fills this in)
+Answer: A. Add uv.lock to allowed and regenerate it with `uv lock`. Plan author added uv.lock to every task that edits pyproject.toml.
 ```
 
 ## Standing decisions (assumptions made when the plan was written, 2026-11-22)
@@ -46,10 +46,10 @@ Assumed: E-07's grep finds only anomaly-detector dataframe variables named `flag
 Question: May P1-04 add `uv.lock` to its allowed files so the required new `otel` optional extra can be locked without breaking E-09's CI freshness check?
 Evidence: P1-04 requires editing `pyproject.toml` to add OpenTelemetry dependencies, while its `allowed` list excludes `uv.lock`. E-09, completed earlier in this queue, added `uv lock --check` to CI.
 Options: A) add `uv.lock` to P1-04's allowed list and regenerate it; B) move the dependency/lock update into a separate approved task
-Answer: (human fills this in)
+Answer: A. Add uv.lock to allowed and regenerate it with `uv lock`. Plan author added uv.lock to every task that edits pyproject.toml.
 
 ## Q-3 2026-11-22 Codex task P2-10
 Question: May P2-10 add `uv.lock` to its allowed files so the required Presidio optional extra can be locked without breaking E-09's CI freshness check?
 Evidence: P2-10 requires a Presidio adapter "as an extra" and allows `pyproject.toml`, but excludes `uv.lock`. E-09 added `uv lock --check` to CI earlier in this queue.
 Options: A) add `uv.lock` to P2-10's allowed list and regenerate it; B) remove the Presidio-extra requirement from this task or move it to a separate approved task
-Answer: (human fills this in)
+Answer: A. Add uv.lock to allowed and regenerate it with `uv lock`. Plan author added uv.lock to every task that edits pyproject.toml.

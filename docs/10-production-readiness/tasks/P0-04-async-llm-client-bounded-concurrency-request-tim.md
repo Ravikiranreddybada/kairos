@@ -15,6 +15,7 @@ allowed:
   - src/kairos/config.py
   - src/kairos/bootstrap.py
   - pyproject.toml
+  - uv.lock
   - NEW tests/integration/test_async_chat.py
   - tests/conftest.py
   - docs/05-decisions/002[3-9]-*.md

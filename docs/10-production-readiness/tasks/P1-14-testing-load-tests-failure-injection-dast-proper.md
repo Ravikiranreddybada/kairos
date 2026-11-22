@@ -10,6 +10,7 @@ effort: 4d
 adr: none
 allowed:
   - pyproject.toml
+  - uv.lock
   - .github/workflows/ci.yml
   - NEW load/locustfile.py
   - NEW tests/integration/test_fault_injection.py

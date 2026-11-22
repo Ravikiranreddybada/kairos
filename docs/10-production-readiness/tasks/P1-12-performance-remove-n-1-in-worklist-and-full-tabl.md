@@ -13,6 +13,7 @@ allowed:
   - src/kairos/data/warehouse.py
   - src/kairos/data/pg_warehouse.py
   - pyproject.toml
+  - uv.lock
   - Makefile
   - tests/conftest.py
   - NEW tests/unit/test_worklist_queries.py

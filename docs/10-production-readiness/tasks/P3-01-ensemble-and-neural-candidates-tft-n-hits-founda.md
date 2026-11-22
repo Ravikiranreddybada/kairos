@@ -15,6 +15,7 @@ allowed:
   - NEW src/kairos/forecasting/stacking.py
   - src/kairos/forecasting/pipeline.py
   - pyproject.toml
+  - uv.lock
   - NEW tests/unit/test_stacking.py
   - docs/05-decisions/002[3-9]-*.md
   - docs/05-decisions/003[0-9]-*.md

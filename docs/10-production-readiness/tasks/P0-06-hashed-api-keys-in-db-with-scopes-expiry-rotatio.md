@@ -15,6 +15,7 @@ allowed:
   - src/kairos/config.py
   - src/kairos/cli.py
   - pyproject.toml
+  - uv.lock
   - .env.example
   - migrations/versions/*.py
   - NEW tests/unit/test_keystore.py

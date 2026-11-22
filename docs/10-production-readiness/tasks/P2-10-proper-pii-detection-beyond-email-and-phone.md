@@ -12,6 +12,7 @@ allowed:
   - NEW src/kairos/llm/pii.py
   - src/kairos/llm/guardrails.py
   - pyproject.toml
+  - uv.lock
   - NEW tests/data/pii_cases.jsonl
   - NEW tests/unit/test_pii.py
 tests:

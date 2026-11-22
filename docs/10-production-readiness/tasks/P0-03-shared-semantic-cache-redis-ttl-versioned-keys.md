@@ -16,6 +16,7 @@ allowed:
   - src/kairos/bootstrap.py
   - src/kairos/config.py
   - pyproject.toml
+  - uv.lock
   - NEW tests/unit/test_cache_contract.py
   - NEW tests/service/test_redis_cache.py
 tests:

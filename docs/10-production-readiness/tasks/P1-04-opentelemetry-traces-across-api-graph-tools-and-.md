@@ -13,6 +13,7 @@ allowed:
   - src/kairos/api/main.py
   - src/kairos/config.py
   - pyproject.toml
+  - uv.lock
   - NEW tests/unit/test_otel.py
 tests:
   - .venv/bin/pytest tests/unit/test_otel.py -q

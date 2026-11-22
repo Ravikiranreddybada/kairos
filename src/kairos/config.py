@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     approver_api_keys: list[str] = Field(default_factory=lambda: ["dev-approver-key"])
     rate_limit_per_min: int = 120
     cors_origins: list[str] = Field(default_factory=list)
+    max_body_bytes: int = Field(64 * 1024, ge=1024, description="maximum decoded HTTP request body")
+    max_header_bytes: int = Field(
+        16 * 1024,
+        ge=1024,
+        description="maximum HTTP header bytes; configure the ASGI server or ingress to the same value",
+    )
 
     @model_validator(mode="after")
     def _no_dev_keys_in_prod(self) -> Settings:

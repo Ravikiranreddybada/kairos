@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kairos import __version__
 from kairos.anomaly.detector import DetectorConfig, detect
@@ -45,6 +46,59 @@ from kairos.forecasting.service import NotFound, NotReady
 from kairos.observability import HTTP_LATENCY, configure_logging, get_logger, new_trace_id, trace
 
 log = get_logger(__name__)
+
+
+class RequestBodyLimitMiddleware:
+    """Reject oversized request bodies without buffering them in memory."""
+
+    def __init__(self, app: ASGIApp, max_body_bytes: int) -> None:
+        self.app = app
+        self.max_body_bytes = max_body_bytes
+
+    async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
+        response = JSONResponse({"detail": "request body too large"}, status_code=413)
+        await response(scope, receive, send)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers", []))
+        content_length = headers.get(b"content-length")
+        if content_length is not None:
+            try:
+                declared_bytes = int(content_length)
+            except ValueError:
+                declared_bytes = 0
+            if declared_bytes > self.max_body_bytes:
+                await self._reject(scope, receive, send)
+                return
+
+        received = 0
+        oversized = False
+
+        async def limited_receive() -> Message:
+            nonlocal oversized, received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_body_bytes:
+                    oversized = True
+                    return {"type": "http.disconnect"}
+            return message
+
+        async def limited_send(message: Message) -> None:
+            if not oversized:
+                await send(message)
+
+        try:
+            await self.app(scope, limited_receive, limited_send)
+        except Exception:
+            if not oversized:
+                raise
+        if oversized:
+            await self._reject(scope, receive, send)
 
 
 @asynccontextmanager
@@ -83,6 +137,9 @@ async def observe(request: Request, call_next: Any) -> Any:
         time.perf_counter() - start)
     response.headers["x-trace-id"] = tid
     return response
+
+
+app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=get_settings().max_body_bytes)
 
 
 @app.exception_handler(NotReady)

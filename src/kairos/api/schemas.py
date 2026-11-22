@@ -36,7 +36,7 @@ class PolicyRequest(BaseModel):
 class WhatIfRequest(BaseModel):
     store_id: str = Field(..., pattern=r"^S\d{2}$")
     sku_id: str = Field(..., pattern=r"^SKU\d{3}$")
-    start_date: str | None = None
+    start_date: str | None = Field(None, max_length=10, pattern=r"^\d{4}-\d{2}-\d{2}$")
     days: int = Field(7, ge=1, le=14)
 
 

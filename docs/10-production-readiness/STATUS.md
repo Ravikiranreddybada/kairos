@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 63, IN_PROGRESS 0, BLOCKED 0, DONE 3. Generated 2026-11-22T05:02:54+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 62, IN_PROGRESS 0, BLOCKED 0, DONE 4. Generated 2026-11-22T05:07:21+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -47,7 +47,7 @@ Total **66** tasks. TODO 63, IN_PROGRESS 0, BLOCKED 0, DONE 3. Generated 2026-11
 | [P0-09](tasks/P0-09-encryption-at-rest-database-buckets-backups.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Encryption at rest (database, buckets, backups) |
 | [P0-10](tasks/P0-10-tls-ingress-cert-manager-hsts.md) | P0 | 1 | TODO | - | - | TLS ingress, cert-manager, HSTS |
 | [P0-11](tasks/P0-11-explicit-cors-allow-list.md) | P0 | 1 | DONE | E-05 | `965aabd147` pass | Explicit CORS allow-list |
-| [P0-12](tasks/P0-12-request-size-limits-body-question-headers.md) | P0 | 1 | TODO | E-05 | - | Request size limits (body, question, headers) |
+| [P0-12](tasks/P0-12-request-size-limits-body-question-headers.md) | P0 | 1 | DONE | E-05 | `e437e678fe` pass | Request size limits (body, question, headers) |
 | [P0-13](tasks/P0-13-idempotency-key-for-mutating-post-routes.md) | P0 | 1 | TODO | P0-03, P0-01 | - | Idempotency-Key for mutating POST routes |
 | [P0-14](tasks/P0-14-llm-circuit-breaker-fallback-tier-budget-caps.md) | P0 | 1 | TODO | P0-04 | - | LLM circuit breaker, fallback tier, budget caps |
 | [P0-15](tasks/P0-15-multi-tenancy-tenant-id-on-every-table-row-level.md) | P0 | 1 | TODO | P0-01, P0-06, P0-17 | - | Multi-tenancy: tenant id on every table, row-level security, per-tenant quotas |

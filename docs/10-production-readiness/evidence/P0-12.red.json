@@ -1,0 +1,12 @@
+{
+  "id": "P0-12",
+  "at": "2026-11-22T05:04:06+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_body_limits.py -q",
+      "exit": 1,
+      "tail": "                return pydantic_extra[item]\n            else:\n                if hasattr(self.__class__, item):\n                    return super().__getattribute__(item)  # Raises AttributeError if appropriate\n                else:\n                    # this is the current error\n>                   raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')\nE                   AttributeError: 'Settings' object has no attribute 'max_header_bytes'\n\n.venv/lib/python3.14/site-packages/pydantic/main.py:1105: AttributeError\n=========================== short test summary info ============================\nFAILED tests/integration/test_body_limits.py::test_oversize_content_length_is_rejected\nFAILED tests/integration/test_body_limits.py::test_oversize_stream_without_content_length_is_rejected\nFAILED tests/integration/test_body_limits.py::test_body_at_exact_boundary_is_not_rejected\nFAILED tests/integration/test_body_limits.py::test_header_limit_is_explicit_server_configuration"
+    }
+  ],
+  "all_failed_before_change": true
+}

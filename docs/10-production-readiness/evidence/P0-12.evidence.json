@@ -1,0 +1,35 @@
+{
+  "id": "P0-12",
+  "at": "2026-11-22T05:07:18+00:00",
+  "base": "5e8fdbb649f48dd2d1f9d24be24ce31c5f605fe0",
+  "head": "5e8fdbb649f48dd2d1f9d24be24ce31c5f605fe0",
+  "fingerprint": "9ddb67f66352d2805be25c564395be912c237e527e648244d02bc545fbaba7c0",
+  "quick": false,
+  "changed_files": [
+    "src/kairos/api/main.py",
+    "src/kairos/api/schemas.py",
+    "src/kairos/config.py",
+    "tests/integration/test_body_limits.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 165.1952,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_body_limits.py -q",
+      "exit": 0,
+      "tail": ".....                                                                    [100%]"
+    },
+    {
+      "cmd": "grep -q 'max_body_bytes' src/kairos/config.py",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "e437e678fe3d2ea54da9d0ce625bf687ab22a75a43a0816a94b60a4e3dacdb42"
+}

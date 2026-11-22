@@ -14,6 +14,22 @@ from typing import Any, Literal
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+TLS_SSLMODES = frozenset({"verify-full", "verify-ca", "require"})
+
+
+def dsn_sslmode(dsn: str) -> str | None:
+    """The ``sslmode`` of a libpq DSN, URI (``?sslmode=``) or keyword (``sslmode=``) style. None if unset."""
+    from urllib.parse import parse_qs, urlsplit
+
+    if "://" in dsn:
+        vals = parse_qs(urlsplit(dsn).query).get("sslmode")
+        return vals[-1] if vals else None
+    for part in dsn.split():
+        key, _, val = part.partition("=")
+        if key == "sslmode":
+            return val
+    return None
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="KAIROS_", env_file=".env", extra="ignore")
@@ -47,6 +63,9 @@ class Settings(BaseSettings):
     s3_access_key: str | None = None
     s3_secret_key: str | None = None
     s3_region: str | None = None
+    s3_sse: Literal["aws:kms", "AES256"] | None = Field(
+        None, description="server-side encryption for artifact uploads; required for s3 when KAIROS_ENV=prod")
+    s3_sse_kms_key_id: str | None = Field(None, description="KMS key id/ARN when s3_sse=aws:kms (else the bucket default)")
     pg_dsn: str | None = Field(None, description="Postgres DSN; None keeps DuckDB/SQLite defaults")
 
     # --- Forecasting --------------------------------------------------------
@@ -175,6 +194,18 @@ class Settings(BaseSettings):
         bad = set(self.jwt_algorithms) - allowed
         if bad or not self.jwt_algorithms:
             raise ValueError(f"jwt_algorithms must be a non-empty subset of {sorted(allowed)} (no none, no HS*)")
+        return self
+
+    @model_validator(mode="after")
+    def _encryption_in_prod(self) -> Settings:
+        """Production refuses to start without TLS to the database and SSE on the artifact bucket."""
+        if self.env != "prod":
+            return self
+        if self.pg_dsn and dsn_sslmode(self.pg_dsn) not in TLS_SSLMODES:
+            raise ValueError(
+                f"KAIROS_PG_DSN must set sslmode to one of {sorted(TLS_SSLMODES)} when KAIROS_ENV=prod")
+        if self.artifact_backend == "s3" and self.s3_sse is None:
+            raise ValueError("KAIROS_S3_SSE (s3_sse) must be 'aws:kms' or 'AES256' when KAIROS_ENV=prod")
         return self
 
     @model_validator(mode="after")

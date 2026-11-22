@@ -4,7 +4,7 @@ title: Encryption at rest (database, buckets, backups)
 priority: P0
 phase: 1
 source: PDF P0#9
-status: TODO
+status: DONE
 depends_on: [P0-01, P0-02]
 effort: 2d
 adr: none

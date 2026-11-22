@@ -9,6 +9,7 @@
     kairos rollback             restore the previous champion
     kairos ledger-verify        check the audit hash chain; exits 1 if broken
     kairos keys create|list|revoke|rotate   manage hashed API keys (secret shown once, never listed)
+    kairos doctor [--json]      pass/fail list of production hardening checks (TLS, SSE, keys); exits 1 on any FAIL
     kairos health               model drift / staleness report (JSON)
     kairos stress S01 SKU002 [--delay 7] [--shock 30]   Monte-Carlo supply-risk stress test
 """
@@ -20,7 +21,7 @@ import json
 import sys
 
 from kairos.api.keystore import KeyRecord
-from kairos.config import Settings, get_settings
+from kairos.config import TLS_SSLMODES, Settings, dsn_sslmode, get_settings
 from kairos.observability import configure_logging
 
 
@@ -61,6 +62,44 @@ def _keys(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def doctor_checks(settings: Settings) -> list[tuple[str, bool, str]]:
+    """Offline hardening checks: (name, passed, detail). Details never contain secrets or DSNs."""
+    checks: list[tuple[str, bool, str]] = []
+    if settings.pg_dsn:
+        mode = dsn_sslmode(settings.pg_dsn)
+        checks.append(("db_tls", mode in TLS_SSLMODES, f"sslmode={mode or 'unset'}; need one of {sorted(TLS_SSLMODES)}"))
+    else:
+        checks.append(("db_tls", True, "no Postgres DSN (embedded stores)"))
+    if settings.artifact_backend == "s3":
+        checks.append(("artifact_sse", settings.s3_sse is not None,
+                       f"s3_sse={settings.s3_sse or 'unset'}; need aws:kms or AES256"))
+    else:
+        checks.append(("artifact_sse", True, "local artifact store (use an encrypted volume)"))
+    dev = {"dev-key", "dev-admin-key", "dev-approver-key"}
+    used = sorted(dev & {*settings.api_keys, *settings.admin_api_keys, *settings.approver_api_keys})
+    checks.append(("dev_keys", not used, f"dev keys in use: {used}" if used else "no dev keys"))
+    checks.append(("cors", "*" not in settings.cors_origins, "wildcard origin" if "*" in settings.cors_origins
+                   else "no wildcard origin"))
+    return checks
+
+
+def _doctor(as_json: bool) -> int:
+    from pydantic import ValidationError
+
+    try:
+        checks = doctor_checks(get_settings())
+    except ValidationError as e:  # prod refuses to start on bad config: that is a FAIL, not a crash
+        msgs = "; ".join(str(err["msg"]) for err in e.errors())
+        checks = [("config_valid", False, msgs)]
+    ok = all(c[1] for c in checks)
+    if as_json:
+        print(json.dumps({"ok": ok, "checks": [{"name": n, "ok": o, "detail": d} for n, o, d in checks]}))
+    else:
+        for n, o, d in checks:
+            print(f"{'PASS' if o else 'FAIL'}  {n}: {d}")
+    return 0 if ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="kairos")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -79,6 +118,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("mcp")
     sub.add_parser("rollback")
     sub.add_parser("health")
+    dr = sub.add_parser("doctor")
+    dr.add_argument("--json", action="store_true")
     sub.add_parser("ledger-verify")
     k = sub.add_parser("keys").add_subparsers(dest="keys_cmd", required=True)
     kc = k.add_parser("create")
@@ -100,6 +141,8 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--service-level", type=float, default=0.95)
     args = p.parse_args(argv)
 
+    if args.cmd == "doctor":
+        return _doctor(args.json)
     settings = get_settings()
     configure_logging("WARNING" if args.cmd in ("ask", "mcp", "eval", "health", "stress") else "INFO")
 

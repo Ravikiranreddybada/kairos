@@ -8,8 +8,20 @@ from typing import Any
 class S3ArtifactStore:
     def __init__(self, bucket: str, prefix: str = "", endpoint_url: str | None = None,
                  access_key: str | None = None, secret_key: str | None = None,
-                 region: str | None = None) -> None:
+                 region: str | None = None, sse: str | None = None,
+                 sse_kms_key_id: str | None = None) -> None:
         import boto3
+
+        from kairos import config
+
+        if sse is None:  # the registry factory passes no SSE: take it from Settings (P0-09)
+            cfg = config.get_settings()
+            sse, sse_kms_key_id = cfg.s3_sse, cfg.s3_sse_kms_key_id
+        self._sse_args: dict[str, str] = {}
+        if sse:
+            self._sse_args["ServerSideEncryption"] = sse
+            if sse == "aws:kms" and sse_kms_key_id:
+                self._sse_args["SSEKMSKeyId"] = sse_kms_key_id
 
         self.bucket = bucket
         self.prefix = prefix.strip("/")
@@ -21,7 +33,7 @@ class S3ArtifactStore:
         return f"{self.prefix}/{key}" if self.prefix else key
 
     def put(self, key: str, data: bytes) -> None:
-        self._s3.put_object(Bucket=self.bucket, Key=self._k(key), Body=data)
+        self._s3.put_object(Bucket=self.bucket, Key=self._k(key), Body=data, **self._sse_args)
 
     def get(self, key: str) -> bytes:
         body: bytes = self._s3.get_object(Bucket=self.bucket, Key=self._k(key))["Body"].read()

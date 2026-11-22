@@ -1,0 +1,12 @@
+{
+  "id": "P0-09",
+  "at": "2026-11-22T09:09:29+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_encryption_config.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n____________ ERROR collecting tests/unit/test_encryption_config.py _____________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/unit/test_encryption_config.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_encryption_config.py:13: in <module>\n    from kairos.cli import doctor_checks, main\nE   ImportError: cannot import name 'doctor_checks' from 'kairos.cli' (/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/src/kairos/cli.py)\n=========================== short test summary info ============================\nERROR tests/unit/test_encryption_config.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

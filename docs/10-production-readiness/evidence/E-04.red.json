@@ -1,0 +1,12 @@
+{
+  "id": "E-04",
+  "at": "2026-11-22T05:11:34+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_sql_guard_fuzz.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n______________ ERROR collecting tests/unit/test_sql_guard_fuzz.py ______________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/unit/test_sql_guard_fuzz.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_sql_guard_fuzz.py:7: in <module>\n    from hypothesis import given, strategies as st\nE   ModuleNotFoundError: No module named 'hypothesis'\n=========================== short test summary info ============================\nERROR tests/unit/test_sql_guard_fuzz.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

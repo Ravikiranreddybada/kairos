@@ -4,7 +4,7 @@ title: SQL guard fuzzing with property-based tests
 priority: P1
 phase: 2
 source: MD §5 (extra)
-status: TODO
+status: DONE
 depends_on: []
 effort: 1.5d
 adr: none
@@ -68,8 +68,8 @@ Extra checks: `test $(wc -l < tests/data/sql_attacks.txt) -ge 80`, `.venv/bin/ka
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+commit: NOT RUN (the task commit is created immediately after this evidence block)
+taskctl red:    Red check ok: the new tests fail before the change. Now write the code.
+taskctl verify: VERIFY PASSED -> docs/10-production-readiness/evidence/E-04.evidence.json
+git diff --stat base..HEAD: 10 files changed, 230 insertions(+), 6 deletions(-)
 ```

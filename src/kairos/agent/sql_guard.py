@@ -56,8 +56,9 @@ class GuardedSQL:
 def guard(sql: str, max_rows: int = MAX_ROWS) -> GuardedSQL:
     try:
         statements = [s for s in sqlglot.parse(sql, read="duckdb") if s is not None]
-    except sqlglot.errors.ParseError as e:
-        raise UnsafeSQL(f"could not parse SQL: {e.errors[0]['description'] if e.errors else e}") from e
+    except sqlglot.errors.SqlglotError as e:
+        detail = e.errors[0]["description"] if isinstance(e, sqlglot.errors.ParseError) and e.errors else str(e)
+        raise UnsafeSQL(f"could not parse SQL: {detail}") from e
     if len(statements) != 1:
         raise UnsafeSQL("exactly one statement is allowed")
     tree = statements[0]

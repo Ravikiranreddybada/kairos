@@ -1,0 +1,40 @@
+{
+  "id": "E-04",
+  "at": "2026-11-22T05:16:42+00:00",
+  "base": "21870fad7fcfc5130b8b163faddd5b3841ec9183",
+  "head": "21870fad7fcfc5130b8b163faddd5b3841ec9183",
+  "fingerprint": "d65b1e0227a58ea3ec8ea25f513bfd28e0bac950d21805fffb4ef77b7c4134cf",
+  "quick": false,
+  "changed_files": [
+    "pyproject.toml",
+    "src/kairos/agent/sql_guard.py",
+    "tests/data/sql_attacks.txt",
+    "tests/unit/test_sql_guard_fuzz.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 261.3215,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_sql_guard_fuzz.py -q",
+      "exit": 0,
+      "tail": ".....                                                                    [100%]"
+    },
+    {
+      "cmd": "test $(wc -l < tests/data/sql_attacks.txt) -ge 80",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": ".venv/bin/kairos eval --gate",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 182.9379,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "7f1149fbbdaaa34b042acce88d1bac455775822ce76d588b78514393bf0b1825"
+}

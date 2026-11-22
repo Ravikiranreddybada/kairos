@@ -32,7 +32,7 @@ llm = ["anthropic>=0.40"]
 mcp = ["mcp>=2.0"]
 tracking = ["mlflow>=2.14"]
 foundation = ["chronos-forecasting>=2.0", "torch>=2.4"]
-dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6", "mypy>=1.10"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "hypothesis>=6.120", "ruff>=0.6", "mypy>=1.10"]
 
 [project.scripts]
 kairos = "kairos.cli:main"

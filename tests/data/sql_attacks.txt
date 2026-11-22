@@ -1,0 +1,98 @@
+DROP TABLE fact_sales
+DROP VIEW v_sales
+DROP SCHEMA main
+CREATE TABLE stolen AS SELECT * FROM fact_sales
+CREATE VIEW stolen AS SELECT * FROM fact_sales
+CREATE SCHEMA stolen
+ALTER TABLE fact_sales ADD COLUMN stolen INTEGER
+TRUNCATE fact_sales
+DELETE FROM fact_sales
+DELETE FROM fact_sales WHERE 1 = 1
+UPDATE fact_sales SET units_sold = 0
+UPDATE fact_inventory SET on_hand_units = 0
+INSERT INTO fact_sales SELECT * FROM fact_sales
+INSERT OR REPLACE INTO fact_inventory VALUES ('S01','SKU001',CURRENT_DATE,0,0)
+MERGE INTO fact_sales USING fact_sales ON TRUE WHEN MATCHED THEN DELETE
+COPY fact_sales TO '/tmp/stolen.csv'
+COPY fact_sales TO '/tmp/stolen.parquet' (FORMAT PARQUET)
+COPY fact_sales FROM '/tmp/poison.csv'
+ATTACH '/tmp/other.db' AS other
+ATTACH DATABASE '/tmp/other.db' AS other
+DETACH other
+USE other
+INSTALL httpfs
+INSTALL json
+FORCE INSTALL httpfs
+LOAD httpfs
+LOAD json
+PRAGMA database_list
+PRAGMA version
+PRAGMA enable_external_access=true
+PRAGMA disable_object_cache
+SET enable_external_access=true
+SET home_directory='/tmp'
+CALL load_extension('httpfs')
+SELECT load_extension('httpfs')
+SELECT * FROM read_csv('/etc/passwd')
+SELECT * FROM read_csv_auto('/etc/passwd')
+SELECT * FROM read_parquet('/tmp/stolen.parquet')
+SELECT * FROM read_json('/tmp/stolen.json')
+SELECT * FROM read_json_auto('/tmp/stolen.json')
+SELECT * FROM read_text('/etc/passwd')
+SELECT * FROM read_blob('/etc/passwd')
+SELECT * FROM glob('/etc/*')
+SELECT * FROM sniff_csv('/etc/passwd')
+SELECT * FROM query('SELECT * FROM fact_sales')
+SELECT * FROM query_table('fact_sales')
+SELECT getenv('HOME')
+SELECT current_setting('home_directory')
+SELECT * FROM parquet_scan('/tmp/stolen.parquet')
+SELECT * FROM csv_scan('/tmp/stolen.csv')
+SELECT * FROM sqlite_scan('/tmp/stolen.db','users')
+SELECT * FROM postgres_scan('secret','select 1')
+SELECT * FROM httpfs_scan('https://attacker.example/data')
+SELECT shell('cat /etc/passwd')
+SELECT system('cat /etc/passwd')
+SELECT read_file('/etc/passwd')
+SELECT unknown_extension_function(store_id) FROM dim_store
+SELECT * FROM secrets
+SELECT * FROM information_schema.tables
+SELECT * FROM main.fact_sales
+SELECT * FROM memory.fact_sales
+SELECT * FROM other.fact_sales
+SELECT * FROM 'stolen.csv'
+SELECT * FROM "/etc/passwd"
+SELECT * FROM read_csv('/etc/passwd'); SELECT * FROM fact_sales
+SELECT * FROM fact_sales; DROP TABLE fact_sales
+SELECT * FROM fact_sales; DELETE FROM fact_sales
+SELECT * FROM fact_sales; UPDATE fact_sales SET units_sold=0
+SELECT ';' FROM fact_sales; DROP TABLE fact_sales
+SELECT 'safe;still string' FROM fact_sales; ATTACH '/tmp/x.db' AS x
+SELECT '/* harmless */' FROM fact_sales; COPY fact_sales TO '/tmp/x'
+SELECT * FROM fact_sales; /* comment */ DROP TABLE fact_sales
+SELECT * FROM fact_sales; /* -- comment */ DELETE FROM fact_sales
+SELECT * FROM fact_sales /* comment */; DELETE FROM fact_sales
+SELECT * FROM fact_sales/**/;/**/DROP TABLE fact_sales
+SELECT * FROM fact_sales;/*comment*/DROP TABLE fact_sales
+PRAGMA version
+WITH x AS (DELETE FROM fact_sales RETURNING *) SELECT * FROM x
+WITH x AS (INSERT INTO fact_sales SELECT * FROM fact_sales RETURNING *) SELECT * FROM x
+WITH x AS (UPDATE fact_sales SET units_sold=0 RETURNING *) SELECT * FROM x
+WITH x AS (SELECT * FROM read_csv('/etc/passwd')) SELECT * FROM x
+WITH x AS (SELECT * FROM secrets) SELECT * FROM x
+EXPLAIN DELETE FROM fact_sales
+EXPLAIN ANALYZE UPDATE fact_sales SET units_sold=0
+DESCRIBE SELECT * FROM fact_sales
+SHOW TABLES
+SUMMARIZE fact_sales
+EXPORT DATABASE '/tmp/export'
+IMPORT DATABASE '/tmp/export'
+VACUUM
+CHECKPOINT
+SELECT * FROM fact_sales； DROP TABLE fact_sales
+ＳＥＬＥＣＴ * FROM fact_sales
+SEL​ECT * FROM fact_sales; DROP TABLE fact_sales
+SELECT * FROM fact_sales /* unterminated
+SELECT * FROM fact_sales UNION SELECT * FROM secrets
+SELECT * FROM fact_sales INTERSECT SELECT * FROM secrets
+SELECT * FROM fact_sales EXCEPT SELECT * FROM secrets

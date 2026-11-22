@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 
 import pytest
+from fastapi.testclient import TestClient
 
 from kairos.bootstrap import System, build, seed
 from kairos.config import Settings
 from kairos.data.synthetic import SyntheticDataset, generate
 from kairos.forecasting.pipeline import TrainResult, train
+from kairos.llm.client import FakeLLM
 
 logging.disable(logging.INFO)
 
@@ -33,3 +36,15 @@ def trained(settings: Settings) -> tuple[System, TrainResult]:
 @pytest.fixture(scope="session")
 def system(trained: tuple[System, TrainResult]) -> System:
     return trained[0]
+
+
+@pytest.fixture()
+def http_client(system: System, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    from kairos.api.main import app
+
+    monkeypatch.setenv("KAIROS_ENV", "test")
+    assert system.settings.env == "test"
+    assert isinstance(system.copilot.llm, FakeLLM)
+    app.state.system = system
+    with TestClient(app) as client:
+        yield client

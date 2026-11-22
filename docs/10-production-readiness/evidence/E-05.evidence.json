@@ -1,0 +1,33 @@
+{
+  "id": "E-05",
+  "at": "2026-11-22T04:55:19+00:00",
+  "base": "86016bb647770fdfef75271074b761405a0d7e1b",
+  "head": "86016bb647770fdfef75271074b761405a0d7e1b",
+  "fingerprint": "729ebefe1f5bbb7d2abec516b16bdd3ef7aba878cfb47e6be6f23da46047febb",
+  "quick": false,
+  "changed_files": [
+    "tests/conftest.py",
+    "tests/integration/test_http_contract.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 164.4408,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_http_contract.py -q",
+      "exit": 0,
+      "tail": "..............................                                           [100%]"
+    },
+    {
+      "cmd": "grep -c 'app.routes' tests/integration/test_http_contract.py | grep -qv '^0$'",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "9af7958f37ad46f4417cd8b3ef17eac0b26801f7760e05424f8ed74acce658f1"
+}

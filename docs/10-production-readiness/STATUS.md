@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 66, IN_PROGRESS 0, BLOCKED 0, DONE 0. Generated 2026-11-22T04:36:10+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 65, IN_PROGRESS 0, BLOCKED 0, DONE 1. Generated 2026-11-22T04:55:30+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Total **66** tasks. TODO 66, IN_PROGRESS 0, BLOCKED 0, DONE 0. Generated 2026-11
 | [E-02](tasks/E-02-distributed-training-lock-replacing-asyncio-lock.md) | P1 | 2 | TODO | P0-01 | - | Distributed training lock replacing asyncio.Lock |
 | [E-03](tasks/E-03-log-tool-errors-with-traceback-retry-policy-for-.md) | P1 | 1 | TODO | - | - | Log tool errors with traceback; retry policy for transient failures |
 | [E-04](tasks/E-04-sql-guard-fuzzing-with-property-based-tests.md) | P1 | 2 | TODO | - | - | SQL guard fuzzing with property-based tests |
-| [E-05](tasks/E-05-http-contract-tests-auth-rate-limit-errors-safet.md) | P0 | 1 | TODO | - | - | HTTP contract tests (auth, rate limit, errors) - safety net first |
+| [E-05](tasks/E-05-http-contract-tests-auth-rate-limit-errors-safet.md) | P0 | 1 | DONE | - | `9af7958f37` pass | HTTP contract tests (auth, rate limit, errors) - safety net first |
 | [E-06](tasks/E-06-in-process-domain-event-bus.md) | P2 | 2 | TODO | - | - | In-process domain event bus |
 | [E-07](tasks/E-07-feature-flags-for-models-tools-and-agent-behavio.md) | P2 | 2 | TODO | - | - | Feature flags for models, tools and agent behaviour |
 | [E-08](tasks/E-08-api-versioning-and-deprecation-policy.md) | P2 | 2 | TODO | P1-10 | - | API versioning and deprecation policy |

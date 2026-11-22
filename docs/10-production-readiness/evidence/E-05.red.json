@@ -1,0 +1,12 @@
+{
+  "id": "E-05",
+  "at": "2026-11-22T04:52:34+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_http_contract.py -q",
+      "exit": 1,
+      "tail": "ERROR tests/integration/test_http_contract.py::test_documented_route_statuses[GET /v1/decisions/proposals/{proposal_id}]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[POST /v1/decisions/proposals/{proposal_id}/approve]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[POST /v1/decisions/proposals/{proposal_id}/reject]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[POST /v1/decisions/proposals/{proposal_id}/outcome]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[GET /v1/decisions/lessons]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[GET /v1/decisions/audit/verify]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[GET /v1/anomalies]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[POST /v1/agent/chat]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[POST /v1/agent/chat/stream]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[POST /v1/admin/train]\nERROR tests/integration/test_http_contract.py::test_documented_route_statuses[POST /v1/admin/rollback]\nERROR tests/integration/test_http_contract.py::test_auth_scope_validation_not_found_and_conflict_contracts\nERROR tests/integration/test_http_contract.py::test_rate_limit_returns_429_with_retry_after\nERROR tests/integration/test_http_contract.py::test_sse_stream_event_order\nERROR tests/integration/test_http_contract.py::test_four_eyes_rule_is_enforced_over_http"
+    }
+  ],
+  "all_failed_before_change": true
+}

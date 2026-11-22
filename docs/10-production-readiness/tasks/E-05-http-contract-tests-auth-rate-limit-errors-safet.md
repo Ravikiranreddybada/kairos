@@ -4,7 +4,7 @@ title: HTTP contract tests (auth, rate limit, errors) - safety net first
 priority: P0
 phase: 1
 source: MD §6 (extra, not in PDF)
-status: TODO
+status: DONE
 depends_on: []
 effort: 2d
 adr: none
@@ -25,10 +25,10 @@ verify:
 > Priority P0 · Phase 1 · Effort 2d · Audit source: MD §6 (extra, not in PDF)
 
 ## Why
-Existing tests call `build()` and domain code. No test sends real HTTP requests. Auth, middleware and serialisation bugs would pass CI. Do this FIRST: later tasks change the API.
+PARTIAL: three integration tests already use `TestClient` (`test_system.py`, `test_decision_layer.py`, `test_decision_tools.py`). They do not cover every route, every status code (401/403/404/409/422/429), rate limiting or the SSE shape. Gaps in auth, middleware and serialisation can pass CI. Do this FIRST: later tasks change the API.
 
 ## Current state (checked 2026-11-22)
-- `tests/integration/` has `test_system.py`, `test_lifecycle.py`, `test_isolation.py`, `test_decision_layer.py`, `test_decision_tools.py`. Check whether any imports `fastapi.testclient` or `httpx` (grep).
+- `tests/integration/` has `test_system.py`, `test_lifecycle.py`, `test_isolation.py`, `test_decision_layer.py`, `test_decision_tools.py`. `test_system.py`, `test_decision_layer.py` and `test_decision_tools.py` already import `fastapi.testclient.TestClient` (verified by Codex 2026-11-22). Treat them as partial coverage. Reuse their app/fixture style. Do not edit them.
 - `api/main.py` takes a pre-built `app.state.system` in tests (lifespan comment `:53`).
 
 Re-check before you trust the list above. Run these. If the output differs, STOP and write the
@@ -66,8 +66,8 @@ Extra checks: `grep -c 'app.routes' tests/integration/test_http_contract.py | gr
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+commit: NOT RUN (the task commit is created immediately after this evidence block)
+taskctl red:    Red check ok: the new tests fail before the change. Now write the code.
+taskctl verify: VERIFY PASSED -> docs/10-production-readiness/evidence/E-05.evidence.json
+git diff --stat base..HEAD: tests/conftest.py | 15 +++++++++++++++; tests/integration/test_http_contract.py | 141 +++++++++++++++++++++
 ```

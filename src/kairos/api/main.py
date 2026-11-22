@@ -43,7 +43,19 @@ from kairos.bootstrap import System, build
 from kairos.config import get_settings
 from kairos.decisions.ledger import LedgerError
 from kairos.forecasting.service import NotFound, NotReady
-from kairos.observability import HTTP_LATENCY, configure_logging, get_logger, new_trace_id, trace
+from kairos.observability import (
+    HTTP_LATENCY,
+    configure_logging,
+    configure_otel,
+    current_traceparent,
+    get_logger,
+    new_trace_id,
+    parse_traceparent,
+    remote_parent,
+    shutdown_otel,
+    span,
+    trace,
+)
 
 log = get_logger(__name__)
 
@@ -130,11 +142,14 @@ class SecurityHeadersMiddleware:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     settings = get_settings()
+    configure_otel(settings.otlp_endpoint, service_name=settings.otel_service_name)
     if not hasattr(app.state, "system"):  # tests inject their own System
         app.state.system = build(settings)
     app.state.limiter = TokenBucket(app.state.system.settings.rate_limit_per_min)
     app.state.training = asyncio.Lock()
     yield
+    if settings.otlp_endpoint:
+        shutdown_otel()  # flush pending spans; tests with an injected exporter keep theirs
 
 
 app = FastAPI(title="Kairos", version=__version__, lifespan=lifespan,
@@ -149,16 +164,22 @@ app.add_middleware(
 
 @app.middleware("http")
 async def observe(request: Request, call_next: Any) -> Any:
-    tid = request.headers.get("x-trace-id") or new_trace_id()
+    incoming = request.headers.get("traceparent")
+    parsed = parse_traceparent(incoming)
+    tid = request.headers.get("x-trace-id") or (parsed[0] if parsed else new_trace_id())
     start = time.perf_counter()
-    with trace(tid):
+    with trace(tid), remote_parent(incoming), span("http.request", **{"http.method": request.method}) as rec:
         try:
             response = await call_next(request)
         except Exception:
             log.exception("unhandled error", fields={"path": request.url.path})
             response = JSONResponse({"detail": "internal error", "trace_id": tid}, status_code=500)
-    route = request.scope.get("route")
-    HTTP_LATENCY.labels(getattr(route, "path", "unmatched"), request.method, str(response.status_code)).observe(
+        route_path = getattr(request.scope.get("route"), "path", "unmatched")
+        rec["http.route"] = route_path
+        rec["http.status_code"] = response.status_code
+        response.headers["traceparent"] = current_traceparent() or (
+            f"00-{parsed[0] if parsed else new_trace_id()}-{new_trace_id()[:16]}-01")
+    HTTP_LATENCY.labels(route_path, request.method, str(response.status_code)).observe(
         time.perf_counter() - start)
     response.headers["x-trace-id"] = tid
     return response

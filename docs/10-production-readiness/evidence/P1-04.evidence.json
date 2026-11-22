@@ -1,0 +1,38 @@
+{
+  "id": "P1-04",
+  "at": "2026-11-22T06:37:58+00:00",
+  "base": "HEAD",
+  "head": "cd9d817638f794d31e18744de7c8d5852628f972",
+  "fingerprint": "0e6edde61f343dd71e6fa91822636495c65377f812fcfec7a6f8d2367218bd77",
+  "quick": false,
+  "changed_files": [
+    "pyproject.toml",
+    "src/kairos/agent/graph.py",
+    "src/kairos/api/main.py",
+    "src/kairos/config.py",
+    "src/kairos/observability.py",
+    "tests/unit/test_otel.py",
+    "uv.lock"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 153.7147,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_otel.py -q",
+      "exit": 0,
+      "tail": ".......                                                                  [100%]"
+    },
+    {
+      "cmd": "grep -q 'otlp_endpoint' src/kairos/config.py",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "d3deecbc4f0596b3b060ef74c4290e01bebf35860ce34d6101f9ee30576a09e1"
+}

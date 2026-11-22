@@ -1,0 +1,12 @@
+{
+  "id": "P1-04",
+  "at": "2026-11-22T06:27:01+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_otel.py -q",
+      "exit": 1,
+      "tail": "\n    def test_traceparent_returned_without_otel(http_client: TestClient):\n>       observability.shutdown_otel()\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       AttributeError: module 'kairos.observability' has no attribute 'shutdown_otel'\n\ntests/unit/test_otel.py:77: AttributeError\n=========================== short test summary info ============================\nFAILED tests/unit/test_otel.py::test_settings_has_otlp_endpoint_default_off\nFAILED tests/unit/test_otel.py::test_span_without_otel_still_works_and_creates_nothing\nFAILED tests/unit/test_otel.py::test_traceparent_returned_without_otel - Attr...\nERROR tests/unit/test_otel.py::test_nested_spans_share_trace_and_carry_attributes\nERROR tests/unit/test_otel.py::test_span_error_sets_error_status - AttributeE...\nERROR tests/unit/test_otel.py::test_incoming_traceparent_becomes_parent_and_is_returned\nERROR tests/unit/test_otel.py::test_chat_request_is_one_root_with_agent_llm_and_tool_children"
+    }
+  ],
+  "all_failed_before_change": true
+}

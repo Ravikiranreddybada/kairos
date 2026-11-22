@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     llm_price_fast: tuple[float, float] = (0.10, 0.50)
     llm_price_strong: tuple[float, float] = (4.0, 20.0)
 
+    # --- Tracing (optional `otel` extra) -------------------------------------
+    otlp_endpoint: str | None = Field(
+        None, description="OTLP/HTTP traces endpoint, e.g. http://otel-collector:4318/v1/traces; unset = off")
+    otel_service_name: str = "kairos"
+
     # --- Agent --------------------------------------------------------------
     agent_max_steps: int = 6
     agent_token_budget: int = 40_000

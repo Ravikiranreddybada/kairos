@@ -229,10 +229,13 @@ class Copilot:
     def _tools(self, s: AgentState) -> AgentState:
         calls = s["pending_calls"]
         ctx = self._session_ctx(s)
-        # copy_context: worker threads keep the trace/span ids for log correlation.
+        # Copy the context HERE (submitting thread), one per call: worker threads then keep the
+        # trace/span ids and the OTel parent span. Copying inside the worker would copy nothing.
+        contexts = [contextvars.copy_context() for _ in calls]
         with ThreadPoolExecutor(max_workers=min(4, len(calls))) as pool:
             outcomes = list(pool.map(
-                lambda c: contextvars.copy_context().run(execute, ctx, c["name"], c["input"]), calls))
+                lambda pair: pair[0].run(execute, ctx, pair[1]["name"], pair[1]["input"]),
+                zip(contexts, calls, strict=True)))
         results = [
             {"type": "tool_result", "tool_use_id": c["id"], "content": json.dumps(o.output, default=str),
              **({"is_error": True} if o.is_error else {})}

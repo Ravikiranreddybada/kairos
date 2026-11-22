@@ -1,0 +1,17 @@
+{
+  "id": "P0-05",
+  "at": "2026-11-22T08:08:54+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_limiter_contract.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_____________ ERROR collecting tests/unit/test_limiter_contract.py _____________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/unit/test_limiter_contract.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_limiter_contract.py:9: in <module>\n    from kairos.api.security import Limiter, TokenBucket, build_limiter\nE   ImportError: cannot import name 'Limiter' from 'kairos.api.security' (/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/src/kairos/api/security.py)\n=========================== short test summary info ============================\nERROR tests/unit/test_limiter_contract.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_redis_limiter.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_____________ ERROR collecting tests/service/test_redis_limiter.py _____________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/service/test_redis_limiter.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/service/test_redis_limiter.py:14: in <module>\n    from kairos.api.security import Limiter, build_limiter\nE   ImportError: cannot import name 'Limiter' from 'kairos.api.security' (/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/src/kairos/api/security.py)\n=========================== short test summary info ============================\nERROR tests/service/test_redis_limiter.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

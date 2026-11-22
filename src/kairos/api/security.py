@@ -1,8 +1,8 @@
 """API-key auth and per-key token-bucket rate limiting.
 
-In-process buckets are correct for one replica. With N replicas behind a
-load balancer, move the bucket to Redis (``INCR`` + ``EXPIRE`` or a Lua
-token bucket) so the limit is global – documented in scaling.md.
+``TokenBucket`` is in-process: correct for one replica. With N replicas the limit is global
+only with ``RedisTokenBucket`` (``Settings.limiter_backend="redis"``, see ``redis_limiter.py``).
+Both satisfy the ``Limiter`` Protocol.
 """
 
 from __future__ import annotations
@@ -11,19 +11,30 @@ import hashlib
 import hmac
 import threading
 import time
+from collections.abc import Callable
+from typing import Protocol
 
 from fastapi import Header, HTTPException, Request, status
 
+from kairos.config import Settings
+
+
+class Limiter(Protocol):
+    def allow(self, key: str, cost: float = 1.0) -> tuple[bool, float]:
+        """Return (allowed, retry_after_seconds). ``retry_after`` is 0 when allowed."""
+        ...
+
 
 class TokenBucket:
-    def __init__(self, rate_per_min: int) -> None:
+    def __init__(self, rate_per_min: int, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
         self.capacity = float(rate_per_min)
         self.refill_per_s = rate_per_min / 60.0
         self._state: dict[str, tuple[float, float]] = {}
         self._lock = threading.Lock()
 
     def allow(self, key: str, cost: float = 1.0) -> tuple[bool, float]:
-        now = time.monotonic()
+        now = self._clock()
         with self._lock:
             tokens, last = self._state.get(key, (self.capacity, now))
             tokens = min(self.capacity, tokens + (now - last) * self.refill_per_s)
@@ -32,6 +43,18 @@ class TokenBucket:
                 return True, 0.0
             self._state[key] = (tokens, now)
             return False, (cost - tokens) / self.refill_per_s
+
+
+def build_limiter(settings: Settings) -> Limiter:
+    """The only place a limiter is chosen. Redis is imported only when asked for."""
+    if settings.limiter_backend == "redis":
+        from kairos.api.redis_limiter import RedisTokenBucket
+        from kairos.infra.redis import make_redis
+
+        assert settings.redis_url is not None
+        return RedisTokenBucket(make_redis(settings.redis_url), settings.rate_limit_per_min,
+                                fail_closed=settings.limiter_fail_closed)
+    return TokenBucket(settings.rate_limit_per_min)
 
 
 def key_id(api_key: str) -> str:

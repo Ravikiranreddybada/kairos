@@ -1,0 +1,42 @@
+{
+  "id": "P0-05",
+  "at": "2026-11-22T08:10:04+00:00",
+  "base": "2cfc0979d8431fd6499de8e5e6912b2fece18e8a",
+  "head": "2cfc0979d8431fd6499de8e5e6912b2fece18e8a",
+  "fingerprint": "6f86a7d460a5bafd08aa5139158d7f05b7b994f6ae38b4087c2186b741be80a3",
+  "quick": false,
+  "changed_files": [
+    "src/kairos/api/main.py",
+    "src/kairos/api/redis_limiter.py",
+    "src/kairos/api/security.py",
+    "src/kairos/config.py",
+    "tests/service/test_redis_limiter.py",
+    "tests/unit/test_limiter_contract.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 180.9858,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_limiter_contract.py -q",
+      "exit": 0,
+      "tail": ".......                                                                  [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_redis_limiter.py -q",
+      "exit": 0,
+      "tail": ".........                                                                [100%]"
+    },
+    {
+      "cmd": "grep -q 'limiter_backend' src/kairos/config.py",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "1341372f32cd750690ecb1104cf43e8bb0a2a363d5844ea32ae1a6304c165474"
+}

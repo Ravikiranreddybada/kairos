@@ -4,7 +4,7 @@ title: Redis-backed rate limiter per key and tenant
 priority: P0
 phase: 1
 source: PDF P0#5; MD §2
-status: TODO
+status: DONE
 depends_on: [P0-03]
 effort: 1d
 adr: none

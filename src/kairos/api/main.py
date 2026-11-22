@@ -35,7 +35,7 @@ from kairos.api.schemas import (
     WhatIfRequest,
 )
 from kairos.api.security import (
-    TokenBucket,
+    build_limiter,
     require_admin_key,
     require_api_key,
     require_approver_key,
@@ -146,7 +146,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_otel(settings.otlp_endpoint, service_name=settings.otel_service_name)
     if not hasattr(app.state, "system"):  # tests inject their own System
         app.state.system = build(settings)
-    app.state.limiter = TokenBucket(app.state.system.settings.rate_limit_per_min)
+    app.state.limiter = build_limiter(app.state.system.settings)
     app.state.training = asyncio.Lock()
     if not hasattr(app.state, "idempotency"):  # tests may inject a store
         app.state.idempotency = build_store(settings)

@@ -95,6 +95,10 @@ class Settings(BaseSettings):
     # May approve/reject purchase-order proposals (four-eyes: never the proposer's own).
     approver_api_keys: list[str] = Field(default_factory=lambda: ["dev-approver-key"])
     rate_limit_per_min: int = 120
+    limiter_backend: Literal["memory", "redis"] = Field(
+        "memory", description="rate-limit store; redis makes the limit global across replicas (needs redis_url)")
+    limiter_fail_closed: bool = Field(
+        False, description="if the redis limiter is down: True rejects requests (429), False lets them through")
     cors_origins: list[str] = Field(default_factory=list)
     max_body_bytes: int = Field(64 * 1024, ge=1024, description="maximum decoded HTTP request body")
     max_header_bytes: int = Field(
@@ -108,6 +112,12 @@ class Settings(BaseSettings):
     def _redis_needs_url(self) -> Settings:
         if self.cache_backend == "redis" and not self.redis_url:
             raise ValueError("KAIROS_CACHE_BACKEND=redis needs KAIROS_REDIS_URL")
+        return self
+
+    @model_validator(mode="after")
+    def _limiter_needs_url(self) -> Settings:
+        if self.limiter_backend == "redis" and not self.redis_url:
+            raise ValueError("KAIROS_LIMITER_BACKEND=redis needs KAIROS_REDIS_URL")
         return self
 
     @model_validator(mode="after")

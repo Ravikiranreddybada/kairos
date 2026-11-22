@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 58, IN_PROGRESS 0, BLOCKED 0, DONE 8. Generated 2026-11-22T05:23:33+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 57, IN_PROGRESS 0, BLOCKED 1, DONE 8. Generated 2026-11-22T05:24:42+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -57,7 +57,7 @@ Total **66** tasks. TODO 58, IN_PROGRESS 0, BLOCKED 0, DONE 8. Generated 2026-11
 | [P1-01](tasks/P1-01-postgres-pgvector-for-ledger-memory-and-rag-inde.md) | P1 | 2 | TODO | P0-02 | - | Postgres + pgvector for ledger, memory and RAG index; DuckDB analytics only |
 | [P1-02](tasks/P1-02-shared-redis-layer-one-client-key-policy-job-loc.md) | P1 | 2 | TODO | P0-05, P0-13 | - | Shared Redis layer: one client, key policy, job locks |
 | [P1-03](tasks/P1-03-model-registry-on-object-storage-or-mlflow-with-.md) | P1 | 2 | TODO | P0-02 | - | Model registry on object storage (or MLflow) with immutable versions and lineage |
-| [P1-04](tasks/P1-04-opentelemetry-traces-across-api-graph-tools-and-.md) | P1 | 2 | TODO | - | - | OpenTelemetry traces across API, graph, tools and LLM calls |
+| [P1-04](tasks/P1-04-opentelemetry-traces-across-api-graph-tools-and-.md) | P1 | 2 | BLOCKED | - | - | OpenTelemetry traces across API, graph, tools and LLM calls |
 | [P1-05](tasks/P1-05-alert-rules-slos-burn-rate-paging-on-call-runboo.md) | P1 | 2 | TODO | P1-04, E-10 | - | Alert rules, SLOs, burn-rate paging, on-call runbooks |
 | [P1-06](tasks/P1-06-secrets-manager-integration-and-rotation.md) | P1 | 2 | TODO | P0-08 | - | Secrets manager integration and rotation |
 | [P1-07](tasks/P1-07-kubernetes-hardening-pdb-anti-affinity-networkpo.md) | P1 | 2 | TODO | P0-08, P0-10 | - | Kubernetes hardening (PDB, anti-affinity, NetworkPolicy, digests, read-only rootfs) |

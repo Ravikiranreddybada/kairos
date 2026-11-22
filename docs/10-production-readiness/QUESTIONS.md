@@ -19,6 +19,12 @@ Assumed: P0-10's `add_middleware` re-check now finds the CORS and request-body-l
 Assumed: E-04's guard-test grep now also finds E-03's `test_retry.py` import/use of `UnsafeSQL`; this is unrelated retry coverage and does not change E-04's fuzzing Goal.
 
 Assumed: E-07's grep finds only anomaly-detector dataframe variables named `flags`; no feature-flag implementation exists, so E-07's Goal is unchanged.
+
+## Q-2 2026-11-22 Codex task P1-04
+Question: May P1-04 add `uv.lock` to its allowed files so the required new `otel` optional extra can be locked without breaking E-09's CI freshness check?
+Evidence: P1-04 requires editing `pyproject.toml` to add OpenTelemetry dependencies, while its `allowed` list excludes `uv.lock`. E-09, completed earlier in this queue, added `uv lock --check` to CI.
+Options: A) add `uv.lock` to P1-04's allowed list and regenerate it; B) move the dependency/lock update into a separate approved task
+Answer: (human fills this in)
 ```
 
 ## Standing decisions (assumptions made when the plan was written, 2026-11-22)

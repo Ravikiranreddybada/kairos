@@ -32,6 +32,7 @@ llm = ["anthropic>=0.40"]
 mcp = ["mcp>=2.0"]
 tracking = ["mlflow>=2.14"]
 foundation = ["chronos-forecasting>=2.0", "torch>=2.4"]
+prod = ["sqlalchemy>=2.0", "alembic>=1.13", "psycopg[binary]>=3.2"]
 pii = ["presidio-analyzer>=2.2"]
 otel = ["opentelemetry-sdk>=1.27", "opentelemetry-exporter-otlp-proto-http>=1.27"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "hypothesis>=6.120", "ruff>=0.6", "mypy>=1.10"]
@@ -47,6 +48,7 @@ testpaths = ["tests"]
 addopts = "-q --strict-markers"
 markers = [
   "slow: trains real models end-to-end (deselect with -m 'not slow')",
+  "service: needs Postgres/Redis/MinIO from docker-compose.test.yml (run with -m service)",
 ]
 filterwarnings = [
   "ignore::DeprecationWarning",

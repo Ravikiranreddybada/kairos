@@ -48,3 +48,14 @@ def http_client(system: System, monkeypatch: pytest.MonkeyPatch) -> Iterator[Tes
     app.state.system = system
     with TestClient(app) as client:
         yield client
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Deselect (never skip) `service` tests unless the -m expression names `service`."""
+    if "service" in (config.option.markexpr or ""):
+        return
+    keep = [i for i in items if "service" not in i.keywords]
+    gone = [i for i in items if "service" in i.keywords]
+    if gone:
+        config.hook.pytest_deselected(items=gone)
+        items[:] = keep

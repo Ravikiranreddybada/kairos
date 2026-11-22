@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     history_days: int = 730
     seed: int = 7
 
+    # --- Optional production backends (ADR-0023) ---------------------------
+    pg_dsn: str | None = Field(None, description="Postgres DSN; None keeps DuckDB/SQLite defaults")
+
     # --- Forecasting --------------------------------------------------------
     horizon_days: int = 28
     backtest_folds: int = 3

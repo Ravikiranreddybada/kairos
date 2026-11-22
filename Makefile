@@ -2,7 +2,7 @@ PY ?= .venv/bin/python
 BIN = .venv/bin
 UV ?= python3 -m uv
 
-.PHONY: setup lock seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean
+.PHONY: setup lock seed train serve ask eval test lint type check plan-audit plan-board services-up services-down migrate docker up down mcp clean
 
 setup:            ## create venv + install everything
 	python3 -m pip install --user "uv==0.13.9"
@@ -45,6 +45,15 @@ plan-audit:       ## production-readiness plan: files consistent, no false DONE
 
 plan-board:       ## production-readiness plan: refresh docs/10-production-readiness/STATUS.md
 	python3 scripts/taskctl.py board
+
+services-up:     ## Postgres, Redis, MinIO for -m service tests
+	docker compose -f docker-compose.test.yml up -d --wait
+
+services-down:
+	docker compose -f docker-compose.test.yml down -v
+
+migrate:          ## alembic upgrade head on KAIROS_PG_DSN
+	$(BIN)/alembic upgrade head
 
 docker:
 	docker build -t kairos:local .

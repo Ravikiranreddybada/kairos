@@ -4,7 +4,7 @@ title: Schema migrations (Alembic) and test services
 priority: P0
 phase: 1
 source: PDF P0#17; MD §1
-status: TODO
+status: DONE
 depends_on: []
 effort: 2d
 adr: required: optional production backends and migrations

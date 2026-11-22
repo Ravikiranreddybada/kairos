@@ -1,0 +1,17 @@
+{
+  "id": "P0-17",
+  "at": "2026-11-22T07:24:13+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_migrations.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n______________ ERROR collecting tests/service/test_migrations.py _______________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/service/test_migrations.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/service/test_migrations.py:6: in <module>\n    import sqlalchemy as sa\nE   ModuleNotFoundError: No module named 'sqlalchemy'\n=========================== short test summary info ============================\nERROR tests/service/test_migrations.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_config_pg.py -q",
+      "exit": 1,
+      "tail": "    \n            if pydantic_extra and item in pydantic_extra:\n                return pydantic_extra[item]\n            else:\n                if hasattr(self.__class__, item):\n                    return super().__getattribute__(item)  # Raises AttributeError if appropriate\n                else:\n                    # this is the current error\n>                   raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')\nE                   AttributeError: 'Settings' object has no attribute 'pg_dsn'\n\n.venv/lib/python3.14/site-packages/pydantic/main.py:1110: AttributeError\n=========================== short test summary info ============================\nFAILED tests/unit/test_config_pg.py::test_pg_dsn_defaults_to_none - Attribute...\nFAILED tests/unit/test_config_pg.py::test_pg_dsn_reads_env - AttributeError: ..."
+    }
+  ],
+  "all_failed_before_change": true
+}

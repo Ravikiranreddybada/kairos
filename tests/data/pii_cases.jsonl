@@ -1,0 +1,68 @@
+{"text": "mail a.b@x.com now", "pii": ["a.b@x.com"], "keep": []}
+{"text": "contact jane.doe+scm@supplier.co.uk please", "pii": ["jane.doe+scm@supplier.co.uk"], "keep": []}
+{"text": "Reach ops_team@acme-corp.io today", "pii": ["ops_team@acme-corp.io"], "keep": []}
+{"text": "call 9876543210 tomorrow", "pii": ["9876543210"], "keep": []}
+{"text": "phone +91 9876543210 for the PO", "pii": ["+91 9876543210"], "keep": []}
+{"text": "call (415) 555-2671 after lunch", "pii": ["(415) 555-2671"], "keep": []}
+{"text": "US line 415-555-2671", "pii": ["415-555-2671"], "keep": []}
+{"text": "intl +44 20 7946 0958 office", "pii": ["+44 20 7946 0958"], "keep": []}
+{"text": "mobile +1-212-555-0198", "pii": ["+1-212-555-0198"], "keep": []}
+{"text": "IBAN GB82 WEST 1234 5698 7654 32 for payment", "pii": ["GB82 WEST 1234 5698 7654 32"], "keep": []}
+{"text": "pay to DE89370400440532013000 by Friday", "pii": ["DE89370400440532013000"], "keep": []}
+{"text": "account FR1420041010050500013M02606 is set", "pii": ["FR1420041010050500013M02606"], "keep": []}
+{"text": "IBAN NL91 ABNA 0417 1643 00 on file", "pii": ["NL91 ABNA 0417 1643 00"], "keep": []}
+{"text": "card 4111 1111 1111 1111 expires soon", "pii": ["4111 1111 1111 1111"], "keep": []}
+{"text": "card 4111111111111111 was charged", "pii": ["4111111111111111"], "keep": []}
+{"text": "amex 3782 822463 10005 used", "pii": ["3782 822463 10005"], "keep": []}
+{"text": "mastercard 5555-5555-5555-4444 declined", "pii": ["5555-5555-5555-4444"], "keep": []}
+{"text": "visa 4012888888881881 ok", "pii": ["4012888888881881"], "keep": []}
+{"text": "SSN 123-45-6789 on form", "pii": ["123-45-6789"], "keep": []}
+{"text": "tax id 078-05-1120 given", "pii": ["078-05-1120"], "keep": []}
+{"text": "Aadhaar 2345 6789 0123 submitted", "pii": ["2345 6789 0123"], "keep": []}
+{"text": "Aadhaar no 4567 8901 2345 verified", "pii": ["4567 8901 2345"], "keep": []}
+{"text": "NI number AB123456C on record", "pii": ["AB123456C"], "keep": []}
+{"text": "employee QQ123456C joined", "pii": ["QQ123456C"], "keep": []}
+{"text": "key sk-ant-api03-abcdefghijklmnopqrstuvwx12345 leaked", "pii": ["sk-ant-api03-abcdefghijklmnopqrstuvwx12345"], "keep": []}
+{"text": "use sk-abcdefghijklmnopqrstuvwxyz123456 here", "pii": ["sk-abcdefghijklmnopqrstuvwxyz123456"], "keep": []}
+{"text": "aws AKIAIOSFODNN7EXAMPLE exposed", "pii": ["AKIAIOSFODNN7EXAMPLE"], "keep": []}
+{"text": "token ghp_abcdefghijklmnopqrstuvwxyz0123456789 pasted", "pii": ["ghp_abcdefghijklmnopqrstuvwxyz0123456789"], "keep": []}
+{"text": "slack xoxb-123456789012-abcdefghijkl set", "pii": ["xoxb-123456789012-abcdefghijkl"], "keep": []}
+{"text": "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlMTIz", "pii": ["eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlMTIz"], "keep": []}
+{"text": "server 192.168.1.10 is down", "pii": ["192.168.1.10"], "keep": []}
+{"text": "from 203.0.113.42 and 10.0.0.1", "pii": ["203.0.113.42", "10.0.0.1"], "keep": []}
+{"text": "ipv6 2001:0db8:85a3:0000:0000:8a2e:0370:7334 seen", "pii": ["2001:0db8:85a3:0000:0000:8a2e:0370:7334"], "keep": []}
+{"text": "Email x@y.org and phone 9123456780, SKU002 at S01", "pii": ["x@y.org", "9123456780"], "keep": ["SKU002", "S01"]}
+{"text": "Ask bob@ex.com about SKU005 at S02 on 2026-01-15", "pii": ["bob@ex.com"], "keep": ["SKU005", "S02", "2026-01-15"]}
+{"text": "card 4111 1111 1111 1111 and order 20260115001", "pii": ["4111 1111 1111 1111"], "keep": ["20260115001"]}
+{"text": "send to ops@acme.com cc sup@acme.com", "pii": ["ops@acme.com", "sup@acme.com"], "keep": []}
+{"text": "IP 172.16.254.1 blocked, SUP03 delayed", "pii": ["172.16.254.1"], "keep": ["SUP03"]}
+{"text": "Dial +49 30 901820 for help", "pii": ["+49 30 901820"], "keep": []}
+{"text": "call 08012345678 now", "pii": ["08012345678"], "keep": []}
+{"text": "Should we reorder SKU002 at S01?", "pii": [], "keep": ["SKU002", "S01"]}
+{"text": "Supplier SUP04 lead time is 14 days", "pii": [], "keep": ["SUP04"]}
+{"text": "Run 20260115T120000Z finished", "pii": [], "keep": ["20260115T120000Z"]}
+{"text": "Forecast date 2026-03-01 for S02", "pii": [], "keep": ["2026-03-01"]}
+{"text": "order id 20260115001 shipped", "pii": [], "keep": ["20260115001"]}
+{"text": "order 1234567890123456 pending", "pii": [], "keep": ["1234567890123456"]}
+{"text": "PO-2026-000451 approved", "pii": [], "keep": ["PO-2026-000451"]}
+{"text": "version 1.2.3 released", "pii": [], "keep": ["1.2.3"]}
+{"text": "model v2.10.4.1 promoted", "pii": [], "keep": ["v2.10.4.1"]}
+{"text": "reorder point 1,250 units", "pii": [], "keep": ["1,250"]}
+{"text": "service level 0.95 and cost 12.50", "pii": [], "keep": ["0.95", "12.50"]}
+{"text": "MAPE 12.4% over 28 days", "pii": [], "keep": ["12.4"]}
+{"text": "stock 4500 units on hand", "pii": [], "keep": ["4500"]}
+{"text": "range 100-200 units", "pii": [], "keep": ["100-200"]}
+{"text": "lot 2026-11-22-0001 received", "pii": [], "keep": ["2026-11-22-0001"]}
+{"text": "serial 123-45 not an ssn", "pii": [], "keep": ["123-45"]}
+{"text": "part number AB-123456 listed", "pii": [], "keep": ["AB-123456"]}
+{"text": "code GB82 is a region", "pii": [], "keep": ["GB82"]}
+{"text": "sku sk-1 is short", "pii": [], "keep": ["sk-1"]}
+{"text": "ratio 3:1 and time 10:30:45", "pii": [], "keep": ["10:30:45"]}
+{"text": "ip-like 999.999.999.999 invalid", "pii": [], "keep": ["999.999.999.999"]}
+{"text": "pallet 12345678 of S03", "pii": [], "keep": ["12345678", "S03"]}
+{"text": "tracking 1Z999AA10123456784 in transit", "pii": [], "keep": ["1Z999AA10123456784"]}
+{"text": "the file report.v2.final.csv", "pii": [], "keep": ["report.v2.final.csv"]}
+{"text": "email-like @mention and user@ alone", "pii": [], "keep": ["@mention"]}
+{"text": "weekly demand 250 units across 6 stores", "pii": [], "keep": ["250", "6"]}
+{"text": "ticket INC0012345 open", "pii": [], "keep": ["INC0012345"]}
+{"text": "What is the stockout risk for SKU007 at S04 over 14 days?", "pii": [], "keep": ["SKU007", "S04", "14"]}

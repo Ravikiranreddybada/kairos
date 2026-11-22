@@ -1,0 +1,42 @@
+{
+  "id": "P2-10",
+  "at": "2026-11-22T07:13:33+00:00",
+  "base": "b5a70129fca3f73f6a30fabb492fde513df35990",
+  "head": "b5a70129fca3f73f6a30fabb492fde513df35990",
+  "fingerprint": "b67485e8eaa0a7ea9fcd7a50fc62508f1355291d9bc150197b8c8653a9657cdb",
+  "quick": false,
+  "changed_files": [
+    "pyproject.toml",
+    "src/kairos/llm/guardrails.py",
+    "src/kairos/llm/pii.py",
+    "tests/data/pii_cases.jsonl",
+    "tests/unit/test_pii.py",
+    "uv.lock"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 156.7262,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_pii.py -q",
+      "exit": 0,
+      "tail": "............                                                             [100%]"
+    },
+    {
+      "cmd": "test $(wc -l < tests/data/pii_cases.jsonl) -ge 60",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": ".venv/bin/kairos eval --gate",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 159.3413,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "46ccd778be7e0dd2906b4fd4c97b6e43e7e11e60ac105b83bfa080af29cb9b14"
+}

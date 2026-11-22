@@ -17,6 +17,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from kairos.llm.pii import redact as _redact
+
 INJECTION_PATTERNS = [
     r"ignore (all |any )?(previous|prior|above) (instructions|rules)",
     r"disregard (the )?(system|previous) (prompt|instructions)",
@@ -27,8 +29,6 @@ INJECTION_PATTERNS = [
     r"<\s*/?\s*system\s*>",
 ]
 _INJ = re.compile("|".join(INJECTION_PATTERNS), re.I)
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
-_PHONE = re.compile(r"(?<!\d)(?:\+?\d{1,3}[\s-]?)?\d{10}(?!\d)")
 _NUM = re.compile(r"(?<![\w.])-?\d+(?:,\d{3})*(?:\.\d+)?(?![\w])")
 _IDLIKE = re.compile(r"\b(?:S\d{2}|SKU\d{3}|SUP\d{2}|\d{8}T\d+Z|20\d{2}-\d{2}-\d{2})\b")
 
@@ -38,7 +38,7 @@ def looks_like_injection(text: str) -> bool:
 
 
 def redact_pii(text: str) -> str:
-    return _PHONE.sub("[PHONE]", _EMAIL.sub("[EMAIL]", text))
+    return _redact(text)
 
 
 def _numbers(text: str) -> list[float]:

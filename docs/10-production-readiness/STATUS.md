@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 56, IN_PROGRESS 0, BLOCKED 1, DONE 9. Generated 2026-11-22T06:38:07+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 56, IN_PROGRESS 0, BLOCKED 1, DONE 9. Generated 2026-11-22T07:10:24+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|

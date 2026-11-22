@@ -7,6 +7,7 @@
     kairos serve                start the REST API
     kairos mcp                  start the MCP server on stdio
     kairos rollback             restore the previous champion
+    kairos ledger-verify        check the audit hash chain; exits 1 if broken
     kairos health               model drift / staleness report (JSON)
     kairos stress S01 SKU002 [--delay 7] [--shock 30]   Monte-Carlo supply-risk stress test
 """
@@ -39,6 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("mcp")
     sub.add_parser("rollback")
     sub.add_parser("health")
+    sub.add_parser("ledger-verify")
     st = sub.add_parser("stress")
     st.add_argument("store_id")
     st.add_argument("sku_id")
@@ -90,6 +92,20 @@ def main(argv: list[str] | None = None) -> int:
         from kairos.forecasting.pipeline import rollback
 
         print(json.dumps({"champion": rollback(open_warehouse(settings), settings)}))
+    elif args.cmd == "ledger-verify":
+        from kairos.bootstrap import open_ledger
+        from kairos.observability import LEDGER_CHAIN_VALID
+
+        led = open_ledger(settings)
+        try:
+            v = led.verify_chain()
+        finally:
+            led.close()
+        LEDGER_CHAIN_VALID.set(1 if v["ok"] else 0)
+        print(json.dumps(v))
+        if not v["ok"]:
+            print("LEDGER CHAIN BROKEN", file=sys.stderr)
+            return 1
     elif args.cmd in ("health", "stress"):
         from typing import cast
 

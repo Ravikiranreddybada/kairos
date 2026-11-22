@@ -4,7 +4,7 @@ title: Ledger concurrent-append correctness under Postgres
 priority: P0
 phase: 1
 source: MD §1 (extra)
-status: TODO
+status: DONE
 depends_on: [P0-02]
 effort: 1d
 adr: none

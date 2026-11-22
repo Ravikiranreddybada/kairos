@@ -1,0 +1,12 @@
+{
+  "id": "E-14",
+  "at": "2026-11-22T08:06:01+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_ledger_concurrency.py -q",
+      "exit": 1,
+      "tail": "tests/service/conftest.py:12: Failed\n_____________ ERROR at setup of test_ledger_verify_cli_exit_codes ______________\n\n    @pytest.fixture(scope=\"session\")\n    def pg_dsn() -> str:\n        dsn = os.environ.get(\"KAIROS_TEST_PG_URL\")\n        if not dsn:\n>           pytest.fail(\"KAIROS_TEST_PG_URL is not set. Run `make services-up` and export it, e.g. \"\n                        \"postgresql+psycopg://kairos:kairos@localhost:54329/kairos_test\")\nE           Failed: KAIROS_TEST_PG_URL is not set. Run `make services-up` and export it, e.g. postgresql+psycopg://kairos:kairos@localhost:54329/kairos_test\n\ntests/service/conftest.py:12: Failed\n=========================== short test summary info ============================\nERROR tests/service/test_ledger_concurrency.py::test_four_processes_fifty_appends_each\nERROR tests/service/test_ledger_concurrency.py::test_ledger_verify_cli_exit_codes"
+    }
+  ],
+  "all_failed_before_change": true
+}

@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from typing import Any
 
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 _trace_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("trace_id", default=None)
 _span_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("span_id", default=None)
@@ -221,3 +221,4 @@ LLM_COST = Counter("kairos_llm_cost_usd_total", "LLM spend in USD", ["model"])
 LLM_LATENCY = Histogram("kairos_llm_call_seconds", "LLM call latency", ["model"])
 TOOL_CALLS = Counter("kairos_agent_tool_calls_total", "Agent tool calls", ["tool", "status"])
 CACHE_HITS = Counter("kairos_semantic_cache_total", "Semantic cache lookups", ["result"])
+LEDGER_CHAIN_VALID = Gauge("ledger_chain_valid", "1 if the decision-ledger hash chain verifies, else 0")

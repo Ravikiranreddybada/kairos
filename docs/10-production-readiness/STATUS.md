@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 56, IN_PROGRESS 0, BLOCKED 1, DONE 9. Generated 2026-11-22T07:10:24+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 51, IN_PROGRESS 0, BLOCKED 0, DONE 15. Generated 2026-11-22T08:05:27+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -36,9 +36,9 @@ Total **66** tasks. TODO 56, IN_PROGRESS 0, BLOCKED 1, DONE 9. Generated 2026-11
 | [E-12](tasks/E-12-artifact-strategy-stop-baking-data-into-the-imag.md) | P1 | 1 | TODO | P0-02, P0-08 | - | Artifact strategy: stop baking data into the image |
 | [E-13](tasks/E-13-canary-or-blue-green-rollout-with-automatic-roll.md) | P1 | 2 | TODO | P0-08 | - | Canary or blue-green rollout with automatic rollback |
 | [E-14](tasks/E-14-ledger-concurrent-append-correctness-under-postg.md) | P0 | 1 | TODO | P0-02 | - | Ledger concurrent-append correctness under Postgres |
-| [P0-01](tasks/P0-01-postgres-serving-backend-behind-the-warehouse-se.md) | P0 | 1 | TODO | P0-17 | - | Postgres serving backend behind the Warehouse seam |
-| [P0-02](tasks/P0-02-move-all-state-off-the-local-disk-ledger-memory-.md) | P0 | 1 | TODO | P0-01 | - | Move all state off the local disk (ledger, memory, models) |
-| [P0-03](tasks/P0-03-shared-semantic-cache-redis-ttl-versioned-keys.md) | P0 | 1 | TODO | P0-17 | - | Shared semantic cache (Redis, TTL, versioned keys) |
+| [P0-01](tasks/P0-01-postgres-serving-backend-behind-the-warehouse-se.md) | P0 | 1 | DONE | P0-17 | `e0a6215294` pass | Postgres serving backend behind the Warehouse seam |
+| [P0-02](tasks/P0-02-move-all-state-off-the-local-disk-ledger-memory-.md) | P0 | 1 | DONE | P0-01 | `f6367f125f` pass | Move all state off the local disk (ledger, memory, models) |
+| [P0-03](tasks/P0-03-shared-semantic-cache-redis-ttl-versioned-keys.md) | P0 | 1 | DONE | P0-17 | `baa4a7b923` pass | Shared semantic cache (Redis, TTL, versioned keys) |
 | [P0-04](tasks/P0-04-async-llm-client-bounded-concurrency-request-tim.md) | P0 | 1 | TODO | E-05 | - | Async LLM client, bounded concurrency, request timeouts |
 | [P0-05](tasks/P0-05-redis-backed-rate-limiter-per-key-and-tenant.md) | P0 | 1 | TODO | P0-03 | - | Redis-backed rate limiter per key and tenant |
 | [P0-06](tasks/P0-06-hashed-api-keys-in-db-with-scopes-expiry-rotatio.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Hashed API keys in DB with scopes, expiry, rotation; OIDC/JWT for users |
@@ -48,11 +48,11 @@ Total **66** tasks. TODO 56, IN_PROGRESS 0, BLOCKED 1, DONE 9. Generated 2026-11
 | [P0-10](tasks/P0-10-tls-ingress-cert-manager-hsts.md) | P0 | 1 | DONE | - | `5572a96604` pass | TLS ingress, cert-manager, HSTS |
 | [P0-11](tasks/P0-11-explicit-cors-allow-list.md) | P0 | 1 | DONE | E-05 | `965aabd147` pass | Explicit CORS allow-list |
 | [P0-12](tasks/P0-12-request-size-limits-body-question-headers.md) | P0 | 1 | DONE | E-05 | `e437e678fe` pass | Request size limits (body, question, headers) |
-| [P0-13](tasks/P0-13-idempotency-key-for-mutating-post-routes.md) | P0 | 1 | TODO | P0-03, P0-01 | - | Idempotency-Key for mutating POST routes |
+| [P0-13](tasks/P0-13-idempotency-key-for-mutating-post-routes.md) | P0 | 1 | DONE | P0-03, P0-01 | `7d3ebfccc4` pass | Idempotency-Key for mutating POST routes |
 | [P0-14](tasks/P0-14-llm-circuit-breaker-fallback-tier-budget-caps.md) | P0 | 1 | TODO | P0-04 | - | LLM circuit breaker, fallback tier, budget caps |
 | [P0-15](tasks/P0-15-multi-tenancy-tenant-id-on-every-table-row-level.md) | P0 | 1 | TODO | P0-01, P0-06, P0-17 | - | Multi-tenancy: tenant id on every table, row-level security, per-tenant quotas |
 | [P0-16](tasks/P0-16-real-data-ingestion-connectors-with-contracts-an.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Real data ingestion connectors with contracts and quarantine |
-| [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | TODO | - | - | Schema migrations (Alembic) and test services |
+| [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | DONE | - | `be84afbc06` pass | Schema migrations (Alembic) and test services |
 | [P0-18](tasks/P0-18-backups-pitr-tested-restore-rpo-and-rto.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Backups, PITR, tested restore, RPO and RTO |
 | [P1-01](tasks/P1-01-postgres-pgvector-for-ledger-memory-and-rag-inde.md) | P1 | 2 | TODO | P0-02 | - | Postgres + pgvector for ledger, memory and RAG index; DuckDB analytics only |
 | [P1-02](tasks/P1-02-shared-redis-layer-one-client-key-policy-job-loc.md) | P1 | 2 | TODO | P0-05, P0-13 | - | Shared Redis layer: one client, key policy, job locks |
@@ -77,7 +77,7 @@ Total **66** tasks. TODO 56, IN_PROGRESS 0, BLOCKED 1, DONE 9. Generated 2026-11
 | [P2-07](tasks/P2-07-lead-time-variability-from-data-used-in-policy-a.md) | P2 | 3 | TODO | P0-16 | - | Lead-time variability from data, used in policy and worklist |
 | [P2-08](tasks/P2-08-service-level-differentiation-by-abc-xyz-class.md) | P2 | 3 | TODO | - | - | Service-level differentiation by ABC/XYZ class |
 | [P2-09](tasks/P2-09-order-constraints-pack-size-capacity-budget-moq-.md) | P2 | 3 | TODO | P2-08 | - | Order constraints: pack size, capacity, budget (MOQ exists) |
-| [P2-10](tasks/P2-10-proper-pii-detection-beyond-email-and-phone.md) | P2 | 3 | BLOCKED | - | - | Proper PII detection beyond email and phone |
+| [P2-10](tasks/P2-10-proper-pii-detection-beyond-email-and-phone.md) | P2 | 3 | DONE | - | `46ccd778be` pass | Proper PII detection beyond email and phone |
 | [P2-11](tasks/P2-11-data-contracts-at-ingest-schema-freshness-volume.md) | P2 | 3 | TODO | P0-16 | - | Data contracts at ingest: schema, freshness, volume checks that block bad loads |
 | [P2-12](tasks/P2-12-documentation-runbooks-on-call-guide-model-cards.md) | P2 | 3 | TODO | P1-05 | - | Documentation: runbooks, on-call guide, model cards, data dictionary |
 | [P3-01](tasks/P3-01-ensemble-and-neural-candidates-tft-n-hits-founda.md) | P3 | 4 | TODO | P2-01 | - | Ensemble and neural candidates (TFT, N-HiTS, foundation ensembles) |

@@ -27,6 +27,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from kairos import __version__
 from kairos.anomaly.detector import DetectorConfig, detect
 from kairos.api.idempotency import IdempotentRoute, build_store
+from kairos.api.keystore import build_keystore
 from kairos.api.schemas import (
     ChatRequest,
     ChatResponse,
@@ -39,6 +40,7 @@ from kairos.api.schemas import (
     WhatIfRequest,
 )
 from kairos.api.security import (
+    build_jwt_verifier,
     build_limiter,
     require_admin_key,
     require_api_key,
@@ -217,6 +219,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if not hasattr(app.state, "system"):  # tests inject their own System
         app.state.system = build(settings)
     app.state.limiter = build_limiter(app.state.system.settings)
+    if not hasattr(app.state, "keystore"):  # tests may inject a store
+        app.state.keystore = build_keystore(app.state.system.settings)
+    if not hasattr(app.state, "jwt"):
+        app.state.jwt = build_jwt_verifier(app.state.system.settings)
     app.state.training = asyncio.Lock()
     app.state.executors = Executors.build(app.state.system.settings)
     if not hasattr(app.state, "idempotency"):  # tests may inject a store

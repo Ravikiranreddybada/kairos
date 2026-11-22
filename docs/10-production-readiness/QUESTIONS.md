@@ -65,3 +65,9 @@ Question: May a follow-up task add breaker/budget state to `/readyz` details? P0
 Evidence: `/readyz` is defined in `api/main.py`. `ResilientLLM.status()` already returns `{"breakers", "spent_usd", "daily_budget_usd"}`; only the one-line wiring is missing. State is exported as gauges `llm_breaker_state{tier}` and `llm_budget_spent_usd`.
 Options: A) add `api/main.py` to P0-14 allowed and wire `status()` into `/readyz` (never as a failure); B) leave readyz out, rely on gauges.
 Answer: (open) P0-14 shipped with B. Not done: readyz details.
+
+## Q-6 2026-11-22 Claude task P0-06
+Question: May a follow-up change `api/idempotency.py` to scope keys by `request.state.principal.id` instead of the `X-API-Key` header hash?
+Evidence: `idempotency.py:206` uses `_h(request.headers.get("x-api-key", ""), 12)`. A caller who authenticates with a Bearer JWT sends no `X-API-Key`, so every JWT user gets the same scope (hash of ""). Two JWT users that send the same Idempotency-Key and the same body would share a stored response. The file is not in P0-06's `allowed` list. The principal is already set by `security.authenticate` on `request.state.principal`.
+Options: A) add `api/idempotency.py` to the allowed list and use the principal id; B) keep scope as is and do not enable JWT until fixed.
+Answer: (open) P0-06 shipped without the fix. JWT auth is off unless `KAIROS_JWT_ISSUER` is set. Do A before enabling JWT.

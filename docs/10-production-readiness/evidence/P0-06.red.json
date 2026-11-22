@@ -1,0 +1,22 @@
+{
+  "id": "P0-06",
+  "at": "2026-11-22T08:36:46+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_keystore.py -q",
+      "exit": 1,
+      "tail": ">           assert get(c, \"/read\", key).status_code == 401\nE           AssertionError: assert 200 == 401\nE            +  where 200 = <Response [200 OK]>.status_code\nE            +    where <Response [200 OK]> = get(<starlette.testclient.TestClient object at 0x11b4e4380>, '/read', 'prod-env-key-not-dev')\n\ntests/unit/test_keystore.py:261: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_keystore.py::test_http_valid_key_and_actor_is_the_key_subject[memory]\nFAILED tests/unit/test_keystore.py::test_http_valid_key_and_actor_is_the_key_subject[sql]\nFAILED tests/unit/test_keystore.py::test_http_wrong_scope_is_403[memory] - As...\nFAILED tests/unit/test_keystore.py::test_http_wrong_scope_is_403[sql] - Asser...\nFAILED tests/unit/test_keystore.py::test_http_rotation_overlap[memory] - Asse...\nFAILED tests/unit/test_keystore.py::test_http_rotation_overlap[sql] - Asserti...\nFAILED tests/unit/test_keystore.py::test_env_keys_are_refused_in_prod[memory]\nFAILED tests/unit/test_keystore.py::test_env_keys_are_refused_in_prod[sql] - ..."
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_jwt_auth.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_________________ ERROR collecting tests/unit/test_jwt_auth.py _________________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/unit/test_jwt_auth.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_jwt_auth.py:18: in <module>\n    from kairos.api.security import (\nE   ImportError: cannot import name 'JwtVerifier' from 'kairos.api.security' (/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/src/kairos/api/security.py)\n=========================== short test summary info ============================\nERROR tests/unit/test_jwt_auth.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_keystore_pg.py -q",
+      "exit": 1,
+      "tail": "\n    @pytest.fixture(scope=\"session\")\n    def pg_dsn() -> str:\n        dsn = os.environ.get(\"KAIROS_TEST_PG_URL\")\n        if not dsn:\n>           pytest.fail(\"KAIROS_TEST_PG_URL is not set. Run `make services-up` and export it, e.g. \"\n                        \"postgresql+psycopg://kairos:kairos@localhost:54329/kairos_test\")\nE           Failed: KAIROS_TEST_PG_URL is not set. Run `make services-up` and export it, e.g. postgresql+psycopg://kairos:kairos@localhost:54329/kairos_test\n\ntests/service/conftest.py:12: Failed\n=========================== short test summary info ============================\nERROR tests/service/test_keystore_pg.py::test_create_verify_revoke_on_postgres\nERROR tests/service/test_keystore_pg.py::test_only_the_hash_is_stored_in_postgres\nERROR tests/service/test_keystore_pg.py::test_expiry_and_rotation_overlap_on_postgres\nERROR tests/service/test_keystore_pg.py::test_last_used_at_is_written - Faile..."
+    }
+  ],
+  "all_failed_before_change": true
+}

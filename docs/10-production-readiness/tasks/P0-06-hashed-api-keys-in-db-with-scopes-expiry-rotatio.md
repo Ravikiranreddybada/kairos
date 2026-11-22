@@ -4,7 +4,7 @@ title: Hashed API keys in DB with scopes, expiry, rotation; OIDC/JWT for users
 priority: P0
 phase: 1
 source: PDF P0#6, P1#6; MD §5
-status: TODO
+status: DONE
 depends_on: [P0-01, P0-17]
 effort: 4d
 adr: required: authentication model

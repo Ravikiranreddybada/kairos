@@ -106,6 +106,17 @@ class Settings(BaseSettings):
     admin_api_keys: list[str] = Field(default_factory=lambda: ["dev-admin-key"])
     # May approve/reject purchase-order proposals (four-eyes: never the proposer's own).
     approver_api_keys: list[str] = Field(default_factory=lambda: ["dev-approver-key"])
+    keystore_backend: Literal["memory", "postgres"] = Field(
+        "memory", description="where hashed API keys live; postgres needs KAIROS_PG_DSN (ADR-0027)")
+    # OIDC/JWT for people (all three needed to switch it on)
+    jwt_issuer: str | None = Field(None, description="expected `iss`; setting it enables Bearer JWT auth")
+    jwt_audience: str | None = Field(None, description="expected `aud`")
+    jwt_jwks_url: str | None = Field(None, description="issuer JWKS endpoint (public signing keys)")
+    jwt_algorithms: list[str] = Field(default_factory=lambda: ["RS256"],
+                                      description="accepted signature algorithms (asymmetric only)")
+    jwt_jwks_cache_s: int = Field(300, ge=1, description="how long fetched signing keys are cached")
+    jwt_scope_claim: str = "scope"
+    jwt_tenant_claim: str = "tenant_id"
     rate_limit_per_min: int = 120
     limiter_backend: Literal["memory", "redis"] = Field(
         "memory", description="rate-limit store; redis makes the limit global across replicas (needs redis_url)")
@@ -152,6 +163,18 @@ class Settings(BaseSettings):
     def _postgres_needs_dsn(self) -> Settings:
         if self.warehouse_backend == "postgres" and not self.pg_dsn:
             raise ValueError("KAIROS_WAREHOUSE_BACKEND=postgres needs KAIROS_PG_DSN")
+        return self
+
+    @model_validator(mode="after")
+    def _auth_config(self) -> Settings:
+        if self.keystore_backend == "postgres" and not self.pg_dsn:
+            raise ValueError("KAIROS_KEYSTORE_BACKEND=postgres needs KAIROS_PG_DSN")
+        if self.jwt_issuer and not (self.jwt_audience and self.jwt_jwks_url):
+            raise ValueError("KAIROS_JWT_ISSUER needs KAIROS_JWT_AUDIENCE and KAIROS_JWT_JWKS_URL")
+        allowed = {"RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"}
+        bad = set(self.jwt_algorithms) - allowed
+        if bad or not self.jwt_algorithms:
+            raise ValueError(f"jwt_algorithms must be a non-empty subset of {sorted(allowed)} (no none, no HS*)")
         return self
 
     @model_validator(mode="after")

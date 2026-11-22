@@ -1,4 +1,4 @@
-"""API-key auth and per-key token-bucket rate limiting.
+"""Authentication (hashed API keys, OIDC/JWT) and per-principal token-bucket rate limiting (ADR-0027).
 
 ``TokenBucket`` is in-process: correct for one replica. With N replicas the limit is global
 only with ``RedisTokenBucket`` (``Settings.limiter_backend="redis"``, see ``redis_limiter.py``).
@@ -12,11 +12,15 @@ import hmac
 import threading
 import time
 from collections.abc import Callable
-from typing import Protocol
+from typing import Any, Protocol
 
 from fastapi import Header, HTTPException, Request, status
 
+from kairos.api.keystore import SCOPES, KeyStore, Principal
 from kairos.config import Settings
+from kairos.observability import get_logger
+
+log = get_logger("kairos.auth")
 
 
 class Limiter(Protocol):
@@ -61,34 +65,124 @@ def key_id(api_key: str) -> str:
     return hashlib.sha256(api_key.encode()).hexdigest()[:12]  # never log raw keys
 
 
-def require_api_key(request: Request, x_api_key: str | None = Header(None)) -> str:
-    settings = request.app.state.system.settings
-    known = [*settings.api_keys, *settings.admin_api_keys, *settings.approver_api_keys]
-    if not x_api_key or not any(hmac.compare_digest(x_api_key, k) for k in known):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing or invalid X-API-Key")
-    kid = key_id(x_api_key)
+class JwtVerifier:
+    """Verifies a Bearer JWT from an OIDC issuer. Returns a ``Principal``, or ``None`` on ANY fault.
+
+    ``key_for(token)`` returns the verification key for the token (JWKS lookup in production, a fixed key in
+    tests). Only the configured asymmetric ``algorithms`` are accepted: ``none`` and ``HS*`` never are.
+    ``iss``, ``aud``, ``exp`` and ``sub`` are required.
+    """
+
+    def __init__(self, *, issuer: str, audience: str, key_for: Callable[[str], Any], algorithms: list[str],
+                 scope_claim: str = "scope", tenant_claim: str = "tenant_id", leeway_s: int = 30) -> None:
+        self.issuer, self.audience, self.key_for = issuer, audience, key_for
+        self.algorithms = algorithms
+        self.scope_claim, self.tenant_claim, self.leeway_s = scope_claim, tenant_claim, leeway_s
+
+    def verify(self, token: str) -> Principal | None:
+        import jwt
+
+        try:
+            alg = jwt.get_unverified_header(token).get("alg")
+            if alg not in self.algorithms:
+                return None
+            claims = jwt.decode(
+                token, self.key_for(token), algorithms=self.algorithms, audience=self.audience,
+                issuer=self.issuer, leeway=self.leeway_s,
+                options={"require": ["exp", "iss", "aud", "sub"]})
+        except Exception as e:  # bad signature, expired, JWKS down, garbage: all mean "not authenticated"
+            log.info("jwt rejected", fields={"reason": type(e).__name__})
+            return None
+        sub = claims.get("sub")
+        if not isinstance(sub, str) or not sub:
+            return None
+        raw = claims.get(self.scope_claim, [])
+        names = raw.split() if isinstance(raw, str) else [x for x in raw if isinstance(x, str)]
+        tenant = claims.get(self.tenant_claim)
+        return Principal(sub, tenant if isinstance(tenant, str) and tenant else "default",
+                         frozenset(names) & SCOPES, sub, "jwt")
+
+
+def build_jwt_verifier(settings: Settings) -> JwtVerifier | None:
+    """JWT auth is on only when ``jwt_issuer`` is set. Signing keys come from the issuer's JWKS (cached)."""
+    if not settings.jwt_issuer:
+        return None
+    assert settings.jwt_audience and settings.jwt_jwks_url
+    import jwt
+
+    client = jwt.PyJWKClient(settings.jwt_jwks_url, cache_keys=True, lifespan=settings.jwt_jwks_cache_s)
+    return JwtVerifier(issuer=settings.jwt_issuer, audience=settings.jwt_audience,
+                       key_for=lambda tok: client.get_signing_key_from_jwt(tok).key,
+                       algorithms=list(settings.jwt_algorithms), scope_claim=settings.jwt_scope_claim,
+                       tenant_claim=settings.jwt_tenant_claim)
+
+
+def _env_principal(settings: Settings, secret: str) -> Principal | None:
+    """Plain keys from env settings: dev and test only (ADR-0027). In prod this path does not exist."""
+    if settings.env == "prod":
+        return None
+    scopes: set[str] = set()
+    for keys, granted in ((settings.api_keys, {"read"}), (settings.admin_api_keys, {"read", "admin"}),
+                          (settings.approver_api_keys, {"read", "approve"})):
+        if any(hmac.compare_digest(secret, k) for k in keys):
+            scopes |= granted
+    if not scopes:
+        return None
+    kid = key_id(secret)
+    return Principal(kid, "default", frozenset(scopes), kid, "env")
+
+
+def authenticate(request: Request, x_api_key: str | None, authorization: str | None) -> Principal:
+    """Resolve the caller or raise 401. Sets ``request.state.principal``."""
+    state = request.app.state
+    settings: Settings = state.system.settings
+    principal: Principal | None = None
+    if x_api_key:
+        keystore: KeyStore | None = getattr(state, "keystore", None)
+        principal = keystore.verify(x_api_key) if keystore else None
+        principal = principal or _env_principal(settings, x_api_key)
+    elif authorization:
+        scheme, _, token = authorization.partition(" ")
+        verifier: JwtVerifier | None = getattr(state, "jwt", None)
+        if scheme.lower() == "bearer" and token and verifier:
+            principal = verifier.verify(token.strip())
+    if principal is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing or invalid credentials",
+                            headers={"WWW-Authenticate": "Bearer"})
+    request.state.principal = principal
+    return principal
+
+
+def require_api_key(request: Request, x_api_key: str | None = Header(None),
+                    authorization: str | None = Header(None)) -> str:
+    """Any authenticated caller with at least one scope. Returns the actor id used for audit and four-eyes."""
+    p = authenticate(request, x_api_key, authorization)
+    if not p.scopes:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "no kairos scope granted")
     # Agent calls cost more than lookups: weight the bucket by route.
     cost = 5.0 if request.url.path.startswith("/v1/agent") else 1.0
-    ok, retry = request.app.state.limiter.allow(kid, cost)
+    ok, retry = request.app.state.limiter.allow(p.id, cost)
     if not ok:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "rate limit exceeded",
                             headers={"Retry-After": str(int(retry) + 1)})
-    return kid
+    return p.actor
 
 
-def require_admin_key(request: Request, x_api_key: str | None = Header(None)) -> str:
+def _require_scope(request: Request, x_api_key: str | None, authorization: str | None, scope: str,
+                   what: str) -> str:
+    actor = require_api_key(request, x_api_key, authorization)
+    if scope not in request.state.principal.scopes:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"{what} required")
+    return actor
+
+
+def require_admin_key(request: Request, x_api_key: str | None = Header(None),
+                      authorization: str | None = Header(None)) -> str:
     """Admin routes (retrain, rollback). A planner key authenticates but is not authorised."""
-    kid = require_api_key(request, x_api_key)
-    admins = request.app.state.system.settings.admin_api_keys
-    if not any(hmac.compare_digest(x_api_key or "", k) for k in admins):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "admin key required")
-    return kid
+    return _require_scope(request, x_api_key, authorization, "admin", "admin scope")
 
 
-def require_approver_key(request: Request, x_api_key: str | None = Header(None)) -> str:
-    """Approve/reject purchase-order proposals. Segregation of duties: a separate key set."""
-    kid = require_api_key(request, x_api_key)
-    approvers = request.app.state.system.settings.approver_api_keys
-    if not any(hmac.compare_digest(x_api_key or "", k) for k in approvers):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "approver key required")
-    return kid
+def require_approver_key(request: Request, x_api_key: str | None = Header(None),
+                         authorization: str | None = Header(None)) -> str:
+    """Approve/reject purchase-order proposals. Segregation of duties: a separate scope."""
+    return _require_scope(request, x_api_key, authorization, "approve", "approver scope")

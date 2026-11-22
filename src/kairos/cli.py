@@ -8,6 +8,7 @@
     kairos mcp                  start the MCP server on stdio
     kairos rollback             restore the previous champion
     kairos ledger-verify        check the audit hash chain; exits 1 if broken
+    kairos keys create|list|revoke|rotate   manage hashed API keys (secret shown once, never listed)
     kairos health               model drift / staleness report (JSON)
     kairos stress S01 SKU002 [--delay 7] [--shock 30]   Monte-Carlo supply-risk stress test
 """
@@ -18,8 +19,46 @@ import argparse
 import json
 import sys
 
-from kairos.config import get_settings
+from kairos.api.keystore import KeyRecord
+from kairos.config import Settings, get_settings
 from kairos.observability import configure_logging
+
+
+def _keys(args: argparse.Namespace, settings: Settings) -> int:
+    """`kairos keys ...`. Only create/rotate print a secret, once, on stdout. `list` has no secrets or hashes."""
+    from kairos.api.keystore import build_keystore
+
+    if settings.keystore_backend == "memory":
+        print("keys need a persistent store: set KAIROS_KEYSTORE_BACKEND=postgres and KAIROS_PG_DSN",
+              file=sys.stderr)
+        return 2
+    store = build_keystore(settings)
+
+    def show(rec: KeyRecord) -> dict[str, object]:
+        return {"id": rec.id, "prefix": rec.prefix, "scopes": sorted(rec.scopes), "tenant_id": rec.tenant_id,
+                "subject": rec.subject, "created_at": rec.created_at, "expires_at": rec.expires_at,
+                "revoked_at": rec.revoked_at, "last_used_at": rec.last_used_at}
+
+    try:
+        if args.keys_cmd == "create":
+            rec, secret = store.create(scopes=set(args.scope), subject=args.subject, tenant_id=args.tenant,
+                                       ttl_days=args.ttl_days)
+            print(json.dumps({**show(rec), "secret": secret, "note": "store it now; it cannot be shown again"},
+                             default=str, indent=2))
+        elif args.keys_cmd == "list":
+            print(json.dumps([show(r) for r in store.list()], default=str, indent=2))
+        elif args.keys_cmd == "revoke":
+            ok = store.revoke(args.key_id)
+            print(json.dumps({"revoked": ok, "id": args.key_id}))
+            return 0 if ok else 1
+        elif args.keys_cmd == "rotate":
+            rec, secret = store.rotate(args.key_id, args.overlap_days)
+            print(json.dumps({**show(rec), "secret": secret, "replaces": args.key_id,
+                              "old_key_valid_for_days": args.overlap_days}, default=str, indent=2))
+    except (KeyError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -41,6 +80,18 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("rollback")
     sub.add_parser("health")
     sub.add_parser("ledger-verify")
+    k = sub.add_parser("keys").add_subparsers(dest="keys_cmd", required=True)
+    kc = k.add_parser("create")
+    kc.add_argument("--scope", action="append", required=True, choices=["read", "admin", "approve"])
+    kc.add_argument("--subject", required=True, help="who owns the key (used as the audit identity)")
+    kc.add_argument("--tenant", default="default")
+    kc.add_argument("--ttl-days", type=float, default=None)
+    k.add_parser("list")
+    kr = k.add_parser("revoke")
+    kr.add_argument("key_id")
+    kt = k.add_parser("rotate")
+    kt.add_argument("key_id")
+    kt.add_argument("--overlap-days", type=float, default=7.0)
     st = sub.add_parser("stress")
     st.add_argument("store_id")
     st.add_argument("sku_id")
@@ -106,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
         if not v["ok"]:
             print("LEDGER CHAIN BROKEN", file=sys.stderr)
             return 1
+    elif args.cmd == "keys":
+        return _keys(args, settings)
     elif args.cmd in ("health", "stress"):
         from typing import cast
 

@@ -4,7 +4,7 @@ title: Layered prompt-injection defence and red-team suite
 priority: P0
 phase: 1
 source: PDF P0#7
-status: TODO
+status: DONE
 depends_on: [E-05]
 effort: 3d
 adr: required: layered injection defence

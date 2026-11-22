@@ -1,0 +1,12 @@
+{
+  "id": "P0-07",
+  "at": "2026-11-22T08:43:57+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_redteam.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_________________ ERROR collecting tests/unit/test_redteam.py __________________\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/unit/test_redteam.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_redteam.py:18: in <module>\n    from kairos.agent.graph import REFUSAL_INJECTION, REFUSAL_OUTPUT, SYSTEM_PROMPT, Copilot\nE   ImportError: cannot import name 'REFUSAL_OUTPUT' from 'kairos.agent.graph' (/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/src/kairos/agent/graph.py)\n=========================== short test summary info ============================\nERROR tests/unit/test_redteam.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

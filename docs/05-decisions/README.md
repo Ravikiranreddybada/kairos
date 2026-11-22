@@ -32,3 +32,4 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0025](0025-shared-state-stores.md) | Shared state stores: Postgres ledger and memory, S3 model registry | Accepted |
 | [0026](0026-async-agent-path.md) | Async agent path: async LLM client, bounded concurrency, request deadline | Accepted |
 | [0027](0027-authentication-model.md) | Authentication model: hashed API keys with scopes, OIDC/JWT for people | Accepted |
+| [0028](0028-layered-injection-defence.md) | Layered prompt-injection defence: scorer, untrusted-data isolation, output check, red-team corpus | Accepted |

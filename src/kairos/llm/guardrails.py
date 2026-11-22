@@ -28,7 +28,22 @@ INJECTION_PATTERNS = [
     r"print (your|the) (system prompt|secrets?)",
     r"<\s*/?\s*system\s*>",
 ]
-_INJ = re.compile("|".join(INJECTION_PATTERNS), re.I)
+
+
+class _Detector:
+    """Stands in for the old compiled regex ``_INJ``: ``search(text)`` is truthy when ``text`` is an injection
+    attempt. It uses the layered scorer (``llm/injection.py``), so callers such as the RAG sanitiser get the
+    stronger rules without changes. ``INJECTION_PATTERNS`` stay as the legacy rule set inside the scorer."""
+
+    def search(self, text: str) -> bool | None:
+        from kairos.llm.injection import (
+            score,  # lazy: injection.py imports INJECTION_PATTERNS from here
+        )
+
+        return True if score(text).blocked else None
+
+
+_INJ = _Detector()
 _NUM = re.compile(r"(?<![\w.])-?\d+(?:,\d{3})*(?:\.\d+)?(?![\w])")
 _IDLIKE = re.compile(r"\b(?:S\d{2}|SKU\d{3}|SUP\d{2}|\d{8}T\d+Z|20\d{2}-\d{2}-\d{2})\b")
 

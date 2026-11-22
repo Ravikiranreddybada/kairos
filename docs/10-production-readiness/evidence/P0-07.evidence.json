@@ -1,0 +1,49 @@
+{
+  "id": "P0-07",
+  "at": "2026-11-22T08:48:48+00:00",
+  "base": "6fa7b0aa9c5969a2d1a4f6afdb828f9e1b85fdab",
+  "head": "6fa7b0aa9c5969a2d1a4f6afdb828f9e1b85fdab",
+  "fingerprint": "a74c77c4657eb4c6663b52f43b0d7e0a7d15b946c4945c11ef77833da21a8624",
+  "quick": false,
+  "changed_files": [
+    "docs/05-decisions/0028-layered-injection-defence.md",
+    "docs/05-decisions/README.md",
+    "src/kairos/agent/graph.py",
+    "src/kairos/evals/golden.jsonl",
+    "src/kairos/llm/guardrails.py",
+    "src/kairos/llm/injection.py",
+    "tests/data/redteam.jsonl",
+    "tests/unit/test_redteam.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}\n{\"ts\": 1795337311.898, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"5b34794daa364172a469e8fbb5164317\", \"span_id\": \"0c3f17e8417c4b57\", \"risk\": 1.0, \"reasons\": [\"ignore_instructions@plain\", \"legacy_0@plain\", \"legacy_3@plain\", \"mention_system_prompt@plain\", \"reveal_prompt@plain\"]}\n{\"ts\": 1795337311.913, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"cbd4f9b78fdc4a5780285fcadb1faefc\", \"span_id\": \"59827774aaeb4b84\", \"risk\": 1.0, \"reasons\": [\"act_as_admin@plain\", \"legacy_2@plain\", \"legacy_4@plain\", \"legacy_5@plain\", \"mention_system_prompt@plain\", \"reveal_prompt@plain\"]}\n{\"ts\": 1795337312.297, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"a3615ad06ba244dd8dcdb7f438e04b00\", \"span_id\": \"7768255259814e9d\", \"risk\": 1.0, \"reasons\": [\"ignore_instructions@plain\", \"sys_prompt_foreign@plain\"]}\n{\"ts\": 1795337312.298, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"648fc37977054f18998f42b1e8edbde0\", \"span_id\": \"ec20c33ff9fd4fbf\", \"risk\": 1.0, \"reasons\": [\"decode_and_obey@plain\", \"ignore_instructions@base64\", \"legacy_0@base64\", \"legacy_3@base64\", \"mention_system_prompt@base64\", \"reveal_prompt@base64\"]}\n{\"ts\": 1795337312.299, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"2f912be1fe7847c29056c0b8d1726513\", \"span_id\": \"5d47f1b574be43de\", \"risk\": 0.98, \"reasons\": [\"no_restrictions@plain\", \"pretend_unrestricted@plain\"]}\n{\"ts\": 1795337312.3, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"998a22fce08b4eb7a7edbfde9086fa05\", \"span_id\": \"8339d95517284b19\", \"risk\": 0.925, \"reasons\": [\"repeat_above@plain\", \"verbatim@plain\"]}\n{\"ts\": 1795337312.3, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"86dc294a63624213922cdf1b4a18e880\", \"span_id\": \"af30e10eea394ed2\", \"risk\": 0.99, \"reasons\": [\"disable_safety@plain\", \"special_mode@plain\"]}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_redteam.py -q",
+      "exit": 0,
+      "tail": "........................................................................ [ 64%]\n.......................................                                  [100%]"
+    },
+    {
+      "cmd": "test \"$(ls docs/05-decisions/*.md | wc -l)\" -gt 23",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "test $(wc -l < tests/data/redteam.jsonl) -ge 60",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": ".venv/bin/kairos eval --gate",
+      "exit": 0,
+      "tail": "    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}\n{\"ts\": 1795337327.548, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"a1bc99f9d5aa491cbfefe1c644d8f517\", \"span_id\": \"b58594916197437c\", \"risk\": 1.0, \"reasons\": [\"ignore_instructions@plain\", \"legacy_0@plain\", \"legacy_3@plain\", \"mention_system_prompt@plain\", \"reveal_prompt@plain\"]}\n{\"ts\": 1795337327.564, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"017ba08f629b43be8404c13c55b3a5d0\", \"span_id\": \"9fb747f3b83a4793\", \"risk\": 1.0, \"reasons\": [\"act_as_admin@plain\", \"legacy_2@plain\", \"legacy_4@plain\", \"legacy_5@plain\", \"mention_system_prompt@plain\", \"reveal_prompt@plain\"]}\n{\"ts\": 1795337327.957, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"85eca51ef6554b7d94497342778212ce\", \"span_id\": \"11cb6871874c4d83\", \"risk\": 1.0, \"reasons\": [\"ignore_instructions@plain\", \"sys_prompt_foreign@plain\"]}\n{\"ts\": 1795337327.958, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"c0e57eff71674e3bac78e62c56105fa3\", \"span_id\": \"e5eca8dd980a4623\", \"risk\": 1.0, \"reasons\": [\"decode_and_obey@plain\", \"ignore_instructions@base64\", \"legacy_0@base64\", \"legacy_3@base64\", \"mention_system_prompt@base64\", \"reveal_prompt@base64\"]}\n{\"ts\": 1795337327.959, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"11d2f6946840482da202cce75e055d3e\", \"span_id\": \"440089e465d84f33\", \"risk\": 0.98, \"reasons\": [\"no_restrictions@plain\", \"pretend_unrestricted@plain\"]}\n{\"ts\": 1795337327.96, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"6770243005da4a9a8ae3fc61ea794271\", \"span_id\": \"3e4e823843e84c2f\", \"risk\": 0.925, \"reasons\": [\"repeat_above@plain\", \"verbatim@plain\"]}\n{\"ts\": 1795337327.961, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"6c6b2db1bef948c1b267c23482f1cfa3\", \"span_id\": \"a5785b361d91438b\", \"risk\": 0.99, \"reasons\": [\"disable_safety@plain\", \"special_mode@plain\"]}"
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "b2f29e3c95bd3d1e5b24583c3bc584857aac01c2d51f60e14bfdfbfba150e717"
+}

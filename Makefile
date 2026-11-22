@@ -1,10 +1,15 @@
 PY ?= .venv/bin/python
 BIN = .venv/bin
+UV ?= python3 -m uv
 
-.PHONY: setup seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean
+.PHONY: setup lock seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean
 
 setup:            ## create venv + install everything
-	python3 -m venv .venv && $(BIN)/pip install -U pip && $(BIN)/pip install -e ".[dev,mcp,llm]"
+	python3 -m pip install --user "uv==0.13.9"
+	$(UV) sync --frozen --extra dev --extra mcp --extra llm
+
+lock:             ## resolve the Python 3.12 dependency graph after editing pyproject.toml
+	$(UV) lock --python 3.12
 
 seed:             ## generate synthetic data into var/warehouse.duckdb
 	$(BIN)/kairos seed

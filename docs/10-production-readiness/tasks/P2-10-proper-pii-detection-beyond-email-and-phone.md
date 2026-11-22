@@ -4,7 +4,7 @@ title: Proper PII detection beyond email and phone
 priority: P2
 phase: 3
 source: PDF P2 Platform#1
-status: TODO
+status: BLOCKED
 depends_on: []
 effort: 2d
 adr: none

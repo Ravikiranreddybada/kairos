@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 57, IN_PROGRESS 0, BLOCKED 1, DONE 8. Generated 2026-11-22T05:24:42+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 56, IN_PROGRESS 0, BLOCKED 2, DONE 8. Generated 2026-11-22T05:26:16+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -77,7 +77,7 @@ Total **66** tasks. TODO 57, IN_PROGRESS 0, BLOCKED 1, DONE 8. Generated 2026-11
 | [P2-07](tasks/P2-07-lead-time-variability-from-data-used-in-policy-a.md) | P2 | 3 | TODO | P0-16 | - | Lead-time variability from data, used in policy and worklist |
 | [P2-08](tasks/P2-08-service-level-differentiation-by-abc-xyz-class.md) | P2 | 3 | TODO | - | - | Service-level differentiation by ABC/XYZ class |
 | [P2-09](tasks/P2-09-order-constraints-pack-size-capacity-budget-moq-.md) | P2 | 3 | TODO | P2-08 | - | Order constraints: pack size, capacity, budget (MOQ exists) |
-| [P2-10](tasks/P2-10-proper-pii-detection-beyond-email-and-phone.md) | P2 | 3 | TODO | - | - | Proper PII detection beyond email and phone |
+| [P2-10](tasks/P2-10-proper-pii-detection-beyond-email-and-phone.md) | P2 | 3 | BLOCKED | - | - | Proper PII detection beyond email and phone |
 | [P2-11](tasks/P2-11-data-contracts-at-ingest-schema-freshness-volume.md) | P2 | 3 | TODO | P0-16 | - | Data contracts at ingest: schema, freshness, volume checks that block bad loads |
 | [P2-12](tasks/P2-12-documentation-runbooks-on-call-guide-model-cards.md) | P2 | 3 | TODO | P1-05 | - | Documentation: runbooks, on-call guide, model cards, data dictionary |
 | [P3-01](tasks/P3-01-ensemble-and-neural-candidates-tft-n-hits-founda.md) | P3 | 4 | TODO | P2-01 | - | Ensemble and neural candidates (TFT, N-HiTS, foundation ensembles) |

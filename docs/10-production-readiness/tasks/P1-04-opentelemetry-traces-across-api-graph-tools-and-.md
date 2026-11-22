@@ -4,13 +4,14 @@ title: OpenTelemetry traces across API, graph, tools and LLM calls
 priority: P1
 phase: 2
 source: PDF P1#4; MD §10
-status: BLOCKED
+status: IN_PROGRESS
 depends_on: []
 effort: 2d
 adr: none
 allowed:
   - src/kairos/observability.py
   - src/kairos/api/main.py
+  - src/kairos/agent/graph.py
   - src/kairos/config.py
   - pyproject.toml
   - uv.lock

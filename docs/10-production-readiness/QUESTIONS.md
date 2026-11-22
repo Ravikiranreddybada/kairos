@@ -53,3 +53,9 @@ Question: May P2-10 add `uv.lock` to its allowed files so the required Presidio 
 Evidence: P2-10 requires a Presidio adapter "as an extra" and allows `pyproject.toml`, but excludes `uv.lock`. E-09 added `uv lock --check` to CI earlier in this queue.
 Options: A) add `uv.lock` to P2-10's allowed list and regenerate it; B) remove the Presidio-extra requirement from this task or move it to a separate approved task
 Answer: A. Add uv.lock to allowed and regenerate it with `uv lock`. Plan author added uv.lock to every task that edits pyproject.toml.
+
+## Q-4 2026-11-22 Claude task P1-04
+Question: May P1-04 edit `src/kairos/agent/graph.py`? Tool spans become separate root traces because `Copilot._tools` calls `contextvars.copy_context()` inside the worker thread (copies an empty context), so the API root span cannot parent tool spans.
+Evidence: `graph.py:233` ThreadPoolExecutor + lambda with `copy_context()` inside; test `test_chat_request_is_one_root_with_agent_llm_and_tool_children` saw roots `['tool.call', 'http.request']`.
+Options: A) add graph.py to allowed, copy the context in the submitting thread; B) keep scope, tool spans stay root.
+Answer: A. Approved by the user in this session. graph.py added to P1-04 allowed.

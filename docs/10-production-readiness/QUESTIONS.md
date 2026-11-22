@@ -17,6 +17,8 @@ Assumed: E-05's extra `grep` matches under `tests/integration/__pycache__/` are 
 Assumed: P0-10's `add_middleware` re-check now finds the CORS and request-body-limit middleware added by earlier queue tasks; no HSTS/security-header middleware or TLS manifest exists, so P0-10's Goal is unchanged.
 
 Assumed: E-04's guard-test grep now also finds E-03's `test_retry.py` import/use of `UnsafeSQL`; this is unrelated retry coverage and does not change E-04's fuzzing Goal.
+
+Assumed: E-07's grep finds only anomaly-detector dataframe variables named `flags`; no feature-flag implementation exists, so E-07's Goal is unchanged.
 ```
 
 ## Standing decisions (assumptions made when the plan was written, 2026-11-22)

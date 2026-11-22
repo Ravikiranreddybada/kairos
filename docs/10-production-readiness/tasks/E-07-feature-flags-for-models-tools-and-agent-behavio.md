@@ -4,7 +4,7 @@ title: Feature flags for models, tools and agent behaviour
 priority: P2
 phase: 2
 source: MD §8 (extra)
-status: TODO
+status: DONE
 depends_on: []
 effort: 1.5d
 adr: none
@@ -64,8 +64,8 @@ grep -rni 'feature_flag\|flags' src | head -3
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+commit: NOT RUN (the task commit is created immediately after this evidence block)
+taskctl red:    Red check ok: the new tests fail before the change. Now write the code.
+taskctl verify: VERIFY PASSED -> docs/10-production-readiness/evidence/E-07.evidence.json
+git diff --stat base..HEAD: 11 files changed, 206 insertions(+), 12 deletions(-)
 ```

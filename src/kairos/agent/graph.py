@@ -36,6 +36,7 @@ from langgraph.graph import END, START, StateGraph
 from kairos.agent.memory import Memory
 from kairos.agent.tools import ToolContext, execute, tool_definitions
 from kairos.config import Settings
+from kairos.flags import FlagSet
 from kairos.llm.cache import SemanticCache
 from kairos.llm.client import FakeLLM, LLMClient, LLMUnavailable, Tier, Usage
 from kairos.llm.guardrails import looks_like_injection, numeric_grounding, redact_pii
@@ -98,6 +99,7 @@ class AgentState(TypedDict, total=False):
     revise: bool
     cached_payload: dict[str, Any] | None
     prefs: dict[str, str]
+    flag_state: dict[str, bool]
 
 
 @dataclass
@@ -127,6 +129,7 @@ class Copilot:
         self.settings = settings
         self.memory = memory or Memory()
         self.cache = cache
+        self.flags = FlagSet(settings.flags)
         self.tools = tool_definitions()
         self._fallback = FakeLLM()  # deterministic summariser for graceful degradation
         self.graph = self._build()
@@ -154,20 +157,32 @@ class Copilot:
         # Preferences ride in the user turn, so the system prompt stays byte-stable (prompt cache).
         prefix = f"[planner preferences: {json.dumps(prefs, sort_keys=True)}]\n" if prefs else ""
         messages = [*self.memory.history(s["session_id"]), {"role": "user", "content": prefix + s["question"]}]
-        return {"tier": route_tier(s["question"]), "messages": messages, "steps": 0, "revisions": 0,
-                "usage": {}, "cost_usd": 0.0, "tool_log": [], "status": "ok", "prefs": prefs}
+        subject = s["session_id"]
+        flag_state = self.flags.state(tenant=subject, user=subject)
+        tier: Tier = "strong" if self.flags.enabled(
+            "agent_strong_tier", tenant=subject, user=subject
+        ) else route_tier(s["question"])
+        return {"tier": tier, "messages": messages, "steps": 0, "revisions": 0,
+                "usage": {}, "cost_usd": 0.0, "tool_log": [], "status": "ok", "prefs": prefs,
+                "flag_state": flag_state}
 
     def _session_ctx(self, s: AgentState) -> ToolContext:
         """Tool context for this request only. Never mutate ``self.ctx``: it is shared by every session."""
         sl = s.get("prefs", {}).get("service_level")
-        return dataclasses.replace(self.ctx, default_service_level=float(sl)) if sl else self.ctx
+        subject = s["session_id"]
+        names = (definition["name"] for definition in self.tools)
+        enabled_tools = self.flags.enabled_tools(names, tenant=subject, user=subject)
+        changes: dict[str, Any] = {"enabled_tools": enabled_tools}
+        if sl:
+            changes["default_service_level"] = float(sl)
+        return dataclasses.replace(self.ctx, **changes)
 
     def _over_budget(self, s: AgentState) -> bool:
         return s["steps"] >= self.settings.agent_max_steps or sum(s["usage"].values()) >= self.settings.agent_token_budget
 
     def _llm(self, s: AgentState) -> AgentState:
         messages = list(s["messages"])
-        tools = self.tools
+        tools = tool_definitions(self._session_ctx(s).enabled_tools)
         status = s["status"]
         if self._over_budget(s):
             # Out of budget: one last call with no tools forces a final answer from what we have.
@@ -293,7 +308,8 @@ class Copilot:
     # ------------------------------------------------------------------- API
     def ask(self, question: str, session_id: str = "default") -> AgentResult:
         start = time.perf_counter()
-        with trace(current_trace_id()) as tid, span("agent.ask", session=session_id):
+        flag_state = self.flags.state(tenant=session_id, user=session_id)
+        with trace(current_trace_id()) as tid, span("agent.ask", session=session_id, flags=flag_state):
             state: AgentState = self.graph.invoke(
                 {"session_id": session_id, "question": question.strip(), "status": "ok", "tool_log": []},
                 {"recursion_limit": 4 * self.settings.agent_max_steps + 10},
@@ -337,6 +353,7 @@ class Copilot:
                 scope=_scope(state.get("prefs", {})))
         log.info("agent answered", fields={"status": result.status, "tier": result.tier,
                                            "tools": [t["name"] for t in result.tool_calls],
+                                           "flags": state.get("flag_state", {}),
                                            "cost_usd": round(result.cost_usd, 6),
                                            "latency_ms": round(result.latency_ms, 1),
                                            "question": redact_pii(question)[:200]})

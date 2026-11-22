@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -75,6 +75,7 @@ class Settings(BaseSettings):
         ge=1024,
         description="maximum HTTP header bytes; configure the ASGI server or ingress to the same value",
     )
+    flags: dict[str, bool | int | float | dict[str, Any]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _no_dev_keys_in_prod(self) -> Settings:

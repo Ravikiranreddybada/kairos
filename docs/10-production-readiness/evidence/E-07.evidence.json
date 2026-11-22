@@ -1,0 +1,31 @@
+{
+  "id": "E-07",
+  "at": "2026-11-22T05:20:17+00:00",
+  "base": "ce8b33f205e2ef0e5055807a6f32d77049048eeb",
+  "head": "ce8b33f205e2ef0e5055807a6f32d77049048eeb",
+  "fingerprint": "e23bd4d05d956f58636c7288ec05cc4b0e2acf8f38deda2e1da7245dcfb8b425",
+  "quick": false,
+  "changed_files": [
+    "src/kairos/agent/graph.py",
+    "src/kairos/agent/tools.py",
+    "src/kairos/config.py",
+    "src/kairos/flags.py",
+    "tests/unit/test_flags.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 165.5307,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_flags.py -q",
+      "exit": 0,
+      "tail": ".....                                                                    [100%]"
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "7c7a1528dba2a9444c297f835513639b9a20f9c835238237432d38d83ff7aa43"
+}

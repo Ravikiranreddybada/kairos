@@ -124,6 +124,7 @@ class ToolContext:
     sql_timeout_s: float = 5.0
     ledger: DecisionLedger | None = None  # read here; written only by humans through the API
     tree: DocTree | None = None
+    enabled_tools: frozenset[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -292,8 +293,9 @@ TOOLS: dict[str, Tool] = {
 }
 
 
-def tool_definitions() -> list[dict[str, Any]]:
-    return [TOOLS[n].definition() for n in sorted(TOOLS)]  # sorted = stable prompt-cache prefix
+def tool_definitions(enabled_tools: frozenset[str] | None = None) -> list[dict[str, Any]]:
+    names = TOOLS if enabled_tools is None else (name for name in TOOLS if name in enabled_tools)
+    return [TOOLS[name].definition() for name in sorted(names)]  # sorted = stable prompt-cache prefix
 
 
 @dataclass
@@ -307,7 +309,7 @@ class ToolOutcome:
 
 def execute(ctx: ToolContext, name: str, raw_input: dict[str, Any]) -> ToolOutcome:
     start = time.perf_counter()
-    tool = TOOLS.get(name)
+    tool = TOOLS.get(name) if ctx.enabled_tools is None or name in ctx.enabled_tools else None
     metric_status = "ok"
     with span("tool.call", tool=name) as rec:
         try:

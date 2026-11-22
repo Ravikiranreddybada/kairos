@@ -20,6 +20,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+from kairos.data.protocol import FORECAST_COLS, HIERARCHY_COLS
 from kairos.data.synthetic import SyntheticDataset
 from kairos.infra.retry import retry
 
@@ -83,6 +84,31 @@ class Warehouse:
                 cur.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM _tmp")
                 cur.unregister("_tmp")
             cur.execute("CREATE OR REPLACE VIEW v_sales AS SELECT * FROM fact_sales")
+
+    def publish_forecasts(self, bottom: pd.DataFrame, coherent: pd.DataFrame) -> None:
+        """Atomically replace the served forecast tables (readers see old or new, never half).
+
+        Only ``pipeline._publish`` calls this (CLAUDE.md invariant 3).
+        """
+        with self.cursor() as cur:
+            cur.register("_fc", bottom[FORECAST_COLS])
+            cur.register("_node", coherent[HIERARCHY_COLS])
+            cur.execute("BEGIN TRANSACTION")
+            cur.execute("CREATE OR REPLACE TABLE fact_forecast AS SELECT * FROM _fc")
+            cur.execute("CREATE OR REPLACE TABLE fact_forecast_hierarchy AS SELECT * FROM _node")
+            cur.execute("COMMIT")
+            cur.unregister("_fc")
+            cur.unregister("_node")
+
+    def replace_tables(self, frames: dict[str, pd.DataFrame]) -> None:
+        """Bulk (re)create tables from frames. Used to build the read-only SQL snapshot."""
+        with self.cursor() as cur:
+            for name, df in frames.items():
+                cur.register("_tmp", df)
+                cur.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM _tmp")
+                cur.unregister("_tmp")
+            if "fact_sales" in frames:
+                cur.execute("CREATE OR REPLACE VIEW v_sales AS SELECT * FROM fact_sales")
 
     def query(self, sql: str, params: list[object] | None = None, timeout_s: float | None = None) -> pd.DataFrame:
         def run() -> pd.DataFrame:

@@ -22,7 +22,7 @@ import pandas as pd
 
 from kairos.config import Settings
 from kairos.data.contracts import validate_sales
-from kairos.data.warehouse import Warehouse
+from kairos.data.protocol import FORECAST_COLS, HIERARCHY_COLS, WarehouseProtocol
 from kairos.forecasting.backtest import backtest
 from kairos.forecasting.conformal import ConformalCalibrator, evaluate_coverage, series_scales
 from kairos.forecasting.features import feature_columns, future_frame
@@ -114,7 +114,7 @@ def score_spec(oof: dict[str, pd.DataFrame], spec: dict[str, str], segs: Segment
     return {**m, "coverage_empirical": cov["empirical"], "interval_width": cov["mean_width"]}
 
 
-def train(wh: Warehouse, settings: Settings, promote: bool = True) -> TrainResult:
+def train(wh: WarehouseProtocol, settings: Settings, promote: bool = True) -> TrainResult:
     registry = Registry(settings.registry_dir)
     sales, skus = wh.sales(), wh.table("dim_sku")
     H, alpha = settings.horizon_days, settings.interval_alpha
@@ -256,7 +256,7 @@ def _upper_level_forecasts(sales: pd.DataFrame, H: int) -> pd.DataFrame:
     return pd.concat(rows, ignore_index=True)
 
 
-def publish_run(wh: Warehouse, registry: Registry, run_id: str) -> None:
+def publish_run(wh: WarehouseProtocol, registry: Registry, run_id: str) -> None:
     """Serve a registered run's forecast snapshot (used by rollback and manual promotion)."""
     def read(name: str) -> pd.DataFrame:
         return pd.read_csv(io.StringIO(registry.read_file(run_id, name)), parse_dates=["date"],
@@ -265,7 +265,7 @@ def publish_run(wh: Warehouse, registry: Registry, run_id: str) -> None:
     _publish(wh, read("forecast.csv"), read("hierarchy.csv"))
 
 
-def rollback(wh: Warehouse, settings: Settings) -> str:
+def rollback(wh: WarehouseProtocol, settings: Settings) -> str:
     """Restore the previous champion *and* the forecasts it produced.
 
     Flipping ``champion.json`` alone would leave planners reading the newer
@@ -284,21 +284,10 @@ def rollback(wh: Warehouse, settings: Settings) -> str:
     return previous
 
 
-FORECAST_COLS = ["date", "store_id", "sku_id", "yhat", "lo", "hi", "model", "run_id"]
-HIERARCHY_COLS = ["date", "node", "yhat", "run_id"]
-
-
-def _publish(wh: Warehouse, bottom: pd.DataFrame, coherent: pd.DataFrame) -> None:
+def _publish(wh: WarehouseProtocol, bottom: pd.DataFrame, coherent: pd.DataFrame) -> None:
     """Atomically replace the served forecast tables (readers see old or new, never half).
 
-    The only writer of ``fact_forecast`` (CLAUDE.md invariant 3).
+    The only writer of ``fact_forecast`` (CLAUDE.md invariant 3): every backend implements
+    ``publish_forecasts`` and nothing else calls it.
     """
-    with wh.cursor() as cur:
-        cur.register("_fc", bottom[FORECAST_COLS])
-        cur.register("_node", coherent[HIERARCHY_COLS])
-        cur.execute("BEGIN TRANSACTION")
-        cur.execute("CREATE OR REPLACE TABLE fact_forecast AS SELECT * FROM _fc")
-        cur.execute("CREATE OR REPLACE TABLE fact_forecast_hierarchy AS SELECT * FROM _node")
-        cur.execute("COMMIT")
-        cur.unregister("_fc")
-        cur.unregister("_node")
+    wh.publish_forecasts(bottom, coherent)

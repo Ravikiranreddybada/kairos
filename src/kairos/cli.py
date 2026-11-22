@@ -57,10 +57,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"seeded": str(settings.warehouse_path),
                           "rows": int(wh.query("SELECT COUNT(*) n FROM fact_sales").n[0])}))
     elif args.cmd == "train":
-        from kairos.data.warehouse import Warehouse
+        from kairos.bootstrap import open_warehouse
         from kairos.forecasting.pipeline import train
 
-        r = train(Warehouse(settings.warehouse_path), settings, promote=not args.no_promote)
+        r = train(open_warehouse(settings), settings, promote=not args.no_promote)
         print(json.dumps({"run_id": r.run_id, "promoted": r.promoted, "spec": r.spec, "metrics": r.metrics,
                           "gates": r.gates}, indent=2))
     elif args.cmd == "ask":
@@ -86,15 +86,18 @@ def main(argv: list[str] | None = None) -> int:
 
         server.mcp.run("stdio")
     elif args.cmd == "rollback":
-        from kairos.data.warehouse import Warehouse
+        from kairos.bootstrap import open_warehouse
         from kairos.forecasting.pipeline import rollback
 
-        print(json.dumps({"champion": rollback(Warehouse(settings.warehouse_path), settings)}))
+        print(json.dumps({"champion": rollback(open_warehouse(settings), settings)}))
     elif args.cmd in ("health", "stress"):
+        from typing import cast
+
+        from kairos.bootstrap import open_warehouse
         from kairos.data.warehouse import Warehouse
         from kairos.forecasting.service import ForecastService
 
-        svc = ForecastService(Warehouse(settings.warehouse_path, read_only=True), settings)
+        svc = ForecastService(cast(Warehouse, open_warehouse(settings, read_only=True)), settings)
         out = svc.model_health() if args.cmd == "health" else svc.stress_test(
             args.store_id.upper(), args.sku_id.upper(), args.service_level, args.delay, args.shock)
         print(json.dumps(out, indent=2, default=str))

@@ -4,7 +4,7 @@ title: Postgres serving backend behind the Warehouse seam
 priority: P0
 phase: 1
 source: PDF P0#1, P1#1; MD §1
-status: TODO
+status: DONE
 depends_on: [P0-17]
 effort: 3d
 adr: required: Postgres serving backend

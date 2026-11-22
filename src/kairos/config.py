@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     seed: int = 7
 
     # --- Optional production backends (ADR-0023) ---------------------------
+    warehouse_backend: Literal["duckdb", "postgres"] = Field(
+        "duckdb", description="serving warehouse; postgres needs KAIROS_PG_DSN (ADR-0024)")
     pg_dsn: str | None = Field(None, description="Postgres DSN; None keeps DuckDB/SQLite defaults")
 
     # --- Forecasting --------------------------------------------------------
@@ -86,6 +88,12 @@ class Settings(BaseSettings):
     flags: dict[str, bool | int | float | dict[str, Any]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
+    def _postgres_needs_dsn(self) -> Settings:
+        if self.warehouse_backend == "postgres" and not self.pg_dsn:
+            raise ValueError("KAIROS_WAREHOUSE_BACKEND=postgres needs KAIROS_PG_DSN")
+        return self
+
+    @model_validator(mode="after")
     def _no_dev_keys_in_prod(self) -> Settings:
         if "cors_origins" not in self.model_fields_set and self.env != "prod":
             self.cors_origins = ["http://localhost:5173"]
@@ -96,6 +104,11 @@ class Settings(BaseSettings):
         if self.env == "prod" and used:
             raise ValueError(f"dev API keys not allowed when KAIROS_ENV=prod: {sorted(used)}")
         return self
+
+    @property
+    def sql_snapshot_path(self) -> Path:
+        """Read-only DuckDB copy of the served tables for the text-to-SQL tool (postgres mode)."""
+        return self.data_dir / "sql_snapshot.duckdb"
 
     @property
     def warehouse_path(self) -> Path:

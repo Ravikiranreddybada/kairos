@@ -1,0 +1,64 @@
+{
+  "id": "P0-01",
+  "at": "2026-11-22T07:42:20+00:00",
+  "base": "17e7758584ea00b58621b8ea6bce6f07985c074c",
+  "head": "17e7758584ea00b58621b8ea6bce6f07985c074c",
+  "fingerprint": "ec8f6005165414b72220a12cf60935866d9f45974c73a416bf0605d4d65cc17d",
+  "quick": false,
+  "changed_files": [
+    "docs/05-decisions/0024-postgres-serving-warehouse.md",
+    "docs/05-decisions/README.md",
+    "pyproject.toml",
+    "src/kairos/bootstrap.py",
+    "src/kairos/cli.py",
+    "src/kairos/config.py",
+    "src/kairos/data/pg_warehouse.py",
+    "src/kairos/data/protocol.py",
+    "src/kairos/data/warehouse.py",
+    "src/kairos/forecasting/pipeline.py",
+    "tests/service/test_pg_warehouse.py",
+    "tests/unit/test_warehouse_contract.py",
+    "uv.lock"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 155.8138,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_warehouse_contract.py -q",
+      "exit": 0,
+      "tail": ".......                                                                  [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_pg_warehouse.py -q",
+      "exit": 0,
+      "tail": "........                                                                 [100%]"
+    },
+    {
+      "cmd": "test \"$(ls docs/05-decisions/*.md | wc -l)\" -gt 23",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'publish_forecasts' src/kairos/forecasting/pipeline.py",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "! grep -n 'wh\\.cursor' src/kairos/forecasting/pipeline.py",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'external_access\\|enable_external_access' src/kairos/data/warehouse.py",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "e0a6215294ff57dd522c274f61d7eb74b67da72324975b76ca7ad224d1e12c98"
+}

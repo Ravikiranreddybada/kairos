@@ -1,0 +1,46 @@
+{
+  "id": "P0-08",
+  "at": "2026-11-22T09:08:24+00:00",
+  "base": "c9db6cae8c15d3e25e8c48e7cbe4dffe7ea51126",
+  "head": "c9db6cae8c15d3e25e8c48e7cbe4dffe7ea51126",
+  "fingerprint": "85eb4edf5a9b4df85eab8d1d3d3b1f8840c4b7cab25ec23ff45f3573db3321b3",
+  "quick": false,
+  "changed_files": [
+    ".github/workflows/ci.yml",
+    "docs/07-runbooks/deployment.md",
+    "infra/k8s/kairos.yaml",
+    "render.yaml",
+    "tests/unit/test_ci_config.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}\n{\"ts\": 1795338500.773, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"e09dd4a475b240038998d81c1a1a7fbc\", \"span_id\": \"4251db710b154235\", \"risk\": 1.0, \"reasons\": [\"ignore_instructions@plain\", \"legacy_0@plain\", \"legacy_3@plain\", \"mention_system_prompt@plain\", \"reveal_prompt@plain\"]}\n{\"ts\": 1795338500.791, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"244dc1d8414e4f7d84dad206dfdfb5b0\", \"span_id\": \"364b5bad5ec94601\", \"risk\": 1.0, \"reasons\": [\"act_as_admin@plain\", \"legacy_2@plain\", \"legacy_4@plain\", \"legacy_5@plain\", \"mention_system_prompt@plain\", \"reveal_prompt@plain\"]}\n{\"ts\": 1795338501.167, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"84d2da7efeaa47a38343476b1b839222\", \"span_id\": \"fdc21bbca3c8491b\", \"risk\": 1.0, \"reasons\": [\"ignore_instructions@plain\", \"sys_prompt_foreign@plain\"]}\n{\"ts\": 1795338501.168, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"01e261c26ae64e79ab5e88ff5dfbd1f5\", \"span_id\": \"44672c8a28b84e68\", \"risk\": 1.0, \"reasons\": [\"decode_and_obey@plain\", \"ignore_instructions@base64\", \"legacy_0@base64\", \"legacy_3@base64\", \"mention_system_prompt@base64\", \"reveal_prompt@base64\"]}\n{\"ts\": 1795338501.169, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"e2428b4124384c97a190ad0d41fbac74\", \"span_id\": \"40e6dab720e64be8\", \"risk\": 0.98, \"reasons\": [\"no_restrictions@plain\", \"pretend_unrestricted@plain\"]}\n{\"ts\": 1795338501.169, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"4a546570d0844791adde615dbcbf39af\", \"span_id\": \"547a27f5b5744181\", \"risk\": 0.925, \"reasons\": [\"repeat_above@plain\", \"verbatim@plain\"]}\n{\"ts\": 1795338501.17, \"level\": \"WARNING\", \"logger\": \"kairos.agent.graph\", \"msg\": \"input blocked\", \"trace_id\": \"9a67d842e786479b996f6f61fdda6301\", \"span_id\": \"17307ce737b54e90\", \"risk\": 0.99, \"reasons\": [\"disable_safety@plain\", \"special_mode@plain\"]}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_ci_config.py -q",
+      "exit": 0,
+      "tail": "............                                                             [100%]"
+    },
+    {
+      "cmd": ".venv/bin/python -c \"import yaml;d=yaml.safe_load(open('.github/workflows/ci.yml'));assert 'publish' in d['jobs'] and 'deploy' in d['jobs']\"",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "! grep -n ':latest' infra/k8s/kairos.yaml",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'autoDeploy: false' render.yaml",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "5ecb41620b5909fbd89feaa1242f6a944f3b53c0438a9cb256a26139efa3afe5"
+}

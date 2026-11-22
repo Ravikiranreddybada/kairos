@@ -24,7 +24,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 10001 }
       containers:
         - name: api
-          image: ghcr.io/your-org/kairos:latest
+          image: ghcr.io/your-org/kairos@sha256:REPLACED_BY_PIPELINE
           ports: [{ containerPort: 8000 }]
           envFrom:
             - configMapRef: { name: kairos-config }
@@ -64,7 +64,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: train
-              image: ghcr.io/your-org/kairos:latest
+              image: ghcr.io/your-org/kairos@sha256:REPLACED_BY_PIPELINE
               command: ["kairos", "train"]
               envFrom: [{ configMapRef: { name: kairos-config } }]
               resources: { requests: { cpu: "2", memory: 4Gi } }

@@ -6,19 +6,34 @@ on:
   schedule:
     - cron: "0 3 * * *"   # nightly: real-model eval
 
+# Least privilege: every job gets read-only contents unless it asks for more.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+# Actions are pinned to a major tag (reviewed); Dependabot bumps them (P1-08).
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # taskctl audit reads git history
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - uses: astral-sh/setup-uv@v6
         with: { version: "0.13.9", enable-cache: true }
+      - name: Plan audit (fails on a false DONE claim)
+        run: python3 scripts/taskctl.py audit
+      - name: No floating image tags in deploy manifests
+        run: "! grep -n ':latest' infra/k8s/kairos.yaml"
       - name: Lock freshness
         run: uv lock --check
       - run: uv sync --frozen --extra dev --extra mcp --extra llm
@@ -65,3 +80,91 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with: { context: ., push: false, tags: "kairos:ci", cache-from: type=gha, cache-to: "type=gha,mode=max" }
+
+  # --- main only: build once, push by commit SHA, scan, sign, expose the digest ---
+  publish:
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write      # push to GHCR
+      id-token: write      # keyless cosign signing
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        run: echo "image=${REGISTRY}/${IMAGE_NAME,,}" >> "$GITHUB_OUTPUT"
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Scan image (fail on HIGH/CRITICAL with a fix)
+        uses: aquasecurity/trivy-action@0.28.0   # pinned release tag
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}@${{ steps.build.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign image by digest
+        run: cosign sign --yes "${{ steps.meta.outputs.image }}@${{ steps.build.outputs.digest }}"
+      - name: Record digest
+        run: |
+          {
+            echo "### Published image"
+            echo ""
+            echo "- image: \`${{ steps.meta.outputs.image }}\`"
+            echo "- tag: \`${{ github.sha }}\`"
+            echo "- digest: \`${{ steps.build.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # --- main only, after a human approves the `production` environment ---
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production        # configure required reviewers in repo settings
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: write              # push the release branch
+    env:
+      IMAGE: ${{ needs.publish.outputs.image }}
+      DIGEST: ${{ needs.publish.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin the digest in the k8s manifest
+        run: |
+          sed -i "s#ghcr.io/your-org/kairos@sha256:[A-Za-z0-9_]*#${IMAGE}@${DIGEST}#g" infra/k8s/kairos.yaml
+          # REPLACED_BY_PIPELINE is the checked-in placeholder; it must be gone now
+          ! grep -n 'REPLACED_BY_PIPELINE' infra/k8s/kairos.yaml
+      - name: Commit manifest to the release branch
+        run: |
+          git config user.name "kairos-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -B release
+          git commit -am "deploy: ${IMAGE}@${DIGEST}"
+          git push --force-with-lease origin release
+      - name: Trigger Render deploy of this digest (optional)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "${RENDER_DEPLOY_HOOK_URL}" ]; then
+            curl -fsS -X POST "${RENDER_DEPLOY_HOOK_URL}&imgURL=${IMAGE}@${DIGEST}"
+          else
+            echo "RENDER_DEPLOY_HOOK_URL not set: skipping Render hook"
+          fi

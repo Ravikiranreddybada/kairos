@@ -18,11 +18,11 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 48, IN_PROGRESS 0, BLOCKED 0, DONE 18. Generated 2026-11-22T08:26:16+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 43, IN_PROGRESS 0, BLOCKED 0, DONE 23. Generated 2026-11-22T09:08:30+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
-| [E-01](tasks/E-01-dedicated-bounded-executors-async-sse-streaming.md) | P1 | 1 | TODO | P0-04 | - | Dedicated bounded executors; async SSE streaming |
+| [E-01](tasks/E-01-dedicated-bounded-executors-async-sse-streaming.md) | P1 | 1 | DONE | P0-04 | `cc0ec17377` pass | Dedicated bounded executors; async SSE streaming |
 | [E-02](tasks/E-02-distributed-training-lock-replacing-asyncio-lock.md) | P1 | 2 | TODO | P0-01 | - | Distributed training lock replacing asyncio.Lock |
 | [E-03](tasks/E-03-log-tool-errors-with-traceback-retry-policy-for-.md) | P1 | 1 | DONE | - | `f559a6b7ef` pass | Log tool errors with traceback; retry policy for transient failures |
 | [E-04](tasks/E-04-sql-guard-fuzzing-with-property-based-tests.md) | P1 | 2 | DONE | - | `7f1149fbbd` pass | SQL guard fuzzing with property-based tests |
@@ -41,15 +41,15 @@ Total **66** tasks. TODO 48, IN_PROGRESS 0, BLOCKED 0, DONE 18. Generated 2026-1
 | [P0-03](tasks/P0-03-shared-semantic-cache-redis-ttl-versioned-keys.md) | P0 | 1 | DONE | P0-17 | `baa4a7b923` pass | Shared semantic cache (Redis, TTL, versioned keys) |
 | [P0-04](tasks/P0-04-async-llm-client-bounded-concurrency-request-tim.md) | P0 | 1 | DONE | E-05 | `63d55bdd47` pass | Async LLM client, bounded concurrency, request timeouts |
 | [P0-05](tasks/P0-05-redis-backed-rate-limiter-per-key-and-tenant.md) | P0 | 1 | DONE | P0-03 | `1341372f32` pass | Redis-backed rate limiter per key and tenant |
-| [P0-06](tasks/P0-06-hashed-api-keys-in-db-with-scopes-expiry-rotatio.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Hashed API keys in DB with scopes, expiry, rotation; OIDC/JWT for users |
-| [P0-07](tasks/P0-07-layered-prompt-injection-defence-and-red-team-su.md) | P0 | 1 | TODO | E-05 | - | Layered prompt-injection defence and red-team suite |
-| [P0-08](tasks/P0-08-ci-cd-pipeline-build-scan-sign-push-deploy-by-di.md) | P0 | 1 | TODO | - | - | CI/CD pipeline: build, scan, sign, push, deploy by digest |
+| [P0-06](tasks/P0-06-hashed-api-keys-in-db-with-scopes-expiry-rotatio.md) | P0 | 1 | DONE | P0-01, P0-17 | `4043a9496f` pass | Hashed API keys in DB with scopes, expiry, rotation; OIDC/JWT for users |
+| [P0-07](tasks/P0-07-layered-prompt-injection-defence-and-red-team-su.md) | P0 | 1 | DONE | E-05 | `b2f29e3c95` pass | Layered prompt-injection defence and red-team suite |
+| [P0-08](tasks/P0-08-ci-cd-pipeline-build-scan-sign-push-deploy-by-di.md) | P0 | 1 | DONE | - | `5ecb41620b` pass | CI/CD pipeline: build, scan, sign, push, deploy by digest |
 | [P0-09](tasks/P0-09-encryption-at-rest-database-buckets-backups.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Encryption at rest (database, buckets, backups) |
 | [P0-10](tasks/P0-10-tls-ingress-cert-manager-hsts.md) | P0 | 1 | DONE | - | `5572a96604` pass | TLS ingress, cert-manager, HSTS |
 | [P0-11](tasks/P0-11-explicit-cors-allow-list.md) | P0 | 1 | DONE | E-05 | `965aabd147` pass | Explicit CORS allow-list |
 | [P0-12](tasks/P0-12-request-size-limits-body-question-headers.md) | P0 | 1 | DONE | E-05 | `e437e678fe` pass | Request size limits (body, question, headers) |
 | [P0-13](tasks/P0-13-idempotency-key-for-mutating-post-routes.md) | P0 | 1 | DONE | P0-03, P0-01 | `7d3ebfccc4` pass | Idempotency-Key for mutating POST routes |
-| [P0-14](tasks/P0-14-llm-circuit-breaker-fallback-tier-budget-caps.md) | P0 | 1 | TODO | P0-04 | - | LLM circuit breaker, fallback tier, budget caps |
+| [P0-14](tasks/P0-14-llm-circuit-breaker-fallback-tier-budget-caps.md) | P0 | 1 | DONE | P0-04 | `9c87f897df` pass | LLM circuit breaker, fallback tier, budget caps |
 | [P0-15](tasks/P0-15-multi-tenancy-tenant-id-on-every-table-row-level.md) | P0 | 1 | TODO | P0-01, P0-06, P0-17 | - | Multi-tenancy: tenant id on every table, row-level security, per-tenant quotas |
 | [P0-16](tasks/P0-16-real-data-ingestion-connectors-with-contracts-an.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Real data ingestion connectors with contracts and quarantine |
 | [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | DONE | - | `be84afbc06` pass | Schema migrations (Alembic) and test services |

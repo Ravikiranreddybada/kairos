@@ -8,12 +8,39 @@ job (`kairos train`), MCP server (`kairos mcp`), eval (`kairos eval`).
 
 ```mermaid
 flowchart LR
-  pr[PR] --> ci[CI: lint · types · tests · eval gate · image build]
+  pr[PR] --> ci[CI: plan audit · lint · types · tests · eval gate · image build, no push]
   ci --> merge[merge to main]
-  merge --> img[push image :sha]
-  img --> stg[staging: bootstrap job + smoke tests]
-  stg --> nightly[nightly real-model eval green?]
-  nightly --> prod[prod: rolling update, maxUnavailable 0]
+  merge --> pub[publish: build, push :sha, Trivy scan, cosign sign, digest in job summary]
+  pub --> appr[production environment: required reviewers approve]
+  appr --> dep[deploy: pin digest in manifest, push release branch, Render hook]
+  dep --> prod[prod: rolling update, maxUnavailable 0]
+```
+
+## The pipeline (`.github/workflows/ci.yml`)
+
+| Job | Runs on | What it does |
+|---|---|---|
+| `quality` | PR + main | `taskctl audit`, no `:latest` guard, lock check, ruff, mypy, pytest, eval gate |
+| `image` | PR + main | Builds the image with `push: false`. Pull requests never push. |
+| `publish` | main only, after `quality` | Pushes `ghcr.io/<repo>:<commit sha>`, scans with Trivy (HIGH/CRITICAL, fixable), signs the digest with keyless cosign, writes the digest to the job summary and to the job output. |
+| `deploy` | main only, after `publish` | Needs approval of the `production` environment. Replaces `REPLACED_BY_PIPELINE` in `infra/k8s/kairos.yaml` with the digest, commits it to the `release` branch, and calls the Render deploy hook if `RENDER_DEPLOY_HOOK_URL` is set. |
+| `nightly-real-model-eval` | schedule | Real-model eval gate. |
+
+Workflow permissions are read-only by default. Only `publish` has `packages: write` and `id-token: write`.
+Only `deploy` has `contents: write`. Deploys are serialised (`concurrency: deploy-production`).
+
+### One-time repo setup
+1. Settings > Environments > `production`: add required reviewers.
+2. Optional: secret `RENDER_DEPLOY_HOOK_URL` (Render service > Settings > Deploy Hook).
+3. Render: `autoDeploy: false` (set in `render.yaml`). A push alone never deploys.
+4. Kubernetes: point your GitOps tool (or `kubectl apply -f`) at the `release` branch.
+   The manifest holds `image@sha256:<digest>`, never a floating tag.
+
+### Verify an image before you run it
+```bash
+cosign verify ghcr.io/<repo>@sha256:<digest> \
+  --certificate-identity-regexp 'https://github.com/<repo>/.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
 Model releases are **not** code releases: the weekly CronJob trains and the
@@ -49,3 +76,4 @@ curl -fsS -H "X-API-Key: $KEY" -H 'content-type: application/json' \
 |---|---|---|
 | Bad model | `kubectl exec deploy/kairos-api -- kairos rollback` (pointer swap; pods hot-reload) | seconds |
 | Bad code | `kubectl rollout undo deploy/kairos-api` | ~1 min |
+| Bad release (pipeline) | Re-run the `deploy` job of the last good `main` run (its digest is in that run's summary), or `git revert` on `main` and let the pipeline publish again. | ~5 min |

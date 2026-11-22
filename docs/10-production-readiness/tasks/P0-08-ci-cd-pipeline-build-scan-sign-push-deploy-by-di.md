@@ -4,7 +4,7 @@ title: CI/CD pipeline: build, scan, sign, push, deploy by digest
 priority: P0
 phase: 1
 source: PDF P0#8; MD §7
-status: TODO
+status: DONE
 depends_on: []
 effort: 3d
 adr: none

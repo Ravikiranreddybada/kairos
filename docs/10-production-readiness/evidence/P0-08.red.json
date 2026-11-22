@@ -1,0 +1,12 @@
+{
+  "id": "P0-08",
+  "at": "2026-11-22T09:05:04+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_ci_config.py -q",
+      "exit": 1,
+      "tail": ">       assert \"REPLACED_BY_PIPELINE\" in _steps_text(ci[\"jobs\"][\"deploy\"])\n                                                     ^^^^^^^^^^^^^^^^^^^^\nE       KeyError: 'deploy'\n\ntests/unit/test_ci_config.py:112: KeyError\n=========================== short test summary info ============================\nFAILED tests/unit/test_ci_config.py::test_workflow_has_least_privilege_permissions\nFAILED tests/unit/test_ci_config.py::test_publish_job_runs_only_on_main_after_quality\nFAILED tests/unit/test_ci_config.py::test_publish_pushes_by_sha_scans_signs_and_records_digest\nFAILED tests/unit/test_ci_config.py::test_only_publish_pushes_images - Assert...\nFAILED tests/unit/test_ci_config.py::test_deploy_needs_publish_and_uses_production_environment\nFAILED tests/unit/test_ci_config.py::test_ci_runs_plan_audit_and_latest_guard\nFAILED tests/unit/test_ci_config.py::test_render_autodeploy_is_off - assert T...\nFAILED tests/unit/test_ci_config.py::test_k8s_images_are_digest_pinned_not_latest\nFAILED tests/unit/test_ci_config.py::test_deploy_job_rewrites_the_placeholder"
+    }
+  ],
+  "all_failed_before_change": true
+}

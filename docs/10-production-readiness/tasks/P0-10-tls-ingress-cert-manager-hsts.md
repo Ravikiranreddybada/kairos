@@ -4,7 +4,7 @@ title: TLS ingress, cert-manager, HSTS
 priority: P0
 phase: 1
 source: PDF P0#10
-status: TODO
+status: DONE
 depends_on: []
 effort: 1d
 adr: none
@@ -67,8 +67,17 @@ Extra checks: `.venv/bin/python -c "import yaml;k={d['kind'] for d in yaml.safe_
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+commit: this commit
+taskctl red:    Red check ok: the new tests fail before the change. Now write the code.
+taskctl verify: VERIFY PASSED -> docs/10-production-readiness/evidence/P0-10.evidence.json
+git diff --cached --stat (before adding this evidence):
+ docs/10-production-readiness/STATUS.md             |  4 +-
+ .../evidence/P0-10.evidence.json                   | 34 +++++++++++++++
+ .../evidence/P0-10.red.json                        | 12 ++++++
+ .../evidence/P0-10.state.json                      |  5 +++
+ .../tasks/P0-10-tls-ingress-cert-manager-hsts.md   |  2 +-
+ infra/k8s/ingress.yaml                             | 50 ++++++++++++++++++++++
+ src/kairos/api/main.py                             |  4 ++
+ tests/unit/test_tls_config.py                      | 39 +++++++++++++++++
+ 8 files changed, 147 insertions(+), 3 deletions(-)
 ```

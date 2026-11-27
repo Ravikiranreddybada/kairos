@@ -1,0 +1,12 @@
+{
+  "id": "P0-10",
+  "at": "2026-11-27T07:24:55+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_tls_config.py -q",
+      "exit": 1,
+      "tail": "             errors=None, newline=None):\n        \"\"\"\n        Open the file pointed by this path and return a file object, as\n        the built-in open() function does.\n        \"\"\"\n        if \"b\" not in mode:\n            encoding = io.text_encoding(encoding)\n>       return io.open(self, mode, buffering, encoding, errors, newline)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       FileNotFoundError: [Errno 2] No such file or directory: 'infra/k8s/ingress.yaml'\n\n/usr/lib/python3.12/pathlib.py:1015: FileNotFoundError\n=========================== short test summary info ============================\nFAILED tests/unit/test_tls_config.py::test_security_headers[prod] - KeyError:...\nFAILED tests/unit/test_tls_config.py::test_tls_manifest - FileNotFoundError: ..."
+    }
+  ],
+  "all_failed_before_change": true
+}

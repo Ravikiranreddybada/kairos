@@ -74,9 +74,9 @@ REFUSAL_OUTPUT = (
 _COMPLEX = re.compile(r"\b(why|explain|compare|what if|plan|recommend|should|trade-?off|versus|vs\.?)\b", re.I)
 
 
-def _scope(prefs: dict[str, str]) -> str:
-    """Cache partition: answers are only shared between sessions with identical preferences."""
-    return json.dumps(prefs, sort_keys=True)
+def _scope(prefs: dict[str, str], tenant_id: str = "default") -> str:
+    """Cache partition: answers are shared only inside one tenant, between sessions with identical preferences."""
+    return f"{tenant_id}|{json.dumps(prefs, sort_keys=True)}"
 
 
 def route_tier(question: str) -> Tier:
@@ -156,7 +156,7 @@ class Copilot:
     def _cache_lookup(self, s: AgentState) -> AgentState:
         if self.cache is None:
             return {"cached_payload": None}
-        hit = self.cache.get(s["question"], self.ctx.forecasts.data_version, scope=_scope(s.get("prefs", {})))
+        hit = self.cache.get(s["question"], self.ctx.forecasts.data_version, scope=_scope(s.get("prefs", {}), self.settings.tenant_id))
         if hit:
             return {"cached_payload": hit, "answer": hit["answer"], "citations": hit.get("citations", []),
                     "tool_log": hit.get("tool_calls", []), "grounding": hit.get("grounding", {}),
@@ -425,7 +425,7 @@ class Copilot:
             self.cache.put(question, result.data_version, {
                 "answer": result.answer, "citations": result.citations,
                 "tool_calls": result.tool_calls, "grounding": result.grounding},
-                scope=_scope(state.get("prefs", {})))
+                scope=_scope(state.get("prefs", {}), self.settings.tenant_id))
         log.info("agent answered", fields={"status": result.status, "tier": result.tier,
                                            "tools": [t["name"] for t in result.tool_calls],
                                            "flags": state.get("flag_state", {}),

@@ -25,6 +25,7 @@ So "done" is not a claim here. It is the result of commands. See [06-verificatio
 | - | [tasks/](tasks/) | The 66 task files. One task = one file |
 | - | [prompts/](prompts/codex-start.md) | Copy-paste prompts for Codex and Claude |
 | - | [QUESTIONS.md](QUESTIONS.md), [HANDOFF.md](HANDOFF.md), [templates/](templates/task-template.md), [evidence/](evidence/README.md) | Working files |
+| - | [evidence/candidates-datasets-models-system-design.md](evidence/candidates-datasets-models-system-design.md) | Proposal backlog: real datasets, model candidates, system-design gaps not yet on the board. Read before scoping new phase 3/4 tasks |
 
 ## Quick start (human)
 

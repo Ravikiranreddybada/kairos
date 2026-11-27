@@ -49,16 +49,18 @@ class TokenBucket:
             return False, (cost - tokens) / self.refill_per_s
 
 
-def build_limiter(settings: Settings) -> Limiter:
-    """The only place a limiter is chosen. Redis is imported only when asked for."""
+def build_limiter(settings: Settings, rate_per_min: int | None = None) -> Limiter:
+    """The only place a limiter is chosen. Redis is imported only when asked for.
+
+    ``rate_per_min`` overrides ``Settings.rate_limit_per_min`` (used for the per-tenant buckets)."""
+    rate = settings.rate_limit_per_min if rate_per_min is None else rate_per_min
     if settings.limiter_backend == "redis":
         from kairos.api.redis_limiter import RedisTokenBucket
         from kairos.infra.redis import make_redis
 
         assert settings.redis_url is not None
-        return RedisTokenBucket(make_redis(settings.redis_url), settings.rate_limit_per_min,
-                                fail_closed=settings.limiter_fail_closed)
-    return TokenBucket(settings.rate_limit_per_min)
+        return RedisTokenBucket(make_redis(settings.redis_url), rate, fail_closed=settings.limiter_fail_closed)
+    return TokenBucket(rate)
 
 
 def key_id(api_key: str) -> str:
@@ -99,8 +101,12 @@ class JwtVerifier:
         raw = claims.get(self.scope_claim, [])
         names = raw.split() if isinstance(raw, str) else [x for x in raw if isinstance(x, str)]
         tenant = claims.get(self.tenant_claim)
-        return Principal(sub, tenant if isinstance(tenant, str) and tenant else "default",
-                         frozenset(names) & SCOPES, sub, "jwt")
+        try:
+            return Principal(sub, tenant if isinstance(tenant, str) and tenant else "default",
+                             frozenset(names) & SCOPES, sub, "jwt")
+        except ValueError:  # an unsafe tenant claim (../x, spaces, capitals): fail closed, never normalise
+            log.info("jwt rejected", fields={"reason": "invalid tenant claim"})
+            return None
 
 
 def build_jwt_verifier(settings: Settings) -> JwtVerifier | None:
@@ -133,7 +139,10 @@ def _env_principal(settings: Settings, secret: str) -> Principal | None:
 
 
 def authenticate(request: Request, x_api_key: str | None, authorization: str | None) -> Principal:
-    """Resolve the caller or raise 401. Sets ``request.state.principal``."""
+    """Resolve the caller or raise 401. Sets ``request.state.principal`` (resolved once per request)."""
+    cached: Principal | None = getattr(request.state, "principal", None)
+    if cached is not None:
+        return cached
     state = request.app.state
     settings: Settings = state.system.settings
     principal: Principal | None = None
@@ -162,10 +171,26 @@ def require_api_key(request: Request, x_api_key: str | None = Header(None),
     # Agent calls cost more than lookups: weight the bucket by route.
     cost = 5.0 if request.url.path.startswith("/v1/agent") else 1.0
     ok, retry = request.app.state.limiter.allow(p.id, cost)
+    if ok:  # a second, shared bucket per tenant: one noisy tenant cannot starve the others (ADR-0030)
+        ok, retry = _tenant_allow(request, p, cost)
     if not ok:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "rate limit exceeded",
                             headers={"Retry-After": str(int(retry) + 1)})
     return p.actor
+
+
+def _tenant_allow(request: Request, p: Principal, cost: float) -> tuple[bool, float]:
+    settings: Settings = request.app.state.system.settings
+    quota = settings.quota(p.tenant_id) if hasattr(settings, "quota") else None
+    if quota is None or quota.rpm <= 0:
+        return True, 0.0
+    limiters: dict[str, Limiter] | None = getattr(request.app.state, "tenant_limiters", None)
+    if limiters is None:
+        limiters = request.app.state.tenant_limiters = {}
+    lim = limiters.get(p.tenant_id)
+    if lim is None:
+        lim = limiters.setdefault(p.tenant_id, build_limiter(settings, quota.rpm))
+    return lim.allow(f"tenant:{p.tenant_id}", cost)
 
 
 def _require_scope(request: Request, x_api_key: str | None, authorization: str | None, scope: str,

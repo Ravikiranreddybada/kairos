@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
-from kairos.config import Settings
+from kairos.config import Settings, validate_tenant_id
 
 if TYPE_CHECKING:
     pass
@@ -36,6 +36,9 @@ class Principal:
     scopes: frozenset[str]
     subject: str
     source: Literal["key", "env", "jwt"]
+
+    def __post_init__(self) -> None:
+        validate_tenant_id(self.tenant_id)  # the id reaches file paths and storage prefixes (ADR-0030)
 
     @property
     def actor(self) -> str:
@@ -116,6 +119,7 @@ class MemoryKeyStore:
     def create(self, *, scopes: set[str] | frozenset[str], subject: str, tenant_id: str = "default",
                ttl_days: float | None = None) -> tuple[KeyRecord, str]:
         sc = _check_scopes(scopes)
+        validate_tenant_id(tenant_id)
         prefix, secret = _new_secret()
         now = self._clock()
         rec = KeyRecord(f"k_{secrets.token_hex(6)}", prefix, sc, tenant_id, subject, now,
@@ -205,6 +209,7 @@ class SqlKeyStore:
     def create(self, *, scopes: set[str] | frozenset[str], subject: str, tenant_id: str = "default",
                ttl_days: float | None = None) -> tuple[KeyRecord, str]:
         sc = _check_scopes(scopes)
+        validate_tenant_id(tenant_id)
         prefix, secret = _new_secret()
         now = self._clock()
         rec = KeyRecord(f"k_{secrets.token_hex(6)}", prefix, sc, tenant_id, subject, now,

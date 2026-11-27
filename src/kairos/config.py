@@ -7,12 +7,33 @@ configuration auditable and testable.
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_TENANT = "default"
+_TENANT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
+
+
+def validate_tenant_id(tenant_id: str) -> str:
+    """A tenant id ends up in file paths, S3 prefixes and cache keys, and it comes from a JWT claim or a key
+    record. Accept only ``[a-z0-9][a-z0-9_-]{0,62}``: no dots, slashes, spaces, newlines or capitals."""
+    if not isinstance(tenant_id, str) or not _TENANT_RE.fullmatch(tenant_id):
+        raise ValueError(f"invalid tenant id {tenant_id!r}: use 1-63 chars of a-z, 0-9, '_' or '-', starting "
+                         "with a letter or digit")
+    return tenant_id
+
+
+class TenantQuota(BaseModel):
+    """Per-tenant limits. ``rpm`` = requests per minute (0 = no cap); ``llm_daily_usd`` = UTC-day LLM spend (0 = no cap)."""
+
+    rpm: int = Field(0, ge=0)
+    llm_daily_usd: float = Field(0.0, ge=0)
+
 
 TLS_SSLMODES = frozenset({"verify-full", "verify-ca", "require"})
 
@@ -141,6 +162,11 @@ class Settings(BaseSettings):
     jwt_scope_claim: str = "scope"
     jwt_tenant_claim: str = "tenant_id"
     rate_limit_per_min: int = 120
+    # --- Multi-tenancy (ADR-0030) ---------------------------------------------
+    tenant_id: str = Field(DEFAULT_TENANT, description="the tenant this Settings view serves (set by for_tenant)")
+    tenant_rate_limit_per_min: int = Field(0, ge=0, description="default per-tenant request cap; 0 = none")
+    tenant_llm_daily_budget_usd: float = Field(0.0, ge=0, description="default per-tenant UTC-day LLM cap; 0 = none")
+    tenant_quotas: dict[str, TenantQuota] = Field(default_factory=dict, description="per-tenant overrides")
     limiter_backend: Literal["memory", "redis"] = Field(
         "memory", description="rate-limit store; redis makes the limit global across replicas (needs redis_url)")
     limiter_fail_closed: bool = Field(
@@ -223,6 +249,27 @@ class Settings(BaseSettings):
         if self.env == "prod" and used:
             raise ValueError(f"dev API keys not allowed when KAIROS_ENV=prod: {sorted(used)}")
         return self
+
+    def quota(self, tenant_id: str) -> TenantQuota:
+        """The tenant's limits: its override if configured, else the defaults."""
+        return self.tenant_quotas.get(tenant_id) or TenantQuota(
+            rpm=self.tenant_rate_limit_per_min, llm_daily_usd=self.tenant_llm_daily_budget_usd)
+
+    def for_tenant(self, tenant_id: str) -> Settings:
+        """Settings for one tenant. ``default`` keeps today's layout exactly; any other tenant gets its own
+        directory tree (warehouse, registry, memory, ledger, SQL snapshot) and its own S3 prefix. In Postgres mode
+        the tenant id is what binds every connection to its rows (RLS)."""
+        validate_tenant_id(tenant_id)
+        if tenant_id == self.tenant_id:
+            return self
+        if self.tenant_id != DEFAULT_TENANT:
+            raise ValueError("for_tenant must be called on the default-tenant settings")
+        prefix = self.s3_prefix.strip("/")
+        return self.model_copy(update={
+            "tenant_id": tenant_id,
+            "data_dir": self.data_dir / "tenants" / tenant_id,
+            "s3_prefix": f"{prefix}/tenants/{tenant_id}" if prefix else f"tenants/{tenant_id}",
+        })
 
     @property
     def sql_snapshot_path(self) -> Path:

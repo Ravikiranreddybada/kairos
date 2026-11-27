@@ -2,7 +2,7 @@
 
 Same key + same body -> the first stored response (status and body) is replayed.
 Same key + different body -> 422. Same key while the first call still runs -> 409.
-Keys are scoped per principal (hash of the API key). Only 2xx responses are stored;
+Keys are scoped per credential (hash of the API key and the bearer token). Only 2xx responses are stored;
 errors release the key so the client can retry. If the store is down the request runs
 without protection and a warning is logged (availability over dedup).
 
@@ -55,6 +55,15 @@ def fingerprint(method: str, path: str, body: bytes) -> str:
 
 def _h(text: str, n: int = 32) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:n]
+
+
+def credential_scope(x_api_key: str | None, authorization: str | None) -> str:
+    """Idempotency scope = hash of the caller's credential (API key AND bearer token).
+
+    The route wrapper runs before authentication, so the tenant is not known yet. Hashing the whole
+    credential makes a cross-tenant replay impossible: two tenants never share a credential. (Hashing only
+    ``X-API-Key`` gave every Bearer-JWT caller the same scope: Q-6.)"""
+    return _h(f"{x_api_key or ''}\0{authorization or ''}", 12)
 
 
 class MemoryIdempotencyStore:
@@ -203,7 +212,7 @@ class IdempotentRoute(APIRoute):
             store: IdempotencyStore | None = getattr(request.app.state, "idempotency", None)
             if request.method != "POST" or not key or store is None:
                 return await original(request)
-            scope = _h(request.headers.get("x-api-key", ""), 12)
+            scope = credential_scope(request.headers.get("x-api-key"), request.headers.get("authorization"))
             fp = fingerprint(request.method, request.url.path, await request.body())
             state, stored = await run_in_threadpool(store.begin, scope, key, fp)
             if state == "mismatch":

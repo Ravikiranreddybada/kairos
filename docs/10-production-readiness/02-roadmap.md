@@ -187,6 +187,14 @@ flowchart LR
   P1_08 --> P3_08
 ```
 
+## Candidate backlog (not yet tasks)
+
+[evidence/candidates-datasets-models-system-design.md](evidence/candidates-datasets-models-system-design.md)
+lists real datasets, model candidates, and system-design gaps proposed for
+phase 3 and 4 that are not yet on the board. Read it before writing new
+P2/P3 task files; pick items from it, then write them in the same strict
+format as the other 66 tasks.
+
 ## Risks to the plan
 
 | Risk | Effect | Mitigation |

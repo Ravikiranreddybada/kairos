@@ -29,7 +29,7 @@ Each failure below has a rule and a detector. The detector is a command, not a p
 4. When the task text and the code disagree, the code is the truth for current state. Write the difference in [QUESTIONS.md](QUESTIONS.md) and stop.
 5. When a library API is unsure, read its installed source or docs. Do not guess signatures:
    `.venv/bin/python -c "import X, inspect; print(inspect.signature(X.f))"`.
-6. After each edit, run the narrow test. Then run `make check`. Do not wait until the end.
+6. Work one task in 3 steps, then test once: **Build** (write the code) → **Write** (write the tests) → **Do everything** (wire it in, fix small issues). Run `taskctl red`, then `taskctl verify` (which runs `make check`) only after step 3. Do not run tests after every small edit inside a task.
 7. Never "fix" a failing check by changing the check. Fix the code. If the check is wrong, ask in QUESTIONS.md.
 8. Do not summarise from memory. Summarise from the command output you have in front of you.
 

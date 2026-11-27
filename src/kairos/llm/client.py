@@ -401,6 +401,62 @@ class ResilientLLM:
         raise last or self._none_available()
 
 
+class TenantBudgetLLM:
+    """One tenant's UTC-day LLM spend cap in front of the shared client (ADR-0030).
+
+    Over budget -> ``LLMUnavailable`` WITHOUT touching the provider; the graph then degrades to the
+    deterministic tool-evidence answer, exactly as for the global cap. The tenant is bound here, at
+    construction, never read from a context variable (SSE runs the graph on a pool thread). The count is
+    per process: with N replicas the cap is per replica (a shared counter is a follow-up).
+    ``budget_usd <= 0`` means unlimited. Cost is charged after the call, so one call can overshoot.
+    """
+
+    def __init__(self, inner: LLMClient, tenant_id: str, budget_usd: float,
+                 clock: Callable[[], float] = time.time) -> None:
+        self.inner, self.tenant_id, self.budget_usd = inner, tenant_id, budget_usd
+        self._clock = clock
+        self._day = int(clock() // 86_400)
+        self._spent = 0.0
+        self._lock = threading.Lock()
+
+    def _roll_day(self) -> None:
+        today = int(self._clock() // 86_400)
+        if today != self._day:
+            self._day, self._spent = today, 0.0
+
+    def _check(self) -> None:
+        with self._lock:
+            self._roll_day()
+            if self.budget_usd > 0 and self._spent >= self.budget_usd:
+                raise LLMUnavailable(f"tenant {self.tenant_id!r} daily LLM budget spent")
+
+    def _charge(self, cost: float) -> None:
+        with self._lock:
+            self._roll_day()
+            self._spent += cost
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            self._roll_day()
+            return {"tenant": self.tenant_id, "spent_usd": round(self._spent, 6),
+                    "daily_budget_usd": self.budget_usd}
+
+    def complete(self, *, tier: Tier, system: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
+                 max_tokens: int = 16000) -> LLMResponse:
+        self._check()
+        resp = self.inner.complete(tier=tier, system=system, messages=messages, tools=tools, max_tokens=max_tokens)
+        self._charge(resp.cost_usd)
+        return resp
+
+    async def acomplete(self, *, tier: Tier, system: str, messages: list[dict[str, Any]],
+                        tools: list[dict[str, Any]], max_tokens: int = 16000) -> LLMResponse:
+        self._check()
+        resp = await self.inner.acomplete(tier=tier, system=system, messages=messages, tools=tools,
+                                          max_tokens=max_tokens)
+        self._charge(resp.cost_usd)
+        return resp
+
+
 # ----------------------------------------------------------------------------
 # Deterministic fake
 # ----------------------------------------------------------------------------

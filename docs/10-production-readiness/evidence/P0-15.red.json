@@ -1,0 +1,17 @@
+{
+  "id": "P0-15",
+  "at": "2026-11-22T09:26:25+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_tenant_isolation_offline.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_____ ERROR collecting tests/integration/test_tenant_isolation_offline.py ______\nImportError while importing test module '/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/tests/integration/test_tenant_isolation_offline.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/integration/test_tenant_isolation_offline.py:21: in <module>\n    from kairos.config import Settings, TenantQuota, validate_tenant_id\nE   ImportError: cannot import name 'TenantQuota' from 'kairos.config' (/Users/ravikiranreddybada/Documents/S-Prep/Projects/kairos/src/kairos/config.py)\n=========================== short test summary info ============================\nERROR tests/integration/test_tenant_isolation_offline.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_tenant_isolation.py -q",
+      "exit": 4,
+      "tail": "ERROR: file or directory not found: tests/service/test_tenant_isolation.py"
+    }
+  ],
+  "all_failed_before_change": true
+}

@@ -4,7 +4,7 @@ title: Multi-tenancy: tenant id on every table, row-level security, per-tenant q
 priority: P0
 phase: 1
 source: PDF P0#15
-status: TODO
+status: BLOCKED
 depends_on: [P0-01, P0-06, P0-17]
 effort: 5d
 adr: required: tenancy model

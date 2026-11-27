@@ -1,0 +1,34 @@
+{
+  "id": "P0-10",
+  "at": "2026-11-27T07:26:20+00:00",
+  "base": "7df0bec823b38173ea8383bfe7f459cf5edd50fc",
+  "head": "7df0bec823b38173ea8383bfe7f459cf5edd50fc",
+  "fingerprint": "cf27b339ad9865c2bf033320e24fdf97766cc3b75b32a1f30b4db36ec4986af1",
+  "quick": false,
+  "changed_files": [
+    "infra/k8s/ingress.yaml",
+    "src/kairos/api/main.py",
+    "tests/unit/test_tls_config.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 392.6243,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_tls_config.py -q",
+      "exit": 0,
+      "tail": "...                                                                      [100%]"
+    },
+    {
+      "cmd": ".venv/bin/python -c \"import yaml;k={d['kind'] for d in yaml.safe_load_all(open('infra/k8s/ingress.yaml')) if d};assert {'Ingress','Certificate','ClusterIssuer'}<=k\"",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "22e674145eb76c13953cdf111e695a217561291d15d35ecf52e744d83881aea1"
+}

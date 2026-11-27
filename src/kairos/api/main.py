@@ -75,6 +75,10 @@ async def observe(request: Request, call_next: Any) -> Any:
     HTTP_LATENCY.labels(getattr(route, "path", "unmatched"), request.method, str(response.status_code)).observe(
         time.perf_counter() - start)
     response.headers["x-trace-id"] = tid
+    if request.app.state.system.settings.env == "prod":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 

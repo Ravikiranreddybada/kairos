@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 60, IN_PROGRESS 0, BLOCKED 2, DONE 4. Generated 2026-11-27T07:26:48+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 60, IN_PROGRESS 0, BLOCKED 2, DONE 4. Generated 2026-11-27T07:32:54+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -43,7 +43,7 @@ Total **66** tasks. TODO 60, IN_PROGRESS 0, BLOCKED 2, DONE 4. Generated 2026-11
 | [P0-05](tasks/P0-05-redis-backed-rate-limiter-per-key-and-tenant.md) | P0 | 1 | TODO | P0-03 | - | Redis-backed rate limiter per key and tenant |
 | [P0-06](tasks/P0-06-hashed-api-keys-in-db-with-scopes-expiry-rotatio.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Hashed API keys in DB with scopes, expiry, rotation; OIDC/JWT for users |
 | [P0-07](tasks/P0-07-layered-prompt-injection-defence-and-red-team-su.md) | P0 | 1 | TODO | E-05 | - | Layered prompt-injection defence and red-team suite |
-| [P0-08](tasks/P0-08-ci-cd-pipeline-build-scan-sign-push-deploy-by-di.md) | P0 | 1 | DONE | - | `7ca34393e4` pass | CI/CD pipeline: build, scan, sign, push, deploy by digest |
+| [P0-08](tasks/P0-08-ci-cd-pipeline-build-scan-sign-push-deploy-by-di.md) | P0 | 1 | DONE | - | `7d758952ff` pass | CI/CD pipeline: build, scan, sign, push, deploy by digest |
 | [P0-09](tasks/P0-09-encryption-at-rest-database-buckets-backups.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Encryption at rest (database, buckets, backups) |
 | [P0-10](tasks/P0-10-tls-ingress-cert-manager-hsts.md) | P0 | 1 | DONE | - | `22e674145e` pass | TLS ingress, cert-manager, HSTS |
 | [P0-11](tasks/P0-11-explicit-cors-allow-list.md) | P0 | 1 | TODO | E-05 | - | Explicit CORS allow-list |

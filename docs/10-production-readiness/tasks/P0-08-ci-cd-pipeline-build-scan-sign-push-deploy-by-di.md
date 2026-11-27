@@ -79,6 +79,7 @@ Extra checks: `.venv/bin/python -c "import yaml;d=yaml.safe_load(open('.github/w
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
+Red check ok: the new tests fail before the change. Now write the code.
 VERIFY PASSED -> docs/10-production-readiness/evidence/P0-08.evidence.json
 GitHub workflow and live deployment: NOT RUN (no configured production environment or cluster).
 ```

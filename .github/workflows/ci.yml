@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -17,8 +17,8 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v4 # major version
+      - uses: actions/setup-python@v5 # major version
         with: { python-version: "3.12", cache: pip }
       - run: pip install uv==0.13.10
       - run: uv lock --check
@@ -26,6 +26,8 @@ jobs:
       - run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: Audit plan
         run: python scripts/taskctl.py audit
+      - name: Reject mutable image tags
+        run: "! grep -n ':latest' infra/k8s/kairos.yaml"
       - name: Lint
         run: ruff check src tests
       - name: Types
@@ -38,7 +40,7 @@ jobs:
           kairos seed
           kairos train
           kairos eval --gate --out var/eval_report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4 # major version
         if: always()
         with: { name: eval-report, path: var/eval_report.json }
 
@@ -50,15 +52,15 @@ jobs:
       KAIROS_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       KAIROS_DATA_DIR: var
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v4 # major version
+      - uses: actions/setup-python@v5 # major version
         with: { python-version: "3.12", cache: pip }
       - run: pip install uv==0.13.10
       - run: uv lock --check
       - run: uv sync --frozen --extra llm
       - run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - run: kairos seed && kairos train && kairos eval --gate --out var/eval_report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4 # major version
         if: always()
         with: { name: nightly-eval, path: var/eval_report.json }
 
@@ -66,9 +68,9 @@ jobs:
     needs: quality
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@v4 # major version
+      - uses: docker/setup-buildx-action@v3 # major version
+      - uses: docker/build-push-action@v6 # major version
         with: { context: ., push: false, tags: "kairos:ci", cache-from: type=gha, cache-to: "type=gha,mode=max" }
 
   publish:
@@ -99,7 +101,7 @@ jobs:
           context: .
           push: true
           tags: ${{ steps.image.outputs.name }}:${{ github.sha }}
-      - uses: aquasecurity/trivy-action@0.34.1 # release tag
+      - uses: aquasecurity/trivy-action@c1824fd6edce30d7ab345a9989de00bbd46ef284 # v0.34.0
         with:
           image-ref: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
           severity: CRITICAL,HIGH
@@ -124,7 +126,7 @@ jobs:
       group: production
       cancel-in-progress: false
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4 # major version
       - name: Deploy published digest
@@ -134,8 +136,21 @@ jobs:
           DIGEST: ${{ needs.publish.outputs.digest }}
         run: |
           test -n "$KUBE_CONFIG"
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          expected="ghcr.io/your-org/kairos@sha256:REPLACED_BY_PIPELINE"
+          awk -v expected="$expected" '$1 == "image:" { count++; if ($2 != expected) exit 1 } END { if (count != 2) exit 1 }' infra/k8s/kairos.yaml
+          sed -i "s|$expected|$IMAGE@$DIGEST|g" infra/k8s/kairos.yaml
+          awk -v expected="$IMAGE@$DIGEST" '$1 == "image:" { count++; if ($2 != expected) exit 1 } END { if (count != 2) exit 1 }' infra/k8s/kairos.yaml
+          branch="release/production-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git checkout -b "$branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add infra/k8s/kairos.yaml
+          git commit -m "Record production image $DIGEST"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "Release manifest: $branch" >> "$GITHUB_STEP_SUMMARY"
           mkdir -p "$HOME/.kube"
           printf '%s' "$KUBE_CONFIG" > "$HOME/.kube/config"
           chmod 600 "$HOME/.kube/config"
-          sed "s|ghcr.io/your-org/kairos@sha256:REPLACED_BY_PIPELINE|$IMAGE@$DIGEST|g" infra/k8s/kairos.yaml | kubectl apply -f -
+          kubectl apply -f infra/k8s/kairos.yaml
           kubectl rollout status deployment/kairos-api --timeout=5m

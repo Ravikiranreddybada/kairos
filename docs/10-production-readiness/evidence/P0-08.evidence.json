@@ -1,0 +1,46 @@
+{
+  "id": "P0-08",
+  "at": "2026-11-27T07:21:41+00:00",
+  "base": "0264492cc8439d4a9546d0bc369e68045befa45e",
+  "head": "0264492cc8439d4a9546d0bc369e68045befa45e",
+  "fingerprint": "375ab13b1a78a49e03e0a8f9fac22333d4847952aa46e6f3d61c4847a5204a4b",
+  "quick": false,
+  "changed_files": [
+    ".github/workflows/ci.yml",
+    "docs/07-runbooks/deployment.md",
+    "infra/k8s/kairos.yaml",
+    "render.yaml",
+    "tests/unit/test_ci_config.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 346.6522,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_ci_config.py -q",
+      "exit": 0,
+      "tail": "..                                                                       [100%]"
+    },
+    {
+      "cmd": ".venv/bin/python -c \"import yaml;d=yaml.safe_load(open('.github/workflows/ci.yml'));assert 'publish' in d['jobs'] and 'deploy' in d['jobs']\"",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "! grep -n ':latest' infra/k8s/kairos.yaml",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'autoDeploy: false' render.yaml",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "7ca34393e449b07e765af49c083ff4b074741927f08a3056cea5649e76602ed4"
+}

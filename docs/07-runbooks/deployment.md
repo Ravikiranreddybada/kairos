@@ -6,32 +6,19 @@ job (`kairos train`), MCP server (`kairos mcp`), eval (`kairos eval`).
 
 ## Release flow
 
-```mermaid
-flowchart LR
-  pr[PR] --> ci[CI: lint · types · tests · eval gate · image build]
-  ci --> merge[merge to main]
-  merge --> img[push image :sha]
-  img --> stg[staging: bootstrap job + smoke tests]
-  stg --> nightly[nightly real-model eval green?]
-  nightly --> prod[prod: rolling update, maxUnavailable 0]
-```
+Pull requests run quality checks and build an image without pushing it. A push to
+main publishes a SHA-tagged image after the quality and image jobs succeed. The
+pipeline scans that digest for high and critical vulnerabilities, signs it with
+keyless cosign, and records the digest in the job summary. The production job
+applies that exact digest to both the API Deployment and training CronJob.
 
-Model releases are **not** code releases: the weekly CronJob trains and the
-registry gates decide promotion. A code deploy never changes the champion.
-
-## Kubernetes
-
-```bash
-kubectl create secret generic kairos-secrets \
-  --from-literal=KAIROS_ANTHROPIC_API_KEY=... \
-  --from-literal=KAIROS_API_KEYS='["key-1","key-2"]'
-kubectl apply -f infra/k8s/kairos.yaml
-kubectl create job --from=cronjob/kairos-train kairos-train-now   # first champion
-kubectl rollout status deploy/kairos-api
-```
-
-Readiness gates on `/readyz` (champion exists), so pods join the load
-balancer only when they can serve.
+Configure the GitHub `production` environment with required reviewers and a
+`KUBE_CONFIG` secret containing a least-privilege kubeconfig. Configure GHCR
+package access and Kubernetes image pull credentials for the cluster. The
+workflow waits for the API rollout; inspect the job and cluster on failure.
+Render auto-deploy is disabled; Render is a demo target and this workflow does
+not deploy to it. The manifest's digest placeholder must be replaced before any
+manual apply. Model promotion remains governed by the registry gates.
 
 ## Smoke test (staging and after every deploy)
 

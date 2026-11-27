@@ -4,7 +4,7 @@ title: CI/CD pipeline: build, scan, sign, push, deploy by digest
 priority: P0
 phase: 1
 source: PDF P0#8; MD §7
-status: TODO
+status: DONE
 depends_on: []
 effort: 3d
 adr: none
@@ -79,8 +79,6 @@ Extra checks: `.venv/bin/python -c "import yaml;d=yaml.safe_load(open('.github/w
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+VERIFY PASSED -> docs/10-production-readiness/evidence/P0-08.evidence.json
+GitHub workflow and live deployment: NOT RUN (no configured production environment or cluster).
 ```

@@ -1,0 +1,12 @@
+{
+  "id": "P0-08",
+  "at": "2026-11-27T07:20:14+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_ci_config.py -q",
+      "exit": 1,
+      "tail": "E       KeyError: 'publish'\n\ntests/unit/test_ci_config.py:12: KeyError\n__________________ test_manifests_require_explicit_deployment __________________\n\n    def test_manifests_require_explicit_deployment():\n        render = yaml.safe_load((ROOT / 'render.yaml').read_text())\n>       assert all(service['autoDeploy'] is False for service in render['services'])\nE       assert False\nE        +  where False = all(<generator object test_manifests_require_explicit_deployment.<locals>.<genexpr> at 0x7bcd822a7510>)\n\ntests/unit/test_ci_config.py:26: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_ci_config.py::test_release_pipeline_is_gated_and_uses_digest\nFAILED tests/unit/test_ci_config.py::test_manifests_require_explicit_deployment"
+    }
+  ],
+  "all_failed_before_change": true
+}

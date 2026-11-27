@@ -4,7 +4,7 @@ title: HTTP contract tests (auth, rate limit, errors) - safety net first
 priority: P0
 phase: 1
 source: MD §6 (extra, not in PDF)
-status: BLOCKED
+status: DONE
 depends_on: []
 effort: 2d
 adr: none
@@ -66,8 +66,6 @@ Extra checks: `grep -c 'app.routes' tests/integration/test_http_contract.py | gr
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+Red check ok: the new tests fail before the change. Now write the code.
+VERIFY PASSED -> docs/10-production-readiness/evidence/E-05.evidence.json
 ```

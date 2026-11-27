@@ -1,0 +1,12 @@
+{
+  "id": "E-05",
+  "at": "2026-11-27T07:30:05+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_http_contract.py -q",
+      "exit": 1,
+      "tail": ">       assert {(method, path) for method, path, *_ in ROUTES} == actual\nE       AssertionError: assert set() == {('GET', '/he...essons'), ...}\nE         \nE         Extra items in the right set:\nE         ('POST', '/v1/inventory/stress-test')\nE         ('GET', '/healthz')\nE         ('POST', '/v1/agent/chat')\nE         ('POST', '/v1/decisions/proposals')\nE         ('GET', '/v1/model')...\nE         \nE         ...Full output truncated, use '-vv' to show\n\ntests/integration/test_http_contract.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED tests/integration/test_http_contract.py::test_every_application_route_is_in_contract_table"
+    }
+  ],
+  "all_failed_before_change": true
+}

@@ -10,6 +10,7 @@ effort: 2d
 adr: required: optional production backends and migrations
 allowed:
   - pyproject.toml
+  - uv.lock
   - Makefile
   - src/kairos/config.py
   - tests/conftest.py

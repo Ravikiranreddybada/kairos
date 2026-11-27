@@ -32,10 +32,10 @@ Answer: Treat existing tests as baseline and add missing contract coverage.
 Question: How should E-05 account for existing HTTP tests, given its baseline says no tests send real HTTP requests?
 Evidence: `grep -ln 'TestClient\|httpx' tests -r` identifies `tests/integration/test_decision_layer.py`, `tests/integration/test_system.py`, and `tests/integration/test_decision_tools.py`; these use FastAPI TestClient.
 Options: A. Treat existing tests as baseline and add missing contract coverage. B. Revise the task and its red-test requirement.
-Answer: Add uv.lock to P0-17 allowed files and update it with the dependency changes.
+Answer: Treat existing HTTP tests as baseline and add missing contract coverage.
 
 ## Q-2 2026-11-27 Codex task P0-17
 Question: May P0-17 update uv.lock along with pyproject.toml so the frozen lock and CI freshness check stay valid?
 Evidence: P0-17 requires adding the prod dependencies to pyproject.toml but its allowed list excludes uv.lock. E-09 added uv.lock and `uv lock --check` in CI.
 Options: A. Add uv.lock to the task's allowed list. B. Revise the dependency and lock workflow.
-Answer: (human fills this in)
+Answer: Add uv.lock to P0-17 allowed files and update it with dependency changes.

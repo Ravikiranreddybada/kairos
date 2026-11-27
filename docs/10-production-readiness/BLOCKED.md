@@ -4,4 +4,3 @@
 Remove a line only when the reason is fixed and the task is restarted with `taskctl start`.
 
 Entries (newest last):
-- 2026-11-27T07:22:28+00:00 P0-17: Required dependency changes conflict with frozen lock and allowed files; see Q-2.

@@ -19,8 +19,11 @@ from pathlib import Path
 
 import duckdb
 import pandas as pd
+import sqlglot
+from sqlglot import exp
 
 from kairos.data.synthetic import SyntheticDataset
+from kairos.infra.retry import retry
 
 # pandas DataFrames passed to ``cursor.register`` still work with this config.
 SANDBOX_CONFIG: dict[str, str | bool | int | float | list[str]] = {
@@ -78,6 +81,20 @@ class Warehouse:
             cur.execute("CREATE OR REPLACE VIEW v_sales AS SELECT * FROM fact_sales")
 
     def query(self, sql: str, params: list[object] | None = None, timeout_s: float | None = None) -> pd.DataFrame:
+        # Retry only a single read-only SELECT, never a mutating statement.
+        try:
+            parsed = sqlglot.parse(sql, read="duckdb")
+            read_only = (len(parsed) == 1 and isinstance(parsed[0], exp.Select)
+                         and not any(parsed[0].find_all(exp.DML, exp.DDL)))
+        except sqlglot.errors.ParseError:
+            read_only = False
+        def operation() -> pd.DataFrame:
+            return self._query_once(sql, params, timeout_s)
+        if read_only:
+            return retry(operation, transient=(duckdb.SerializationException,))
+        return operation()
+
+    def _query_once(self, sql: str, params: list[object] | None, timeout_s: float | None) -> pd.DataFrame:
         with self.cursor() as cur:
             if timeout_s is None:
                 return cur.execute(sql, params or []).df()

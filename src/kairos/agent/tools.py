@@ -28,9 +28,11 @@ from kairos.anomaly.detector import DetectorConfig, detect
 from kairos.data.warehouse import SCHEMA_DOC, QueryTimeout, Warehouse
 from kairos.decisions.ledger import DecisionLedger
 from kairos.forecasting.service import ForecastService, NotFound, NotReady
-from kairos.observability import TOOL_CALLS, span
+from kairos.observability import TOOL_CALLS, current_trace_id, get_logger, span
 from kairos.rag.index import HybridIndex
 from kairos.rag.tree import DocTree
+
+log = get_logger(__name__)
 
 StoreId = Field(..., pattern=r"^S\d{2}$", description="Store id, e.g. S01")
 SkuId = Field(..., pattern=r"^SKU\d{3}$", description="SKU id, e.g. SKU002")
@@ -307,6 +309,7 @@ class ToolOutcome:
 def execute(ctx: ToolContext, name: str, raw_input: dict[str, Any]) -> ToolOutcome:
     start = time.perf_counter()
     tool = TOOLS.get(name)
+    status = "ok"
     with span("tool.call", tool=name) as rec:
         try:
             if tool is None:
@@ -321,7 +324,9 @@ def execute(ctx: ToolContext, name: str, raw_input: dict[str, Any]) -> ToolOutco
         except (NotFound, NotReady, LookupError, ValueError, QueryTimeout) as e:
             out, err = {"error": str(e).strip("'\"")}, True
         except Exception as e:  # tool bugs must not kill the conversation
+            log.exception("internal tool error", fields={"trace_id": current_trace_id(), "tool": name})
+            status = "internal_error"
             out, err = {"error": f"internal tool error: {type(e).__name__}"}, True
         rec["is_error"] = err
-    TOOL_CALLS.labels(name, "error" if err else "ok").inc()
+    TOOL_CALLS.labels(name, status if status == "internal_error" else "error" if err else "ok").inc()
     return ToolOutcome(name, raw_input, out, err, (time.perf_counter() - start) * 1000)

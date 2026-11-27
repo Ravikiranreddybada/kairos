@@ -4,7 +4,7 @@ title: Log tool errors with traceback; retry policy for transient failures
 priority: P1
 phase: 1
 source: MD §4 (extra)
-status: TODO
+status: DONE
 depends_on: []
 effort: 1d
 adr: none
@@ -69,8 +69,6 @@ The generic handler logs the traceback at ERROR with trace id and tool name, sti
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+taskctl red: Red check ok: the new tests fail before the change. Now write the code.
+taskctl verify: VERIFY PASSED -> docs/10-production-readiness/evidence/E-03.evidence.json
 ```

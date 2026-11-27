@@ -1,0 +1,17 @@
+{
+  "id": "E-03",
+  "at": "2026-11-27T07:18:52+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_tool_errors.py -q",
+      "exit": 1,
+      "tail": "        metric = TOOL_CALLS.labels('run_sql', 'internal_error')\n        before = metric._value.get()\n        with caplog.at_level(logging.ERROR), trace('trace-test'):\n            outcome = execute(ctx, 'run_sql', {'query': 'SELECT 1'})\n        assert outcome.output == {'error': 'internal tool error: RuntimeError'}\n        assert outcome.is_error\n>       assert metric._value.get() == before + 1\nE       assert 0.0 == (0.0 + 1)\nE        +  where 0.0 = get()\nE        +    where get = <prometheus_client.values.MutexValue object at 0x7098b366e090>.get\nE        +      where <prometheus_client.values.MutexValue object at 0x7098b366e090> = prometheus_client.metrics.Counter(kairos_agent_tool_calls)._value\n\ntests/unit/test_tool_errors.py:21: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_tool_errors.py::test_internal_error_logged_and_sanitised"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_retry.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n__________________ ERROR collecting tests/unit/test_retry.py ___________________\nImportError while importing test module '/tmp/kairos-e03/tests/unit/test_retry.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_retry.py:4: in <module>\n    from kairos.infra.retry import retry\nE   ModuleNotFoundError: No module named 'kairos.infra'\n=========================== short test summary info ============================\nERROR tests/unit/test_retry.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

@@ -1,7 +1,16 @@
 PY ?= .venv/bin/python
 BIN = .venv/bin
 
-.PHONY: lock setup seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean
+.PHONY: services-up services-down migrate lock setup seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean
+
+services-up:       ## start isolated test services
+	docker compose -p kairos-test -f docker-compose.test.yml up -d --wait
+
+services-down:     ## stop isolated test services (retain data volumes)
+	docker compose -p kairos-test -f docker-compose.test.yml down
+
+migrate:           ## migrate the database selected by KAIROS_PG_DSN
+	$(BIN)/alembic upgrade head
 
 lock:             ## update the dependency lock with Python 3.12
 	uv lock --python 3.12

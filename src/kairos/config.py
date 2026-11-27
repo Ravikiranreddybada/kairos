@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     env: Literal["dev", "test", "prod"] = "dev"
     data_dir: Path = Path("var")
+    pg_dsn: str | None = None
 
     # --- Data ---------------------------------------------------------------
     n_stores: int = 4

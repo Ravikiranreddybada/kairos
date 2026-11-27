@@ -33,3 +33,28 @@ def trained(settings: Settings) -> tuple[System, TrainResult]:
 @pytest.fixture(scope="session")
 def system(trained: tuple[System, TrainResult]) -> System:
     return trained[0]
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Keep external-service tests opt-in, including under unrelated -m filters."""
+    import ast
+
+    expression = config.option.markexpr
+
+    def positively_requests_service(node: ast.AST, positive: bool = True) -> bool:
+        if isinstance(node, ast.Name):
+            return node.id == "service" and positive
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            return positively_requests_service(node.operand, not positive)
+        return any(positively_requests_service(child, positive) for child in ast.iter_child_nodes(node))
+
+    try:
+        enabled = bool(expression) and positively_requests_service(ast.parse(expression, mode="eval"))
+    except SyntaxError:
+        enabled = False  # pytest reports invalid marker expressions itself.
+    if enabled:
+        return
+    deselected = [item for item in items if item.get_closest_marker("service")]
+    if deselected:
+        items[:] = [item for item in items if not item.get_closest_marker("service")]
+        config.hook.pytest_deselected(items=deselected)

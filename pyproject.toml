@@ -28,6 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+prod = ["alembic>=1.13", "sqlalchemy>=2.0", "psycopg[binary]>=3.2"]
 llm = ["anthropic>=0.40"]
 mcp = ["mcp>=2.0"]
 tracking = ["mlflow>=2.14"]
@@ -44,6 +45,7 @@ packages = ["src/kairos"]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
 markers = [
+  "service: requires explicitly configured external test services",
   "slow: trains real models end-to-end (deselect with -m 'not slow')",
 ]
 filterwarnings = [

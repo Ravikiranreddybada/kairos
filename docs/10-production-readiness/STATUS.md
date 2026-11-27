@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 60, IN_PROGRESS 0, BLOCKED 1, DONE 5. Generated 2026-11-27T07:34:38+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 60, IN_PROGRESS 0, BLOCKED 0, DONE 6. Generated 2026-11-27T15:27:02+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -52,7 +52,7 @@ Total **66** tasks. TODO 60, IN_PROGRESS 0, BLOCKED 1, DONE 5. Generated 2026-11
 | [P0-14](tasks/P0-14-llm-circuit-breaker-fallback-tier-budget-caps.md) | P0 | 1 | TODO | P0-04 | - | LLM circuit breaker, fallback tier, budget caps |
 | [P0-15](tasks/P0-15-multi-tenancy-tenant-id-on-every-table-row-level.md) | P0 | 1 | TODO | P0-01, P0-06, P0-17 | - | Multi-tenancy: tenant id on every table, row-level security, per-tenant quotas |
 | [P0-16](tasks/P0-16-real-data-ingestion-connectors-with-contracts-an.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Real data ingestion connectors with contracts and quarantine |
-| [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | BLOCKED | - | - | Schema migrations (Alembic) and test services |
+| [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | DONE | - | `0b2a1d6147` pass | Schema migrations (Alembic) and test services |
 | [P0-18](tasks/P0-18-backups-pitr-tested-restore-rpo-and-rto.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Backups, PITR, tested restore, RPO and RTO |
 | [P1-01](tasks/P1-01-postgres-pgvector-for-ledger-memory-and-rag-inde.md) | P1 | 2 | TODO | P0-02 | - | Postgres + pgvector for ledger, memory and RAG index; DuckDB analytics only |
 | [P1-02](tasks/P1-02-shared-redis-layer-one-client-key-policy-job-loc.md) | P1 | 2 | TODO | P0-05, P0-13 | - | Shared Redis layer: one client, key policy, job locks |

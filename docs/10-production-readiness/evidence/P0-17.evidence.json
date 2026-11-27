@@ -1,0 +1,76 @@
+{
+  "id": "P0-17",
+  "at": "2026-11-27T15:26:55+00:00",
+  "base": "dc7b77579d",
+  "head": "dc7b77579d5e6c0f6f245e4129561299929d9f01",
+  "fingerprint": "ef1d71dba0053a9cb315079d6db4784d08f8f3deea2dba4ca9e01ee07a8e537a",
+  "quick": false,
+  "changed_files": [
+    "Makefile",
+    "alembic.ini",
+    "docker-compose.test.yml",
+    "docs/05-decisions/0023-optional-production-backends.md",
+    "docs/05-decisions/README.md",
+    "migrations/env.py",
+    "migrations/script.py.mako",
+    "migrations/versions/0001_baseline.py",
+    "pyproject.toml",
+    "src/kairos/config.py",
+    "tests/conftest.py",
+    "tests/service/conftest.py",
+    "tests/service/test_migrations.py",
+    "tests/unit/test_config_pg.py",
+    "uv.lock"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 336.3421,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_migrations.py -q",
+      "exit": 0,
+      "tail": ".                                                                        [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_config_pg.py -q",
+      "exit": 0,
+      "tail": "...                                                                      [100%]"
+    },
+    {
+      "cmd": "test \"$(ls docs/05-decisions/*.md | wc -l)\" -gt 23",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q \"'service'\\|service:\" pyproject.toml",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'service' tests/conftest.py",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/service -q -m \"not slow\" >/dev/null 2>&1; test $? -eq 5",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'postgres' docker-compose.test.yml",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": ".venv/bin/pytest -q --collect-only -m 'not service' | tail -1",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "0b2a1d61478c3d63c9ba80014429ec38ff7af1302789624a70a472145313d4f1"
+}

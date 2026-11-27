@@ -1,0 +1,17 @@
+{
+  "id": "P0-17",
+  "at": "2026-11-27T15:08:27+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_migrations.py -q",
+      "exit": 4,
+      "tail": "==================================== ERRORS ====================================\n______________ ERROR collecting tests/service/test_migrations.py _______________\nImportError while importing test module '/tmp/kairos-p0-17/tests/service/test_migrations.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/service/test_migrations.py:1: in <module>\n    from alembic import command\nE   ModuleNotFoundError: No module named 'alembic'\n=========================== short test summary info ============================\nERROR tests/service/test_migrations.py\nERROR: Unknown marker(s) in '-m' expression: service. Use 'pytest --markers' to see available markers."
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_config_pg.py -q",
+      "exit": 1,
+      "tail": "    \n            if pydantic_extra and item in pydantic_extra:\n                return pydantic_extra[item]\n            else:\n                if hasattr(self.__class__, item):\n                    return super().__getattribute__(item)  # Raises AttributeError if appropriate\n                else:\n                    # this is the current error\n>                   raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')\nE                   AttributeError: 'Settings' object has no attribute 'pg_dsn'\n\n.venv/lib/python3.12/site-packages/pydantic/main.py:1110: AttributeError\n=========================== short test summary info ============================\nFAILED tests/unit/test_config_pg.py::test_pg_dsn_is_optional_by_default - Att...\nFAILED tests/unit/test_config_pg.py::test_pg_dsn_is_read_from_settings_environment"
+    }
+  ],
+  "all_failed_before_change": true
+}

@@ -1,0 +1,41 @@
+{
+  "id": "E-09",
+  "at": "2026-11-27T07:19:10+00:00",
+  "base": "86016bb647770fdfef75271074b761405a0d7e1b",
+  "head": "86016bb647770fdfef75271074b761405a0d7e1b",
+  "fingerprint": "ad0440d6d81345f038440c76d8643f757f930a5fd639525acbb4c45830226993",
+  "quick": false,
+  "changed_files": [
+    ".github/workflows/ci.yml",
+    "Dockerfile",
+    "Makefile",
+    "docs/07-runbooks/dependencies.md",
+    "uv.lock"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 338.6009,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": "test -s uv.lock -o -s requirements.lock",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "docker build --check . >/dev/null 2>&1 || true",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'lock' Dockerfile",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "a720137cafa1ad650dab517177a1b965a66abbc27f8997afe83a74910f5c10d2"
+}

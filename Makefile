@@ -1,7 +1,10 @@
 PY ?= .venv/bin/python
 BIN = .venv/bin
 
-.PHONY: setup seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean
+.PHONY: lock setup seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean
+
+lock:             ## update the dependency lock with Python 3.12
+	uv lock --python 3.12
 
 setup:            ## create venv + install everything
 	python3 -m venv .venv && $(BIN)/pip install -U pip && $(BIN)/pip install -e ".[dev,mcp,llm]"

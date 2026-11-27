@@ -17,7 +17,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -e ".[dev,mcp,llm]"
+      - run: pip install uv==0.13.10
+      - run: uv lock --check
+      - run: uv sync --frozen --extra dev --extra mcp --extra llm
+      - run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: Lint
         run: ruff check src tests
       - name: Types
@@ -45,7 +48,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -e ".[llm]"
+      - run: pip install uv==0.13.10
+      - run: uv lock --check
+      - run: uv sync --frozen --extra llm
+      - run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - run: kairos seed && kairos train && kairos eval --gate --out var/eval_report.json
       - uses: actions/upload-artifact@v4
         if: always()

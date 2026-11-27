@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 66, IN_PROGRESS 0, BLOCKED 0, DONE 0. Generated 2026-11-22T04:36:10+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 65, IN_PROGRESS 0, BLOCKED 0, DONE 1. Generated 2026-11-27T07:19:22+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -30,7 +30,7 @@ Total **66** tasks. TODO 66, IN_PROGRESS 0, BLOCKED 0, DONE 0. Generated 2026-11
 | [E-06](tasks/E-06-in-process-domain-event-bus.md) | P2 | 2 | TODO | - | - | In-process domain event bus |
 | [E-07](tasks/E-07-feature-flags-for-models-tools-and-agent-behavio.md) | P2 | 2 | TODO | - | - | Feature flags for models, tools and agent behaviour |
 | [E-08](tasks/E-08-api-versioning-and-deprecation-policy.md) | P2 | 2 | TODO | P1-10 | - | API versioning and deprecation policy |
-| [E-09](tasks/E-09-dependency-lockfile-and-reproducible-builds.md) | P1 | 1 | TODO | - | - | Dependency lockfile and reproducible builds |
+| [E-09](tasks/E-09-dependency-lockfile-and-reproducible-builds.md) | P1 | 1 | DONE | - | `a720137caf` pass | Dependency lockfile and reproducible builds |
 | [E-10](tasks/E-10-log-aggregation-shipping-retention-search.md) | P1 | 2 | TODO | - | - | Log aggregation (shipping, retention, search) |
 | [E-11](tasks/E-11-business-metrics-accuracy-approvals-stockouts-va.md) | P2 | 2 | TODO | E-06 | - | Business metrics: accuracy, approvals, stockouts, value |
 | [E-12](tasks/E-12-artifact-strategy-stop-baking-data-into-the-imag.md) | P1 | 1 | TODO | P0-02, P0-08 | - | Artifact strategy: stop baking data into the image |

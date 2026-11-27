@@ -1,0 +1,12 @@
+{
+  "id": "E-09",
+  "at": "2026-11-27T07:16:31+00:00",
+  "results": [
+    {
+      "cmd": "test -s uv.lock -o -s requirements.lock",
+      "exit": 1,
+      "tail": ""
+    }
+  ],
+  "all_failed_before_change": true
+}

@@ -4,7 +4,7 @@ title: HTTP contract tests (auth, rate limit, errors) - safety net first
 priority: P0
 phase: 1
 source: MD §6 (extra, not in PDF)
-status: TODO
+status: BLOCKED
 depends_on: []
 effort: 2d
 adr: none

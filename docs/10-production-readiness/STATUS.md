@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 64, IN_PROGRESS 0, BLOCKED 0, DONE 2. Generated 2026-11-27T07:21:50+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 62, IN_PROGRESS 0, BLOCKED 2, DONE 2. Generated 2026-11-27T07:22:28+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Total **66** tasks. TODO 64, IN_PROGRESS 0, BLOCKED 0, DONE 2. Generated 2026-11
 | [E-02](tasks/E-02-distributed-training-lock-replacing-asyncio-lock.md) | P1 | 2 | TODO | P0-01 | - | Distributed training lock replacing asyncio.Lock |
 | [E-03](tasks/E-03-log-tool-errors-with-traceback-retry-policy-for-.md) | P1 | 1 | TODO | - | - | Log tool errors with traceback; retry policy for transient failures |
 | [E-04](tasks/E-04-sql-guard-fuzzing-with-property-based-tests.md) | P1 | 2 | TODO | - | - | SQL guard fuzzing with property-based tests |
-| [E-05](tasks/E-05-http-contract-tests-auth-rate-limit-errors-safet.md) | P0 | 1 | TODO | - | - | HTTP contract tests (auth, rate limit, errors) - safety net first |
+| [E-05](tasks/E-05-http-contract-tests-auth-rate-limit-errors-safet.md) | P0 | 1 | BLOCKED | - | - | HTTP contract tests (auth, rate limit, errors) - safety net first |
 | [E-06](tasks/E-06-in-process-domain-event-bus.md) | P2 | 2 | TODO | - | - | In-process domain event bus |
 | [E-07](tasks/E-07-feature-flags-for-models-tools-and-agent-behavio.md) | P2 | 2 | TODO | - | - | Feature flags for models, tools and agent behaviour |
 | [E-08](tasks/E-08-api-versioning-and-deprecation-policy.md) | P2 | 2 | TODO | P1-10 | - | API versioning and deprecation policy |
@@ -52,7 +52,7 @@ Total **66** tasks. TODO 64, IN_PROGRESS 0, BLOCKED 0, DONE 2. Generated 2026-11
 | [P0-14](tasks/P0-14-llm-circuit-breaker-fallback-tier-budget-caps.md) | P0 | 1 | TODO | P0-04 | - | LLM circuit breaker, fallback tier, budget caps |
 | [P0-15](tasks/P0-15-multi-tenancy-tenant-id-on-every-table-row-level.md) | P0 | 1 | TODO | P0-01, P0-06, P0-17 | - | Multi-tenancy: tenant id on every table, row-level security, per-tenant quotas |
 | [P0-16](tasks/P0-16-real-data-ingestion-connectors-with-contracts-an.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Real data ingestion connectors with contracts and quarantine |
-| [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | TODO | - | - | Schema migrations (Alembic) and test services |
+| [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | BLOCKED | - | - | Schema migrations (Alembic) and test services |
 | [P0-18](tasks/P0-18-backups-pitr-tested-restore-rpo-and-rto.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Backups, PITR, tested restore, RPO and RTO |
 | [P1-01](tasks/P1-01-postgres-pgvector-for-ledger-memory-and-rag-inde.md) | P1 | 2 | TODO | P0-02 | - | Postgres + pgvector for ledger, memory and RAG index; DuckDB analytics only |
 | [P1-02](tasks/P1-02-shared-redis-layer-one-client-key-policy-job-loc.md) | P1 | 2 | TODO | P0-05, P0-13 | - | Shared Redis layer: one client, key policy, job locks |

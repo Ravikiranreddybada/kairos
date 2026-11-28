@@ -29,3 +29,4 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0022](0022-drift-and-doc-tree.md) | Calibrated drift monitoring and a navigable document tree | Accepted |
 | [0023](0023-optional-production-backends.md) | Optional production backends and versioned migrations | Accepted |
 | [0024](0024-postgres-serving-warehouse.md) | PostgreSQL serving warehouse behind the warehouse protocol | Accepted |
+| [0025](0025-shared-state-stores.md) | Shared state stores behind local-compatible seams | Accepted |

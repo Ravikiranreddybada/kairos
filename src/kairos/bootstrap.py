@@ -14,9 +14,11 @@ from kairos.agent.memory import Memory
 from kairos.agent.tools import ToolContext
 from kairos.config import Settings, get_settings
 from kairos.data.protocol import WarehouseProtocol
+from kairos.data.stores import LedgerStore, MemoryStore
 from kairos.data.synthetic import generate
 from kairos.data.warehouse import Warehouse
 from kairos.decisions.ledger import DecisionLedger
+from kairos.forecasting.registry import LocalArtifactStore, Registry
 from kairos.forecasting.service import ForecastService
 from kairos.llm.cache import SemanticCache
 from kairos.llm.client import LLMClient, build_client
@@ -51,6 +53,44 @@ def _build_warehouse(settings: Settings) -> WarehouseProtocol:
     return PgWarehouse(settings.pg_dsn, snapshot=snapshot)
 
 
+def _require_pg_dsn(settings: Settings) -> str:
+    if not settings.pg_dsn:
+        raise ValueError("KAIROS_PG_DSN is required for a postgres state backend")
+    return settings.pg_dsn
+
+
+def _build_ledger(settings: Settings) -> LedgerStore:
+    if settings.ledger_backend == "local":
+        return DecisionLedger(settings.decisions_path if settings.env != "test" else ":memory:")
+    from kairos.decisions.pg_ledger import PgDecisionLedger
+
+    return PgDecisionLedger(_require_pg_dsn(settings))
+
+
+def _build_memory(settings: Settings) -> MemoryStore:
+    if settings.memory_backend == "local":
+        return Memory(settings.memory_path if settings.env != "test" else ":memory:")
+    from kairos.agent.pg_memory import PgMemory
+
+    return PgMemory(_require_pg_dsn(settings))
+
+
+def _build_registry(settings: Settings) -> Registry:
+    if settings.artifact_backend == "local":
+        return Registry(LocalArtifactStore(settings.registry_dir))
+    from kairos.forecasting.s3_store import S3ArtifactStore
+
+    return Registry(
+        S3ArtifactStore(
+            bucket=settings.s3_bucket,
+            endpoint_url=settings.s3_endpoint_url,
+            access_key=settings.s3_access_key,
+            secret_key=settings.s3_secret_key,
+            region=settings.s3_region,
+        )
+    )
+
+
 def seed(settings: Settings, wh: WarehouseProtocol | None = None) -> WarehouseProtocol:
     wh = wh or _build_warehouse(settings)
     wh.load(generate(settings.n_stores, settings.n_skus, settings.history_days, seed=settings.seed))
@@ -65,20 +105,22 @@ def build(
 ) -> System:
     settings = settings or get_settings()
     wh = wh or _build_warehouse(settings)
-    forecasts = ForecastService(cast(Warehouse, wh), settings)
+    forecasts = ForecastService(cast(Warehouse, wh), settings, registry=_build_registry(settings))
     embedder = HashingEmbedder()
     index = HybridIndex.from_dir(embedder=embedder)
-    ledger = DecisionLedger(settings.decisions_path if settings.env != "test" else ":memory:")
+    ledger = _build_ledger(settings)
     tool_wh = getattr(wh, "snapshot", None) or wh
     ctx = ToolContext(
         wh=cast(Warehouse, tool_wh),
         forecasts=forecasts,
         index=index,
         sql_timeout_s=settings.sql_timeout_s,
-        ledger=ledger,
+        ledger=cast(DecisionLedger, ledger),
         tree=DocTree.from_dir(),
     )
-    memory = Memory(settings.memory_path if settings.env != "test" else ":memory:")
+    memory = _build_memory(settings)
     cache = SemanticCache(embedder, settings.semantic_cache_threshold) if use_cache else None
-    copilot = Copilot(ctx, llm or build_client(settings), settings, memory=memory, cache=cache)
+    copilot = Copilot(
+        ctx, llm or build_client(settings), settings, memory=cast(Memory, memory), cache=cache
+    )
     return System(settings, wh, forecasts, index, ctx, copilot)

@@ -27,7 +27,7 @@ import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 from kairos.observability import get_logger
 
@@ -41,74 +41,138 @@ class GateResult:
     detail: str
 
 
-class Registry:
+@runtime_checkable
+class ArtifactStore(Protocol):
+    def put(self, key: str, content: bytes, *, immutable: bool = False) -> None: ...
+
+    def get(self, key: str) -> bytes: ...
+
+    def exists(self, key: str) -> bool: ...
+
+    def list(self, prefix: str) -> list[str]: ...
+
+
+class LocalArtifactStore:
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
         (self.root / "runs").mkdir(parents=True, exist_ok=True)
 
+    def put(self, key: str, content: bytes, *, immutable: bool = False) -> None:
+        path = self.root / key
+        if immutable and path.exists():
+            raise FileExistsError(f"immutable artifact already exists: {key}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_bytes(content)
+        tmp.replace(path)
+
+    def get(self, key: str) -> bytes:
+        return (self.root / key).read_bytes()
+
+    def exists(self, key: str) -> bool:
+        return (self.root / key).exists()
+
+    def list(self, prefix: str) -> list[str]:
+        base = self.root / prefix
+        if not base.exists():
+            return []
+        return sorted(
+            str(path.relative_to(self.root)) for path in base.rglob("*") if path.is_file()
+        )
+
+
+class Registry:
+    def __init__(self, store: ArtifactStore | Path) -> None:
+        self.store = LocalArtifactStore(store) if isinstance(store, Path) else store
+        self.root = self.store.root if isinstance(self.store, LocalArtifactStore) else None
+
     def run_dir(self, run_id: str) -> Path:
+        if self.root is None:
+            raise RuntimeError("run_dir is only available for the local artifact store")
         return self.root / "runs" / run_id
 
     def new_run_id(self) -> str:
         return datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
 
-    def save_run(self, run_id: str, manifest: dict[str, Any], files: dict[str, str | bytes]) -> Path:
-        d = self.run_dir(run_id)
-        tmp = d.with_suffix(".tmp")
-        if tmp.exists():
-            shutil.rmtree(tmp)
-        tmp.mkdir(parents=True)
+    def save_run(
+        self, run_id: str, manifest: dict[str, Any], files: dict[str, str | bytes]
+    ) -> Path:
+        prefix = f"runs/{run_id}"
+        if self.store.exists(f"{prefix}/manifest.json"):
+            raise FileExistsError(f"immutable run already exists: {run_id}")
         manifest = {
             **manifest,
             "run_id": run_id,
             "created_at": datetime.now(UTC).isoformat(),
             "python": platform.python_version(),
         }
-        (tmp / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
-        for name, content in files.items():
-            mode = "wb" if isinstance(content, bytes) else "w"
-            with open(tmp / name, mode) as fh:
-                fh.write(content)
-        tmp.rename(d)  # atomic publish: readers never see a half-written run
+        payloads = {
+            "manifest.json": json.dumps(manifest, indent=2, default=str).encode(),
+            **{
+                name: content if isinstance(content, bytes) else content.encode()
+                for name, content in files.items()
+            },
+        }
+        if isinstance(self.store, LocalArtifactStore):
+            d = self.run_dir(run_id)
+            tmp = d.with_suffix(".tmp")
+            if tmp.exists():
+                shutil.rmtree(tmp)
+            tmp.mkdir(parents=True)
+            for name, content in payloads.items():
+                path = tmp / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+            tmp.rename(d)
+        else:
+            for name, content in payloads.items():
+                self.store.put(f"{prefix}/{name}", content, immutable=True)
         self._mirror_mlflow(manifest)
-        return d
+        return Path(prefix)
 
     def load_manifest(self, run_id: str) -> dict[str, Any]:
-        return json.loads((self.run_dir(run_id) / "manifest.json").read_text())
+        return json.loads(self.read_file(run_id, "manifest.json"))
 
     def read_file(self, run_id: str, name: str) -> str:
-        return (self.run_dir(run_id) / name).read_text()
+        return self.store.get(f"runs/{run_id}/{name}").decode()
 
     def champion(self) -> str | None:
-        p = self.root / "champion.json"
-        return json.loads(p.read_text())["run_id"] if p.exists() else None
+        return (
+            json.loads(self.store.get("champion.json"))["run_id"]
+            if self.store.exists("champion.json")
+            else None
+        )
 
     def promote(self, run_id: str, reason: str) -> None:
-        p = self.root / "champion.json"
-        history = json.loads(p.read_text()).get("history", []) if p.exists() else []
+        history = (
+            json.loads(self.store.get("champion.json")).get("history", [])
+            if self.store.exists("champion.json")
+            else []
+        )
         prev = self.champion()
         if prev:
             history.append({"run_id": prev, "replaced_at": datetime.now(UTC).isoformat()})
-        tmp = p.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"run_id": run_id, "promoted_at": datetime.now(UTC).isoformat(),
-                                   "reason": reason, "history": history[-20:]}, indent=2))
-        tmp.replace(p)
+        data = {
+            "run_id": run_id,
+            "promoted_at": datetime.now(UTC).isoformat(),
+            "reason": reason,
+            "history": history[-20:],
+        }
+        self.store.put("champion.json", json.dumps(data, indent=2).encode())
         log.info("promoted run", fields={"run_id": run_id, "previous": prev, "reason": reason})
 
     def rollback(self) -> str:
-        p = self.root / "champion.json"
-        data = json.loads(p.read_text())
+        data = json.loads(self.store.get("champion.json"))
         if not data.get("history"):
             raise RuntimeError("no previous champion to roll back to")
         prev = data["history"].pop()["run_id"]
         data.update(run_id=prev, promoted_at=datetime.now(UTC).isoformat(), reason="rollback")
-        tmp = p.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2))
-        tmp.replace(p)  # same atomic swap as promote()
+        self.store.put("champion.json", json.dumps(data, indent=2).encode())
         return prev
 
     def list_runs(self) -> list[str]:
-        return sorted(p.name for p in (self.root / "runs").iterdir() if p.is_dir())
+        keys = self.store.list("runs")
+        return sorted({key.split("/")[1] for key in keys if key.count("/") >= 2})
 
     @staticmethod
     def _mirror_mlflow(manifest: dict[str, Any]) -> None:
@@ -120,7 +184,9 @@ class Registry:
             return
         with mlflow.start_run(run_name=manifest["run_id"]):
             mlflow.log_params({k: str(v) for k, v in manifest.get("spec", {}).items()})
-            flat = {k: v for k, v in manifest.get("metrics", {}).items() if isinstance(v, int | float)}
+            flat = {
+                k: v for k, v in manifest.get("metrics", {}).items() if isinstance(v, int | float)
+            }
             mlflow.log_metrics(flat)
 
 
@@ -150,10 +216,18 @@ def evaluate_gates(
             f"empirical {cov:.3f} vs nominal {nominal_coverage:.2f}",
         )
     )
-    gates.append(GateResult("beats_naive", challenger["mase"] < 1.0, f"MASE {challenger['mase']:.3f} < 1"))
-    gates.append(GateResult("bias", abs(challenger["bias"]) < 0.1, f"|bias| {abs(challenger['bias']):.3f} < 0.10"))
+    gates.append(
+        GateResult("beats_naive", challenger["mase"] < 1.0, f"MASE {challenger['mase']:.3f} < 1")
+    )
+    gates.append(
+        GateResult(
+            "bias", abs(challenger["bias"]) < 0.1, f"|bias| {abs(challenger['bias']):.3f} < 0.10"
+        )
+    )
     if champion_unservable:
-        gates.append(GateResult("beats_champion", True, f"champion unservable: {champion_unservable}"))
+        gates.append(
+            GateResult("beats_champion", True, f"champion unservable: {champion_unservable}")
+        )
     elif champion is None:
         gates.append(GateResult("beats_champion", True, "no champion yet"))
     else:
@@ -166,6 +240,11 @@ def evaluate_gates(
             )
         )
         p = 1.0 if dm_p_value is None else dm_p_value
-        gates.append(GateResult("significant_improvement", p < dm_alpha,
-                                f"Diebold-Mariano one-sided p {p:.4f} < {dm_alpha}"))
+        gates.append(
+            GateResult(
+                "significant_improvement",
+                p < dm_alpha,
+                f"Diebold-Mariano one-sided p {p:.4f} < {dm_alpha}",
+            )
+        )
     return gates

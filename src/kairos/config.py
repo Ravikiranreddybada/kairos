@@ -22,6 +22,14 @@ class Settings(BaseSettings):
     data_dir: Path = Path("var")
     warehouse_backend: Literal["duckdb", "postgres"] = "duckdb"
     pg_dsn: str | None = None
+    ledger_backend: Literal["local", "postgres"] = "local"
+    memory_backend: Literal["local", "postgres"] = "local"
+    artifact_backend: Literal["local", "s3"] = "local"
+    s3_bucket: str = "kairos-models"
+    s3_endpoint_url: str | None = None
+    s3_access_key: str | None = None
+    s3_secret_key: str | None = None
+    s3_region: str = "us-east-1"
 
     # --- Data ---------------------------------------------------------------
     n_stores: int = 4
@@ -37,11 +45,15 @@ class Settings(BaseSettings):
         0.02, description="challenger must beat champion WAPE by this fraction to be promoted"
     )
     foundation_model: Literal["none", "chronos"] = Field(
-        "none", description="add a pretrained zero-shot forecaster as a backtest candidate (ADR-0018)")
+        "none",
+        description="add a pretrained zero-shot forecaster as a backtest candidate (ADR-0018)",
+    )
     foundation_model_id: str = "amazon/chronos-bolt-small"
 
     # --- Decisions ----------------------------------------------------------
-    simulation_paths: int = Field(2000, ge=200, le=20000, description="Monte-Carlo paths per stress test")
+    simulation_paths: int = Field(
+        2000, ge=200, le=20000, description="Monte-Carlo paths per stress test"
+    )
     dc_to_store_days: float = Field(2.0, gt=0, le=14, description="DC -> store transfer lead time")
 
     # --- LLM ----------------------------------------------------------------

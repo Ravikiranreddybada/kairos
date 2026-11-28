@@ -124,8 +124,13 @@ def score_spec(
     return {**m, "coverage_empirical": cov["empirical"], "interval_width": cov["mean_width"]}
 
 
-def train(wh: WarehouseProtocol, settings: Settings, promote: bool = True) -> TrainResult:
-    registry = Registry(settings.registry_dir)
+def train(
+    wh: WarehouseProtocol,
+    settings: Settings,
+    promote: bool = True,
+    registry: Registry | None = None,
+) -> TrainResult:
+    registry = registry or Registry(settings.registry_dir)
     sales, skus = wh.sales(), wh.table("dim_sku")
     H, alpha = settings.horizon_days, settings.interval_alpha
 
@@ -271,10 +276,9 @@ def train(wh: WarehouseProtocol, settings: Settings, promote: bool = True) -> Tr
 def _unservable_reason(registry: Registry, run_id: str, horizon: int) -> str | None:
     """A champion this code cannot run (feature skew) is no baseline: comparing against it would
     block every retrain forever while what-if and explanations stay broken."""
-    meta_path = registry.run_dir(run_id) / "lightgbm_meta.json"
-    if not meta_path.exists():
+    if not registry.store.exists(f"runs/{run_id}/lightgbm_meta.json"):
         return None
-    trained_on = json.loads(meta_path.read_text()).get("features")
+    trained_on = json.loads(registry.read_file(run_id, "lightgbm_meta.json")).get("features")
     if trained_on is None:
         return "no feature list saved (trained by an older version)"
     missing = sorted(set(trained_on) - set(feature_columns(horizon)))
@@ -308,13 +312,13 @@ def publish_run(wh: WarehouseProtocol, registry: Registry, run_id: str) -> None:
     _publish(wh, read("forecast.csv"), read("hierarchy.csv"))
 
 
-def rollback(wh: WarehouseProtocol, settings: Settings) -> str:
+def rollback(wh: WarehouseProtocol, settings: Settings, registry: Registry | None = None) -> str:
     """Restore the previous champion *and* the forecasts it produced.
 
     Flipping ``champion.json`` alone would leave planners reading the newer
     run's numbers under the older run's id: provenance silently wrong.
     """
-    registry = Registry(settings.registry_dir)
+    registry = registry or Registry(settings.registry_dir)
     current = registry.champion()
     previous = registry.rollback()
     try:

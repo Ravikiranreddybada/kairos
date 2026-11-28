@@ -4,7 +4,7 @@ title: Move all state off the local disk (ledger, memory, models)
 priority: P0
 phase: 1
 source: PDF P0#2; MD §1, §2
-status: TODO
+status: DONE
 depends_on: [P0-01]
 effort: 4d
 adr: required: shared state stores
@@ -103,8 +103,6 @@ Extra checks: `test "$(ls docs/05-decisions/*.md | wc -l)" -gt 23`, `grep -rn 's
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+Red check ok: the new tests fail before the change. Now write the code.
+VERIFY PASSED -> docs/10-production-readiness/evidence/P0-02.evidence.json
 ```

@@ -1,0 +1,61 @@
+{
+  "id": "P0-02",
+  "at": "2026-11-28T07:05:16+00:00",
+  "base": "cd965194917aa49bbdeae28ce061c12dd9f8bad1",
+  "head": "cd965194917aa49bbdeae28ce061c12dd9f8bad1",
+  "fingerprint": "fada19dc46c3e4b1c1495aaec5c9f542f75435a9ef34a2dde34ee4ba4e88f238",
+  "quick": false,
+  "changed_files": [
+    "docs/05-decisions/0025-shared-state-stores.md",
+    "docs/05-decisions/README.md",
+    "pyproject.toml",
+    "src/kairos/agent/pg_memory.py",
+    "src/kairos/bootstrap.py",
+    "src/kairos/config.py",
+    "src/kairos/data/stores.py",
+    "src/kairos/decisions/pg_ledger.py",
+    "src/kairos/forecasting/pipeline.py",
+    "src/kairos/forecasting/registry.py",
+    "src/kairos/forecasting/s3_store.py",
+    "src/kairos/forecasting/service.py",
+    "tests/service/test_pg_ledger.py",
+    "tests/service/test_s3_registry.py",
+    "tests/unit/test_store_contracts.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 429.0655,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_store_contracts.py -q",
+      "exit": 0,
+      "tail": "..                                                                       [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_pg_ledger.py -q",
+      "exit": 0,
+      "tail": "..                                                                       [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_s3_registry.py -q",
+      "exit": 0,
+      "tail": ".                                                                        [100%]"
+    },
+    {
+      "cmd": "test \"$(ls docs/05-decisions/*.md | wc -l)\" -gt 23",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -rn 'sqlite3' src/kairos/decisions/pg_ledger.py src/kairos/agent/pg_memory.py | wc -l | grep -q '^ *0$'",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "8d3d6a6fb26011f6138b9ccc03ef3ac02f955e400cdbc56c0d80af4f02a9f973"
+}

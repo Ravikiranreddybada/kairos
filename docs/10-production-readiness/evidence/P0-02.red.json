@@ -1,0 +1,22 @@
+{
+  "id": "P0-02",
+  "at": "2026-11-28T06:56:35+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_store_contracts.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_____________ ERROR collecting tests/unit/test_store_contracts.py ______________\nImportError while importing test module '/home/ravi/kairos/tests/unit/test_store_contracts.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_store_contracts.py:6: in <module>\n    from kairos.data.stores import LedgerStore, MemoryStore\nE   ModuleNotFoundError: No module named 'kairos.data.stores'\n=========================== short test summary info ============================\nERROR tests/unit/test_store_contracts.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_pg_ledger.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_______________ ERROR collecting tests/service/test_pg_ledger.py _______________\nImportError while importing test module '/home/ravi/kairos/tests/service/test_pg_ledger.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/service/test_pg_ledger.py:5: in <module>\n    from kairos.agent.pg_memory import PgMemory\nE   ModuleNotFoundError: No module named 'kairos.agent.pg_memory'\n=========================== short test summary info ============================\nERROR tests/service/test_pg_ledger.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_s3_registry.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n______________ ERROR collecting tests/service/test_s3_registry.py ______________\nImportError while importing test module '/home/ravi/kairos/tests/service/test_s3_registry.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/service/test_s3_registry.py:7: in <module>\n    from kairos.forecasting.s3_store import S3ArtifactStore\nE   ModuleNotFoundError: No module named 'kairos.forecasting.s3_store'\n=========================== short test summary info ============================\nERROR tests/service/test_s3_registry.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

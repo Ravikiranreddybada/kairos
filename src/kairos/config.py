@@ -73,6 +73,10 @@ class Settings(BaseSettings):
     agent_max_steps: int = 6
     agent_token_budget: int = 40_000
     semantic_cache_threshold: float = 0.92
+    cache_backend: Literal["memory", "redis"] = "memory"
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    cache_ttl_s: int = Field(3600, ge=1)
+    cache_max_items: int = Field(2000, ge=1)
     sql_timeout_s: float = Field(5.0, description="wall-clock cap for one LLM-written SQL query")
 
     # --- API ----------------------------------------------------------------

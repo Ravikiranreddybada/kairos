@@ -1,0 +1,17 @@
+{
+  "id": "P0-03",
+  "at": "2026-11-28T07:06:14+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_cache_contract.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n______________ ERROR collecting tests/unit/test_cache_contract.py ______________\nImportError while importing test module '/home/ravi/kairos/tests/unit/test_cache_contract.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_cache_contract.py:3: in <module>\n    from kairos.llm.cache import CacheBackend, SemanticCache\nE   ImportError: cannot import name 'CacheBackend' from 'kairos.llm.cache' (/home/ravi/kairos/src/kairos/llm/cache.py)\n=========================== short test summary info ============================\nERROR tests/unit/test_cache_contract.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_redis_cache.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n______________ ERROR collecting tests/service/test_redis_cache.py ______________\nImportError while importing test module '/home/ravi/kairos/tests/service/test_redis_cache.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/service/test_redis_cache.py:6: in <module>\n    from kairos.infra.redis import redis_client\nE   ModuleNotFoundError: No module named 'kairos.infra.redis'\n=========================== short test summary info ============================\nERROR tests/service/test_redis_cache.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

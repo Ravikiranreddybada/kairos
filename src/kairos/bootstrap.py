@@ -20,7 +20,7 @@ from kairos.data.warehouse import Warehouse
 from kairos.decisions.ledger import DecisionLedger
 from kairos.forecasting.registry import LocalArtifactStore, Registry
 from kairos.forecasting.service import ForecastService
-from kairos.llm.cache import SemanticCache
+from kairos.llm.cache import CacheBackend, SemanticCache
 from kairos.llm.client import LLMClient, build_client
 from kairos.llm.embeddings import HashingEmbedder
 from kairos.rag.index import HybridIndex
@@ -91,6 +91,26 @@ def _build_registry(settings: Settings) -> Registry:
     )
 
 
+def _build_cache(settings: Settings, embedder: HashingEmbedder) -> CacheBackend:
+    if settings.cache_backend == "memory":
+        return SemanticCache(
+            embedder,
+            settings.semantic_cache_threshold,
+            ttl_s=settings.cache_ttl_s,
+            max_items=settings.cache_max_items,
+        )
+    from kairos.infra.redis import redis_client
+    from kairos.llm.redis_cache import RedisSemanticCache
+
+    return RedisSemanticCache(
+        redis_client(settings.redis_url),
+        embedder,
+        settings.semantic_cache_threshold,
+        ttl_s=settings.cache_ttl_s,
+        max_items=settings.cache_max_items,
+    )
+
+
 def seed(settings: Settings, wh: WarehouseProtocol | None = None) -> WarehouseProtocol:
     wh = wh or _build_warehouse(settings)
     wh.load(generate(settings.n_stores, settings.n_skus, settings.history_days, seed=settings.seed))
@@ -119,8 +139,12 @@ def build(
         tree=DocTree.from_dir(),
     )
     memory = _build_memory(settings)
-    cache = SemanticCache(embedder, settings.semantic_cache_threshold) if use_cache else None
+    cache = _build_cache(settings, embedder) if use_cache else None
     copilot = Copilot(
-        ctx, llm or build_client(settings), settings, memory=cast(Memory, memory), cache=cache
+        ctx,
+        llm or build_client(settings),
+        settings,
+        memory=cast(Memory, memory),
+        cache=cast(SemanticCache, cache),
     )
     return System(settings, wh, forecasts, index, ctx, copilot)

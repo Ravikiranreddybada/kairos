@@ -4,7 +4,7 @@ title: Shared semantic cache (Redis, TTL, versioned keys)
 priority: P0
 phase: 1
 source: PDF P0#3, P1#2; MD §2
-status: TODO
+status: DONE
 depends_on: [P0-17]
 effort: 2d
 adr: none
@@ -83,8 +83,6 @@ Extra checks: `grep -q 'redis_url' src/kairos/config.py`
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+Red check ok: the new tests fail before the change. Now write the code.
+VERIFY PASSED -> docs/10-production-readiness/evidence/P0-03.evidence.json
 ```

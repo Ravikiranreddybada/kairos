@@ -1,1 +1,1 @@
-"""Infrastructure helpers shared by service boundaries."""
+"""Optional infrastructure adapters used by the composition root."""

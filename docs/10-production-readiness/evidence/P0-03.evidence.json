@@ -1,0 +1,45 @@
+{
+  "id": "P0-03",
+  "at": "2026-11-28T07:09:47+00:00",
+  "base": "e21ed8c883cf598d59b0b4700c6073aa297de6c4",
+  "head": "e21ed8c883cf598d59b0b4700c6073aa297de6c4",
+  "fingerprint": "52324d8813417042170e6d442a6545c3233444a77d3acf37e710334a47627c5f",
+  "quick": false,
+  "changed_files": [
+    "pyproject.toml",
+    "src/kairos/bootstrap.py",
+    "src/kairos/config.py",
+    "src/kairos/infra/__init__.py",
+    "src/kairos/infra/redis.py",
+    "src/kairos/llm/cache.py",
+    "src/kairos/llm/redis_cache.py",
+    "tests/service/test_redis_cache.py",
+    "tests/unit/test_cache_contract.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 422.3947,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_cache_contract.py -q",
+      "exit": 0,
+      "tail": ".                                                                        [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_redis_cache.py -q",
+      "exit": 0,
+      "tail": "..                                                                       [100%]"
+    },
+    {
+      "cmd": "grep -q 'redis_url' src/kairos/config.py",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "8b0fb7e47e257b30c0bee30485ab49e082fb4f3d3db1be34a0cdf1eb739083b8"
+}

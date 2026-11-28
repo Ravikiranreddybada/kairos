@@ -23,7 +23,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -49,8 +49,23 @@ class _Entry:
     scope: str
 
 
+@runtime_checkable
+class CacheBackend(Protocol):
+    def get(self, question: str, data_version: str, scope: str = "") -> dict[str, Any] | None: ...
+
+    def put(
+        self, question: str, data_version: str, payload: dict[str, Any], scope: str = ""
+    ) -> None: ...
+
+
 class SemanticCache:
-    def __init__(self, embedder: Embedder, threshold: float = 0.92, ttl_s: float = 3600, max_items: int = 2000):
+    def __init__(
+        self,
+        embedder: Embedder,
+        threshold: float = 0.92,
+        ttl_s: float = 3600,
+        max_items: int = 2000,
+    ):
         self.embedder = embedder
         self.threshold = threshold
         self.ttl_s = ttl_s
@@ -63,8 +78,14 @@ class SemanticCache:
         ents = entities(question)
         now = time.time()
         with self._lock:
-            live = [e for e in self._items if e.data_version == data_version and e.scope == scope
-                    and e.entities == ents and now - e.created < self.ttl_s]
+            live = [
+                e
+                for e in self._items
+                if e.data_version == data_version
+                and e.scope == scope
+                and e.entities == ents
+                and now - e.created < self.ttl_s
+            ]
             if not live:
                 CACHE_HITS.labels("miss").inc()
                 return None
@@ -72,14 +93,23 @@ class SemanticCache:
             best = int(np.argmax(sims))
             if sims[best] >= self.threshold:
                 CACHE_HITS.labels("hit").inc()
-                return {**live[best].payload, "cache": {"similarity": round(float(sims[best]), 4),
-                                                        "matched_question": live[best].question}}
+                return {
+                    **live[best].payload,
+                    "cache": {
+                        "similarity": round(float(sims[best]), 4),
+                        "matched_question": live[best].question,
+                    },
+                }
         CACHE_HITS.labels("miss").inc()
         return None
 
-    def put(self, question: str, data_version: str, payload: dict[str, Any], scope: str = "") -> None:
+    def put(
+        self, question: str, data_version: str, payload: dict[str, Any], scope: str = ""
+    ) -> None:
         v = self.embedder.embed([question])[0]
         with self._lock:
-            self._items.append(_Entry(v, question, payload, data_version, time.time(), entities(question), scope))
+            self._items.append(
+                _Entry(v, question, payload, data_version, time.time(), entities(question), scope)
+            )
             if len(self._items) > self.max_items:
                 self._items = self._items[-self.max_items :]

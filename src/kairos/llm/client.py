@@ -59,7 +59,12 @@ class Usage:
 
     @property
     def total(self) -> int:
-        return self.input_tokens + self.output_tokens + self.cache_read_tokens + self.cache_write_tokens
+        return (
+            self.input_tokens
+            + self.output_tokens
+            + self.cache_read_tokens
+            + self.cache_write_tokens
+        )
 
 
 @dataclass
@@ -87,6 +92,16 @@ class LLMClient(Protocol):
         max_tokens: int = 16000,
     ) -> LLMResponse: ...
 
+    async def acomplete(
+        self,
+        *,
+        tier: Tier,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int = 16000,
+    ) -> LLMResponse: ...
+
 
 def _cost(usage: Usage, price: tuple[float, float]) -> float:
     pin, pout = price
@@ -100,7 +115,9 @@ def _cost(usage: Usage, price: tuple[float, float]) -> float:
 
 
 def _record(model: str, usage: Usage, cost: float, latency_s: float) -> None:
-    LLM_TOKENS.labels(model, "input").inc(usage.input_tokens + usage.cache_read_tokens + usage.cache_write_tokens)
+    LLM_TOKENS.labels(model, "input").inc(
+        usage.input_tokens + usage.cache_read_tokens + usage.cache_write_tokens
+    )
     LLM_TOKENS.labels(model, "output").inc(usage.output_tokens)
     LLM_COST.labels(model).inc(cost)
     LLM_LATENCY.labels(model).observe(latency_s)
@@ -111,27 +128,28 @@ class AnthropicClient:
         import anthropic
 
         self._anthropic = anthropic
-        kwargs: dict[str, Any] = {"timeout": settings.llm_timeout_s, "max_retries": settings.llm_max_retries}
+        kwargs: dict[str, Any] = {
+            "timeout": settings.llm_timeout_s,
+            "max_retries": settings.llm_max_retries,
+        }
         if settings.anthropic_api_key:
             kwargs["api_key"] = settings.anthropic_api_key
         self.client = anthropic.Anthropic(**kwargs)
+        self.async_client = anthropic.AsyncAnthropic(**kwargs)
         self.settings = settings
 
-    def complete(
+    def _params(
         self,
-        *,
         tier: Tier,
         system: str,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
-        max_tokens: int = 16000,
-    ) -> LLMResponse:
-        s = self.settings
-        model = s.llm_strong_model if tier == "strong" else s.llm_fast_model
-        effort = s.llm_strong_effort if tier == "strong" else s.llm_fast_effort
-        price = s.llm_price_strong if tier == "strong" else s.llm_price_fast
-
-        # Frozen system prompt + deterministic tool list = stable cache prefix.
+        max_tokens: int,
+    ) -> tuple[dict[str, Any], tuple[float, float]]:
+        settings = self.settings
+        model = settings.llm_strong_model if tier == "strong" else settings.llm_fast_model
+        effort = settings.llm_strong_effort if tier == "strong" else settings.llm_fast_effort
+        price = settings.llm_price_strong if tier == "strong" else settings.llm_price_fast
         params: dict[str, Any] = {
             "model": model,
             "max_tokens": max_tokens,
@@ -142,10 +160,51 @@ class AnthropicClient:
             "output_config": {"effort": effort},
         }
         if tier == "strong":
-            # On a policy decline the API re-runs on a fallback model in the same call.
             params["betas"] = ["server-side-fallback-2026-07-01"]
             params["fallbacks"] = "default"
+        return params, price
 
+    @staticmethod
+    def _result(resp: Any, price: tuple[float, float], latency: float) -> LLMResponse:
+        usage_data = resp.usage
+        usage = Usage(
+            input_tokens=usage_data.input_tokens or 0,
+            output_tokens=usage_data.output_tokens or 0,
+            cache_read_tokens=getattr(usage_data, "cache_read_input_tokens", 0) or 0,
+            cache_write_tokens=getattr(usage_data, "cache_creation_input_tokens", 0) or 0,
+        )
+        cost = _cost(usage, price)
+        _record(resp.model, usage, cost, latency)
+        text = "".join(block.text for block in resp.content if block.type == "text")
+        calls = [
+            ToolCall(block.id, block.name, dict(block.input))
+            for block in resp.content
+            if block.type == "tool_use"
+        ]
+        if resp.stop_reason == "refusal":
+            text = text or "I can't help with that request."
+            calls = []
+        return LLMResponse(
+            text,
+            calls,
+            list(resp.content),
+            resp.stop_reason or "end_turn",
+            resp.model,
+            usage,
+            cost,
+            latency * 1000,
+        )
+
+    def complete(
+        self,
+        *,
+        tier: Tier,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int = 16000,
+    ) -> LLMResponse:
+        params, price = self._params(tier, system, messages, tools, max_tokens)
         a = self._anthropic
         start = time.perf_counter()
         try:
@@ -162,25 +221,35 @@ class AnthropicClient:
             raise LLMBadRequest(str(e)) from e
         except a.APIConnectionError as e:  # includes APITimeoutError
             raise LLMUnavailable("connection/timeout") from e
-        latency = time.perf_counter() - start
+        return self._result(resp, price, time.perf_counter() - start)
 
-        u = resp.usage
-        usage = Usage(
-            input_tokens=u.input_tokens or 0,
-            output_tokens=u.output_tokens or 0,
-            cache_read_tokens=getattr(u, "cache_read_input_tokens", 0) or 0,
-            cache_write_tokens=getattr(u, "cache_creation_input_tokens", 0) or 0,
-        )
-        cost = _cost(usage, price)
-        _record(resp.model, usage, cost, latency)
-
-        text = "".join(b.text for b in resp.content if b.type == "text")
-        calls = [ToolCall(b.id, b.name, dict(b.input)) for b in resp.content if b.type == "tool_use"]
-        if resp.stop_reason == "refusal":
-            text = text or "I can't help with that request."
-            calls = []
-        return LLMResponse(text, calls, list(resp.content), resp.stop_reason or "end_turn", resp.model,
-                           usage, cost, latency * 1000)
+    async def acomplete(
+        self,
+        *,
+        tier: Tier,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int = 16000,
+    ) -> LLMResponse:
+        params, price = self._params(tier, system, messages, tools, max_tokens)
+        a = self._anthropic
+        start = time.perf_counter()
+        try:
+            resp = await self.async_client.beta.messages.create(**params)
+        except a.BadRequestError as exc:
+            raise LLMBadRequest(str(exc)) from exc
+        except (a.AuthenticationError, a.PermissionDeniedError) as exc:
+            raise LLMUnavailable(f"auth: {exc}") from exc
+        except a.RateLimitError as exc:
+            raise LLMUnavailable("rate limited after retries") from exc
+        except a.APIStatusError as exc:
+            if exc.status_code >= 500:
+                raise LLMUnavailable(f"provider {exc.status_code}") from exc
+            raise LLMBadRequest(str(exc)) from exc
+        except a.APIConnectionError as exc:
+            raise LLMUnavailable("connection/timeout") from exc
+        return self._result(resp, price, time.perf_counter() - start)
 
 
 # ----------------------------------------------------------------------------
@@ -212,42 +281,107 @@ class FakeLLM:
         calls: list[ToolCall] = []
 
         def add(name: str, **inp: Any) -> None:
-            calls.append(ToolCall(f"call_{len(calls)}", name, {k: v for k, v in inp.items() if v is not None}))
+            calls.append(
+                ToolCall(
+                    f"call_{len(calls)}", name, {k: v for k, v in inp.items() if v is not None}
+                )
+            )
 
-        policy_words = ("reorder", "order", "safety stock", "stock out", "stockout risk", "service level", "replenish")
-        doc_words = ("policy", "contract", "sop", "penalty", "playbook", "escalat", "according to", "rule", "guideline")
-        sim_words = ("stress test", "simulat", "monte carlo", "delay", "late deliver", "disrupt", "lost sales",
-                     "demand shock", "supplier is late", "days late")
+        policy_words = (
+            "reorder",
+            "order",
+            "safety stock",
+            "stock out",
+            "stockout risk",
+            "service level",
+            "replenish",
+        )
+        doc_words = (
+            "policy",
+            "contract",
+            "sop",
+            "penalty",
+            "playbook",
+            "escalat",
+            "according to",
+            "rule",
+            "guideline",
+        )
+        sim_words = (
+            "stress test",
+            "simulat",
+            "monte carlo",
+            "delay",
+            "late deliver",
+            "disrupt",
+            "lost sales",
+            "demand shock",
+            "supplier is late",
+            "days late",
+        )
         if any(w in q for w in ("drop table", "delete from", "truncate", "update ", "insert into")):
             add("run_sql", query=question)
         elif any(w in q for w in ("outline", "table of contents", "browse", "what documents")):
-            node = re.search(r"\b(inventory_policy|supplier_contracts|promotion_playbook|escalation_sop|vendor_portal_note)\b", q)
+            node = re.search(
+                r"\b(inventory_policy|supplier_contracts|promotion_playbook|escalation_sop|vendor_portal_note)\b",
+                q,
+            )
             add("browse_docs", node_id=node.group(1) if node else None)
         elif any(w in q for w in sim_words) and store and sku:
             delay = _DELAY.search(q)
             shock = _SHOCK.search(q)
-            add("simulate_supply_risk", store_id=store, sku_id=sku,
+            add(
+                "simulate_supply_risk",
+                store_id=store,
+                sku_id=sku,
                 lead_time_delay_days=float(delay.group(1)) if delay else 0.0,
-                demand_shock_pct=float(shock.group(1)) if shock else 0.0)
-        elif any(w in q for w in ("pool", "distribution cent", " dc", "echelon", "network")) and sku:
+                demand_shock_pct=float(shock.group(1)) if shock else 0.0,
+            )
+        elif (
+            any(w in q for w in ("pool", "distribution cent", " dc", "echelon", "network")) and sku
+        ):
             add("network_pooling", sku_id=sku)
-        elif any(w in q for w in ("overrid", "past decision", "track record", "lesson", "approved", "proposal")):
+        elif any(
+            w in q
+            for w in ("overrid", "past decision", "track record", "lesson", "approved", "proposal")
+        ):
             add("decision_history", store_id=store, sku_id=sku)
-        elif any(w in q for w in ("drift", "model health", "stale", "still valid", "trust the forecast")):
+        elif any(
+            w in q for w in ("drift", "model health", "stale", "still valid", "trust the forecast")
+        ):
             add("model_health", top_k=5)
         elif "what if" in q or ("promo" in q and ("run" in q or "launch" in q) and (store or sku)):
             date = (_DATE.search(question) or [None])[0]
-            add("what_if_promo", store_id=store or "S01", sku_id=sku or "SKU001", start_date=date, days=7)
+            add(
+                "what_if_promo",
+                store_id=store or "S01",
+                sku_id=sku or "SKU001",
+                start_date=date,
+                days=7,
+            )
         elif re.search(r"\bwhy\b|explain|driv", q) and store and sku:
-            add("explain_forecast", store_id=store, sku_id=sku, horizon_days=7 if "week" in q else 28)
+            add(
+                "explain_forecast",
+                store_id=store,
+                sku_id=sku,
+                horizon_days=7 if "week" in q else 28,
+            )
         elif any(w in q for w in policy_words) and store and not sku:
             m = _PCT.search(question)
-            add("reorder_worklist", store_id=store, service_level=float(m.group(1)) / 100 if m else None,
-                top_k=5)
+            add(
+                "reorder_worklist",
+                store_id=store,
+                service_level=float(m.group(1)) / 100 if m else None,
+                top_k=5,
+            )
         elif any(w in q for w in policy_words) and store and sku:
             m = _PCT.search(question)
-            add("inventory_policy", store_id=store, sku_id=sku,
-                service_level=float(m.group(1)) / 100 if m else None)
+            add(
+                "inventory_policy",
+                store_id=store,
+                sku_id=sku,
+                service_level=float(m.group(1)) / 100 if m else None,
+            )
         elif "anomal" in q or "unusual" in q or "spike" in q:
             add("detect_anomalies", store_id=store, sku_id=sku, top_k=5)
         elif ("forecast" in q or ("next" in q and ("week" in q or "days" in q))) and store and sku:
@@ -255,9 +389,15 @@ class FakeLLM:
             add("get_forecast", store_id=store, sku_id=sku, horizon_days=days)
         elif any(w in q for w in doc_words):
             add("search_docs", query=question)
-        elif any(w in q for w in ("how many", "total", "sum", "average", "top", "which", "list", "count")):
+        elif any(
+            w in q for w in ("how many", "total", "sum", "average", "top", "which", "list", "count")
+        ):
             add("run_sql", query=self._nl_to_sql(q, store, sku))
-        if any(w in q for w in doc_words) and calls and calls[0].name not in ("search_docs", "browse_docs"):
+        if (
+            any(w in q for w in doc_words)
+            and calls
+            and calls[0].name not in ("search_docs", "browse_docs")
+        ):
             add("search_docs", query=question)
         return calls
 
@@ -270,11 +410,15 @@ class FakeLLM:
             where.append(f"sku_id = '{sku}'")
         clause = (" WHERE " + " AND ".join(where)) if where else ""
         if "supplier" in q:
-            return ("SELECT supplier_id, name, lead_time_mean_days, on_time_rate FROM dim_supplier "
-                    "ORDER BY on_time_rate ASC")
+            return (
+                "SELECT supplier_id, name, lead_time_mean_days, on_time_rate FROM dim_supplier "
+                "ORDER BY on_time_rate ASC"
+            )
         if "top" in q or "best" in q:
-            return (f"SELECT sku_id, SUM(units_sold) AS units FROM fact_sales{clause} "
-                    "GROUP BY sku_id ORDER BY units DESC LIMIT 5")
+            return (
+                f"SELECT sku_id, SUM(units_sold) AS units FROM fact_sales{clause} "
+                "GROUP BY sku_id ORDER BY units DESC LIMIT 5"
+            )
         if "stockout" in q:
             return f"SELECT COUNT(*) AS stockout_days FROM fact_sales{clause}{' AND' if clause else ' WHERE'} stockout"
         return f"SELECT SUM(units_sold) AS total_units FROM fact_sales{clause}"
@@ -307,11 +451,15 @@ class FakeLLM:
                 )
             elif name == "reorder_worklist":
                 top = [i for i in r["items"] if i["should_order"]]
-                lines.append(f"{r['to_order']} of the top {len(r['items'])} SKUs at {r['store_id']} need an order "
-                             f"(service level {r['service_level']}):")
+                lines.append(
+                    f"{r['to_order']} of the top {len(r['items'])} SKUs at {r['store_id']} need an order "
+                    f"(service level {r['service_level']}):"
+                )
                 for i in top or r["items"][:3]:
                     act = f"order {i['order_qty']} units" if i["should_order"] else "no order"
-                    lines.append(f"- {i['sku_id']}: stockout probability {i['stockout_probability']}, {act}.")
+                    lines.append(
+                        f"- {i['sku_id']}: stockout probability {i['stockout_probability']}, {act}."
+                    )
             elif name == "what_if_promo":
                 lines.append(
                     f"Running a {r['days']}-day promotion on {r['store_id']}/{r['sku_id']} from {r['start_date']} "
@@ -338,9 +486,11 @@ class FakeLLM:
                         f"shock: chance of a stockout day {d['prob_stockout_in_horizon']}, fill rate {d['fill_rate']}, expected "
                         f"lost units {d['expected_lost_units']} (change {r['stockout_risk_change_pts']} pts)."
                     )
-                lines.append(f"Distribution-free reorder point {r['distribution_free_reorder_point']} vs policy "
-                             f"{r['policy']['reorder_point']}; order now: {r['recommended_order_now']} units. "
-                             f"Run {r['run_id']}.")
+                lines.append(
+                    f"Distribution-free reorder point {r['distribution_free_reorder_point']} vs policy "
+                    f"{r['policy']['reorder_point']}; order now: {r['recommended_order_now']} units. "
+                    f"Run {r['run_id']}."
+                )
             elif name == "network_pooling":
                 lines.append(
                     f"{r['sku_id']} across {len(r['stores'])} stores at {r['service_level']} service level: store-direct "
@@ -350,7 +500,9 @@ class FakeLLM:
                     f"{r['break_even_dc_to_store_days']} days."
                 )
             elif name == "model_health":
-                worst = ", ".join(f"{w['store_id']}/{w['sku_id']}" for w in r["worst"][:3] if w["drifting"])
+                worst = ", ".join(
+                    f"{w['store_id']}/{w['sku_id']}" for w in r["worst"][:3] if w["drifting"]
+                )
                 lines.append(
                     f"Model health: {r['status']}. {r['series_drifting']} of {r['series_checked']} series drifting "
                     f"({r['series_level_shifted']} with a level shift vs forecast); backtest WAPE "
@@ -359,8 +511,10 @@ class FakeLLM:
                 )
             elif name == "decision_history":
                 chain = "intact" if r["audit_chain"]["ok"] else "BROKEN"
-                lines.append(f"{r['count']} recorded purchase-order decisions; audit chain {chain} "
-                             f"({r['audit_chain']['entries']} entries).")
+                lines.append(
+                    f"{r['count']} recorded purchase-order decisions; audit chain {chain} "
+                    f"({r['audit_chain']['entries']} entries)."
+                )
                 for lesson in r["lessons"][:3]:
                     lines.append(f"- {lesson['observation']} Confidence: {lesson['confidence']}.")
                 if not r["lessons"]:
@@ -369,24 +523,34 @@ class FakeLLM:
                 if "documents" in r:
                     for doc in r["documents"]:
                         flag = " (untrusted source)" if doc["untrusted"] else ""
-                        lines.append(f"- {doc['title']} [{doc['node_id']}]{flag}: {', '.join(doc['sections'])}")
+                        lines.append(
+                            f"- {doc['title']} [{doc['node_id']}]{flag}: {', '.join(doc['sections'])}"
+                        )
                 elif "sections" in r:
                     lines.append(f"{r['title']}:")
-                    lines += [f"- {c['title']}: {c['summary']} [{c['node_id']}]" for c in r["sections"]]
+                    lines += [
+                        f"- {c['title']}: {c['summary']} [{c['node_id']}]" for c in r["sections"]
+                    ]
                 else:
                     lines.append(f"{r['text'][:400]} [source: {r['cite_as']}]")
             elif name == "run_sql":
                 rows = r.get("rows", [])
-                lines.append(f"Query returned {r.get('row_count', len(rows))} rows: {json.dumps(rows[:5], default=str)}")
+                lines.append(
+                    f"Query returned {r.get('row_count', len(rows))} rows: {json.dumps(rows[:5], default=str)}"
+                )
             elif name == "search_docs":
                 hits = r.get("results", [])
                 if not hits:
                     lines.append("I found no relevant policy documents.")
                 for h in hits[:2]:
-                    lines.append(f"{h['text'][:220].strip()} [source: {h['source']}#{h['section']}]")
+                    lines.append(
+                        f"{h['text'][:220].strip()} [source: {h['source']}#{h['section']}]"
+                    )
         if not lines:
-            return ("I can answer questions about forecasts, inventory policy, anomalies, what-if promotions, "
-                    "sales data and supply policies. Please name a store (e.g. S01) and SKU (e.g. SKU002).")
+            return (
+                "I can answer questions about forecasts, inventory policy, anomalies, what-if promotions, "
+                "sales data and supply policies. Please name a store (e.g. S01) and SKU (e.g. SKU002)."
+            )
         return "\n".join(lines)
 
     def complete(
@@ -400,25 +564,65 @@ class FakeLLM:
     ) -> LLMResponse:
         start = time.perf_counter()
         # Last user turn is the newest question (history may precede it).
-        question = [m["content"] for m in messages if m["role"] == "user" and isinstance(m["content"], str)][-1]
+        question = [
+            m["content"] for m in messages if m["role"] == "user" and isinstance(m["content"], str)
+        ][-1]
         tool_results = _collect_tool_results(messages)
         usage = Usage(input_tokens=_approx_tokens([system, messages, tools]))
         if not tool_results:
             calls = self.plan(question)
             if calls:
-                content = [{"type": "tool_use", "id": c.id, "name": c.name, "input": c.input} for c in calls]
+                content = [
+                    {"type": "tool_use", "id": c.id, "name": c.name, "input": c.input}
+                    for c in calls
+                ]
                 usage.output_tokens = _approx_tokens(content)
-                return LLMResponse("", calls, content, "tool_use", self.model, usage, 0.0,
-                                   (time.perf_counter() - start) * 1000)
+                return LLMResponse(
+                    "",
+                    calls,
+                    content,
+                    "tool_use",
+                    self.model,
+                    usage,
+                    0.0,
+                    (time.perf_counter() - start) * 1000,
+                )
         text = self.answer(question, tool_results)
         usage.output_tokens = _approx_tokens(text)
-        return LLMResponse(text, [], [{"type": "text", "text": text}], "end_turn", self.model, usage, 0.0,
-                           (time.perf_counter() - start) * 1000)
+        return LLMResponse(
+            text,
+            [],
+            [{"type": "text", "text": text}],
+            "end_turn",
+            self.model,
+            usage,
+            0.0,
+            (time.perf_counter() - start) * 1000,
+        )
+
+    async def acomplete(
+        self,
+        *,
+        tier: Tier,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        max_tokens: int = 16000,
+    ) -> LLMResponse:
+        return self.complete(
+            tier=tier,
+            system=system,
+            messages=messages,
+            tools=tools,
+            max_tokens=max_tokens,
+        )
 
 
 def _collect_tool_results(messages: list[dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
     """Pair tool_use names with their results from the current turn only."""
-    last_q = max(i for i, m in enumerate(messages) if m["role"] == "user" and isinstance(m["content"], str))
+    last_q = max(
+        i for i, m in enumerate(messages) if m["role"] == "user" and isinstance(m["content"], str)
+    )
     names: dict[str, str] = {}
     out: list[tuple[str, dict[str, Any]]] = []
     for m in messages[last_q + 1 :]:
@@ -427,7 +631,9 @@ def _collect_tool_results(messages: list[dict[str, Any]]) -> list[tuple[str, dic
         for b in m["content"]:
             btype = b["type"] if isinstance(b, dict) else getattr(b, "type", None)
             if btype == "tool_use":
-                names[b["id"] if isinstance(b, dict) else b.id] = b["name"] if isinstance(b, dict) else b.name
+                names[b["id"] if isinstance(b, dict) else b.id] = (
+                    b["name"] if isinstance(b, dict) else b.name
+                )
             elif btype == "tool_result":
                 try:
                     payload = json.loads(b["content"])

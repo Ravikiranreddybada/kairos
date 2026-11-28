@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     llm_strong_effort: Literal["low", "medium", "high", "xhigh", "max"] = "high"
     llm_timeout_s: float = 60.0
     llm_max_retries: int = 3
+    llm_max_concurrency: int = Field(8, ge=1)
+    request_timeout_s: float = Field(65.0, gt=0)
     # USD per 1M tokens (input, output). Override per deployment; used for cost accounting.
     llm_price_fast: tuple[float, float] = (0.10, 0.50)
     llm_price_strong: tuple[float, float] = (4.0, 20.0)

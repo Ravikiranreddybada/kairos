@@ -1,0 +1,12 @@
+{
+  "id": "P0-04",
+  "at": "2026-11-28T07:13:10+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_async_chat.py -q",
+      "exit": 1,
+      "tail": "        # This can be changed if it ever gets requested.\n        if isinstance(attr, property):\n            return lambda model, _name, val: attr.__set__(model, val)\n        elif cls.model_config.get('validate_assignment'):\n            return _SIMPLE_SETATTR_HANDLERS['validate_assignment']\n        elif name not in cls.__pydantic_fields__:\n            if cls.model_config.get('extra') != 'allow':\n                # TODO - matching error\n>               raise ValueError(f'\"{cls.__name__}\" object has no field \"{name}\"')\nE               ValueError: \"Settings\" object has no field \"llm_max_concurrency\"\n\n.venv/lib/python3.12/site-packages/pydantic/main.py:1163: ValueError\n=========================== short test summary info ============================\nFAILED tests/integration/test_async_chat.py::test_chat_concurrency_is_bounded_and_health_stays_fast\nFAILED tests/integration/test_async_chat.py::test_chat_deadline_returns_problem_detail"
+    }
+  ],
+  "all_failed_before_change": true
+}

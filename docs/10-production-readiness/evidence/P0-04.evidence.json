@@ -1,0 +1,47 @@
+{
+  "id": "P0-04",
+  "at": "2026-11-28T07:18:06+00:00",
+  "base": "a7e11c6468787fa0633b8b8032ff09fb94d33399",
+  "head": "a7e11c6468787fa0633b8b8032ff09fb94d33399",
+  "fingerprint": "972bb2bd39d29811c2bf17b56b6455a7b519fd5ca4396644ba8eb25ce536f1a5",
+  "quick": false,
+  "changed_files": [
+    "docs/05-decisions/0026-async-chat-boundary.md",
+    "docs/05-decisions/README.md",
+    "src/kairos/api/main.py",
+    "src/kairos/config.py",
+    "src/kairos/llm/client.py",
+    "tests/integration/test_async_chat.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 405.6105,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/integration/test_async_chat.py -q",
+      "exit": 0,
+      "tail": "..                                                                       [100%]"
+    },
+    {
+      "cmd": "test \"$(ls docs/05-decisions/*.md | wc -l)\" -gt 23",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'AsyncAnthropic' src/kairos/llm/client.py",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "grep -q 'llm_max_concurrency' src/kairos/config.py",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "b18e55e04924b4d152008659d6dffdabba2e9e8fed015f50e63276520d75b31a"
+}

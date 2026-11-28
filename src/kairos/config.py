@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     env: Literal["dev", "test", "prod"] = "dev"
     data_dir: Path = Path("var")
+    warehouse_backend: Literal["duckdb", "postgres"] = "duckdb"
     pg_dsn: str | None = None
 
     # --- Data ---------------------------------------------------------------

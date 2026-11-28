@@ -22,7 +22,7 @@ import pandas as pd
 
 from kairos.config import Settings
 from kairos.data.contracts import validate_sales
-from kairos.data.warehouse import Warehouse
+from kairos.data.protocol import WarehouseProtocol
 from kairos.forecasting.backtest import backtest
 from kairos.forecasting.conformal import ConformalCalibrator, evaluate_coverage, series_scales
 from kairos.forecasting.features import feature_columns, future_frame
@@ -67,7 +67,9 @@ Segments = dict[tuple[str, str], str]
 
 def _segment(df: pd.DataFrame, segs: Segments) -> np.ndarray:
     """Model-selection segment per row, from data-driven ADI/CV² classes (see ``segmentation``)."""
-    return np.array([segs.get(k, "regular") for k in zip(df["store_id"], df["sku_id"], strict=True)])
+    return np.array(
+        [segs.get(k, "regular") for k in zip(df["store_id"], df["sku_id"], strict=True)]
+    )
 
 
 def _models(settings: Settings) -> dict[str, Forecaster]:
@@ -80,11 +82,14 @@ def _models(settings: Settings) -> dict[str, Forecaster]:
     if settings.foundation_model != "none":
         # A pretrained model is one more candidate: it ships only if it wins the backtest and gates (ADR-0018).
         if importlib.util.find_spec("chronos") is None:
-            log.warning("foundation model requested but not installed; pip install -e '.[foundation]'",
-                        fields={"foundation_model": settings.foundation_model})
+            log.warning(
+                "foundation model requested but not installed; pip install -e '.[foundation]'",
+                fields={"foundation_model": settings.foundation_model},
+            )
         else:
             models[settings.foundation_model] = FoundationForecaster(
-                settings.foundation_model, settings.foundation_model_id)
+                settings.foundation_model, settings.foundation_model_id
+            )
     return models
 
 
@@ -106,15 +111,20 @@ def compose(preds: dict[str, pd.DataFrame], spec: dict[str, str], segs: Segments
     return pd.concat(parts, ignore_index=True)
 
 
-def score_spec(oof: dict[str, pd.DataFrame], spec: dict[str, str], segs: Segments,
-               scales: pd.Series, alpha: float) -> dict[str, float]:
+def score_spec(
+    oof: dict[str, pd.DataFrame],
+    spec: dict[str, str],
+    segs: Segments,
+    scales: pd.Series,
+    alpha: float,
+) -> dict[str, float]:
     combined = compose(oof, spec, segs)
     m = summarize(combined, scales)
     cov = evaluate_coverage(combined, scales, alpha)
     return {**m, "coverage_empirical": cov["empirical"], "interval_width": cov["mean_width"]}
 
 
-def train(wh: Warehouse, settings: Settings, promote: bool = True) -> TrainResult:
+def train(wh: WarehouseProtocol, settings: Settings, promote: bool = True) -> TrainResult:
     registry = Registry(settings.registry_dir)
     sales, skus = wh.sales(), wh.table("dim_sku")
     H, alpha = settings.horizon_days, settings.interval_alpha
@@ -126,19 +136,27 @@ def train(wh: Warehouse, settings: Settings, promote: bool = True) -> TrainResul
 
     scales = series_scales(sales)
     patterns = classify_demand(sales)
-    segs: Segments = {(r.store_id, r.sku_id): model_segment(r.pattern) for r in patterns.itertuples()}
+    segs: Segments = {
+        (r.store_id, r.sku_id): model_segment(r.pattern) for r in patterns.itertuples()
+    }
     models = _models(settings)
 
     with span("pipeline.backtest", models=list(models)):
-        oof = {name: backtest(m, sales, skus, H, settings.backtest_folds) for name, m in models.items()}
-        oof = _with_ensemble(oof, ["date", "store_id", "sku_id", "h", "fold", "y", "stockout", "yhat"])
+        oof = {
+            name: backtest(m, sales, skus, H, settings.backtest_folds) for name, m in models.items()
+        }
+        oof = _with_ensemble(
+            oof, ["date", "store_id", "sku_id", "h", "fold", "y", "stockout", "yhat"]
+        )
 
     leaderboard = []
     for name, df in oof.items():
         seg = _segment(df, segs)
         for s in SEGMENTS:
             m = summarize(df[seg == s], scales)
-            leaderboard.append({"model": name, "segment": s, **{k: round(v, 4) for k, v in m.items()}})
+            leaderboard.append(
+                {"model": name, "segment": s, **{k: round(v, 4) for k, v in m.items()}}
+            )
     lb = pd.DataFrame(leaderboard)
     spec = {s: str(lb[lb.segment == s].sort_values("wape").iloc[0]["model"]) for s in SEGMENTS}
     metrics = score_spec(oof, spec, segs, scales, alpha)
@@ -152,12 +170,19 @@ def train(wh: Warehouse, settings: Settings, promote: bool = True) -> TrainResul
         champ_spec = {k: v for k, v in champ_spec.items() if k in SEGMENTS}
         if all(v in oof for v in champ_spec.values()):
             champion_metrics = score_spec(oof, champ_spec, segs, scales, alpha)
-            significance = compare_forecasts(compose(oof, spec, segs), compose(oof, champ_spec, segs))
+            significance = compare_forecasts(
+                compose(oof, spec, segs), compose(oof, champ_spec, segs)
+            )
 
-    gates = evaluate_gates(metrics, champion_metrics, quality.passed, 1 - alpha,
-                           settings.promotion_min_improvement,
-                           dm_p_value=significance["p_value"] if significance else None,
-                           champion_unservable=unservable)
+    gates = evaluate_gates(
+        metrics,
+        champion_metrics,
+        quality.passed,
+        1 - alpha,
+        settings.promotion_min_improvement,
+        dm_p_value=significance["p_value"] if significance else None,
+        champion_unservable=unservable,
+    )
 
     with span("pipeline.calibrate"):
         calibrator = ConformalCalibrator(alpha=alpha).fit(compose(oof, spec, segs), scales)
@@ -200,14 +225,23 @@ def train(wh: Warehouse, settings: Settings, promote: bool = True) -> TrainResul
         "significance_vs_champion": significance,
         "leaderboard": leaderboard,
         "gates": [g.__dict__ for g in gates],
-        "data": {"fingerprint": fingerprint(sales), "rows": len(sales),
-                 "start": str(sales.date.min().date()), "end": str(sales.date.max().date())},
+        "data": {
+            "fingerprint": fingerprint(sales),
+            "rows": len(sales),
+            "start": str(sales.date.min().date()),
+            "end": str(sales.date.max().date()),
+        },
         "feature_importance": importance,
         "demand_patterns": patterns.to_dict(orient="records"),
     }
     files: dict[str, str | bytes] = {
-        "calibrator.json": json.dumps({"alpha": alpha, "quantiles": calibrator.quantiles,
-                                       "scales": {f"{k[0]}|{k[1]}": v for k, v in calibrator.scales.items()}}),
+        "calibrator.json": json.dumps(
+            {
+                "alpha": alpha,
+                "quantiles": calibrator.quantiles,
+                "scales": {f"{k[0]}|{k[1]}": v for k, v in calibrator.scales.items()},
+            }
+        ),
         "quality.json": json.dumps(quality.to_dict(), indent=2),
     }
     # Snapshot of exactly what this run would serve, so a rollback can re-serve it.
@@ -215,8 +249,9 @@ def train(wh: Warehouse, settings: Settings, promote: bool = True) -> TrainResul
     files["hierarchy.csv"] = coherent.assign(run_id=run_id)[HIERARCHY_COLS].to_csv(index=False)
     if gbm and gbm.booster is not None:
         files["lightgbm.txt"] = gbm.booster.model_to_string()
-        files["lightgbm_meta.json"] = json.dumps({"categories": gbm.categories, "horizon": H,
-                                                   "features": gbm.features})
+        files["lightgbm_meta.json"] = json.dumps(
+            {"categories": gbm.categories, "horizon": H, "features": gbm.features}
+        )
     registry.save_run(run_id, manifest, files)
 
     passed = all(g.passed for g in gates)
@@ -224,9 +259,13 @@ def train(wh: Warehouse, settings: Settings, promote: bool = True) -> TrainResul
     if promoted:
         registry.promote(run_id, reason="; ".join(g.detail for g in gates))
         _publish(wh, bottom, coherent.assign(run_id=run_id))
-    log.info("training finished", fields={"run_id": run_id, "promoted": promoted, "spec": spec,
-                                          "wape": metrics["wape"]})
-    return TrainResult(run_id, promoted, spec, rounded, leaderboard, [g.__dict__ for g in gates], importance)
+    log.info(
+        "training finished",
+        fields={"run_id": run_id, "promoted": promoted, "spec": spec, "wape": metrics["wape"]},
+    )
+    return TrainResult(
+        run_id, promoted, spec, rounded, leaderboard, [g.__dict__ for g in gates], importance
+    )
 
 
 def _unservable_reason(registry: Registry, run_id: str, horizon: int) -> str | None:
@@ -256,16 +295,20 @@ def _upper_level_forecasts(sales: pd.DataFrame, H: int) -> pd.DataFrame:
     return pd.concat(rows, ignore_index=True)
 
 
-def publish_run(wh: Warehouse, registry: Registry, run_id: str) -> None:
+def publish_run(wh: WarehouseProtocol, registry: Registry, run_id: str) -> None:
     """Serve a registered run's forecast snapshot (used by rollback and manual promotion)."""
+
     def read(name: str) -> pd.DataFrame:
-        return pd.read_csv(io.StringIO(registry.read_file(run_id, name)), parse_dates=["date"],
-                           dtype={"run_id": str})
+        return pd.read_csv(
+            io.StringIO(registry.read_file(run_id, name)),
+            parse_dates=["date"],
+            dtype={"run_id": str},
+        )
 
     _publish(wh, read("forecast.csv"), read("hierarchy.csv"))
 
 
-def rollback(wh: Warehouse, settings: Settings) -> str:
+def rollback(wh: WarehouseProtocol, settings: Settings) -> str:
     """Restore the previous champion *and* the forecasts it produced.
 
     Flipping ``champion.json`` alone would leave planners reading the newer
@@ -278,7 +321,9 @@ def rollback(wh: Warehouse, settings: Settings) -> str:
         publish_run(wh, registry, previous)
     except FileNotFoundError:
         if current:
-            registry.promote(current, reason="rollback aborted: previous run has no forecast snapshot")
+            registry.promote(
+                current, reason="rollback aborted: previous run has no forecast snapshot"
+            )
         raise
     log.info("rolled back", fields={"from": current, "to": previous})
     return previous
@@ -288,17 +333,9 @@ FORECAST_COLS = ["date", "store_id", "sku_id", "yhat", "lo", "hi", "model", "run
 HIERARCHY_COLS = ["date", "node", "yhat", "run_id"]
 
 
-def _publish(wh: Warehouse, bottom: pd.DataFrame, coherent: pd.DataFrame) -> None:
+def _publish(wh: WarehouseProtocol, bottom: pd.DataFrame, coherent: pd.DataFrame) -> None:
     """Atomically replace the served forecast tables (readers see old or new, never half).
 
     The only writer of ``fact_forecast`` (CLAUDE.md invariant 3).
     """
-    with wh.cursor() as cur:
-        cur.register("_fc", bottom[FORECAST_COLS])
-        cur.register("_node", coherent[HIERARCHY_COLS])
-        cur.execute("BEGIN TRANSACTION")
-        cur.execute("CREATE OR REPLACE TABLE fact_forecast AS SELECT * FROM _fc")
-        cur.execute("CREATE OR REPLACE TABLE fact_forecast_hierarchy AS SELECT * FROM _node")
-        cur.execute("COMMIT")
-        cur.unregister("_fc")
-        cur.unregister("_node")
+    wh.publish_forecasts(bottom[FORECAST_COLS], coherent[HIERARCHY_COLS])

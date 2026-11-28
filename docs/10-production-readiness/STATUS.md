@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 60, IN_PROGRESS 0, BLOCKED 0, DONE 6. Generated 2026-11-27T15:27:02+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 59, IN_PROGRESS 0, BLOCKED 0, DONE 7. Generated 2026-11-28T06:54:43+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -36,7 +36,7 @@ Total **66** tasks. TODO 60, IN_PROGRESS 0, BLOCKED 0, DONE 6. Generated 2026-11
 | [E-12](tasks/E-12-artifact-strategy-stop-baking-data-into-the-imag.md) | P1 | 1 | TODO | P0-02, P0-08 | - | Artifact strategy: stop baking data into the image |
 | [E-13](tasks/E-13-canary-or-blue-green-rollout-with-automatic-roll.md) | P1 | 2 | TODO | P0-08 | - | Canary or blue-green rollout with automatic rollback |
 | [E-14](tasks/E-14-ledger-concurrent-append-correctness-under-postg.md) | P0 | 1 | TODO | P0-02 | - | Ledger concurrent-append correctness under Postgres |
-| [P0-01](tasks/P0-01-postgres-serving-backend-behind-the-warehouse-se.md) | P0 | 1 | TODO | P0-17 | - | Postgres serving backend behind the Warehouse seam |
+| [P0-01](tasks/P0-01-postgres-serving-backend-behind-the-warehouse-se.md) | P0 | 1 | DONE | P0-17 | `6dc990b237` pass | Postgres serving backend behind the Warehouse seam |
 | [P0-02](tasks/P0-02-move-all-state-off-the-local-disk-ledger-memory-.md) | P0 | 1 | TODO | P0-01 | - | Move all state off the local disk (ledger, memory, models) |
 | [P0-03](tasks/P0-03-shared-semantic-cache-redis-ttl-versioned-keys.md) | P0 | 1 | TODO | P0-17 | - | Shared semantic cache (Redis, TTL, versioned keys) |
 | [P0-04](tasks/P0-04-async-llm-client-bounded-concurrency-request-tim.md) | P0 | 1 | TODO | E-05 | - | Async LLM client, bounded concurrency, request timeouts |

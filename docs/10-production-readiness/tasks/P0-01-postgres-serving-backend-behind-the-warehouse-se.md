@@ -4,7 +4,7 @@ title: Postgres serving backend behind the Warehouse seam
 priority: P0
 phase: 1
 source: PDF P0#1, P1#1; MD §1
-status: TODO
+status: DONE
 depends_on: [P0-17]
 effort: 3d
 adr: required: Postgres serving backend
@@ -99,8 +99,6 @@ Extra checks: `test "$(ls docs/05-decisions/*.md | wc -l)" -gt 23`, `grep -q 'pu
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+Red check ok: the new tests fail before the change. Now write the code.
+VERIFY PASSED -> docs/10-production-readiness/evidence/P0-01.evidence.json
 ```

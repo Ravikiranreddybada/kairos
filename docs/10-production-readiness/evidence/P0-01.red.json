@@ -1,0 +1,17 @@
+{
+  "id": "P0-01",
+  "at": "2026-11-27T15:48:08+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_warehouse_contract.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n____________ ERROR collecting tests/unit/test_warehouse_contract.py ____________\nImportError while importing test module '/home/ravi/kairos/tests/unit/test_warehouse_contract.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_warehouse_contract.py:8: in <module>\n    from kairos.data.protocol import WarehouseProtocol\nE   ModuleNotFoundError: No module named 'kairos.data.protocol'\n=========================== short test summary info ============================\nERROR tests/unit/test_warehouse_contract.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_pg_warehouse.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_____________ ERROR collecting tests/service/test_pg_warehouse.py ______________\nImportError while importing test module '/home/ravi/kairos/tests/service/test_pg_warehouse.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/service/test_pg_warehouse.py:7: in <module>\n    from alembic import command\nE   ModuleNotFoundError: No module named 'alembic'\n=========================== short test summary info ============================\nERROR tests/service/test_pg_warehouse.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

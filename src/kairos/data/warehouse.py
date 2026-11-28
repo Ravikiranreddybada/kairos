@@ -27,7 +27,9 @@ from kairos.infra.retry import retry
 
 # pandas DataFrames passed to ``cursor.register`` still work with this config.
 SANDBOX_CONFIG: dict[str, str | bool | int | float | list[str]] = {
-    "enable_external_access": False, "lock_configuration": True}
+    "enable_external_access": False,
+    "lock_configuration": True,
+}
 
 
 class QueryTimeout(RuntimeError):
@@ -35,6 +37,8 @@ class QueryTimeout(RuntimeError):
 
 
 TABLES = ("dim_store", "dim_sku", "dim_supplier", "fact_sales", "fact_inventory")
+FORECAST_COLS = ["date", "store_id", "sku_id", "yhat", "lo", "hi", "model", "run_id"]
+HIERARCHY_COLS = ["date", "node", "yhat", "run_id"]
 
 SCHEMA_DOC = """
 dim_store(store_id TEXT PK, region TEXT, size_factor DOUBLE)
@@ -80,21 +84,30 @@ class Warehouse:
                 cur.unregister("_tmp")
             cur.execute("CREATE OR REPLACE VIEW v_sales AS SELECT * FROM fact_sales")
 
-    def query(self, sql: str, params: list[object] | None = None, timeout_s: float | None = None) -> pd.DataFrame:
+    def query(
+        self, sql: str, params: list[object] | None = None, timeout_s: float | None = None
+    ) -> pd.DataFrame:
         # Retry only a single read-only SELECT, never a mutating statement.
         try:
             parsed = sqlglot.parse(sql, read="duckdb")
-            read_only = (len(parsed) == 1 and isinstance(parsed[0], exp.Select)
-                         and not any(parsed[0].find_all(exp.DML, exp.DDL)))
+            read_only = (
+                len(parsed) == 1
+                and isinstance(parsed[0], exp.Select)
+                and not any(parsed[0].find_all(exp.DML, exp.DDL))
+            )
         except sqlglot.errors.ParseError:
             read_only = False
+
         def operation() -> pd.DataFrame:
             return self._query_once(sql, params, timeout_s)
+
         if read_only:
             return retry(operation, transient=(duckdb.SerializationException,))
         return operation()
 
-    def _query_once(self, sql: str, params: list[object] | None, timeout_s: float | None) -> pd.DataFrame:
+    def _query_once(
+        self, sql: str, params: list[object] | None, timeout_s: float | None
+    ) -> pd.DataFrame:
         with self.cursor() as cur:
             if timeout_s is None:
                 return cur.execute(sql, params or []).df()
@@ -117,7 +130,9 @@ class Warehouse:
             where.append("sku_id = ?")
             params.append(sku_id)
         clause = f"WHERE {' AND '.join(where)}" if where else ""
-        df = self.query(f"SELECT * FROM fact_sales {clause} ORDER BY store_id, sku_id, date", params)
+        df = self.query(
+            f"SELECT * FROM fact_sales {clause} ORDER BY store_id, sku_id, date", params
+        )
         df["date"] = pd.to_datetime(df["date"])
         return df
 
@@ -125,6 +140,25 @@ class Warehouse:
         if name not in TABLES:
             raise ValueError(f"unknown table {name}")
         return self.query(f"SELECT * FROM {name}")
+
+    def publish_forecasts(self, bottom: pd.DataFrame, coherent: pd.DataFrame) -> None:
+        """Replace both served forecast tables in one transaction."""
+        with self.cursor() as cur:
+            cur.register("_fc", bottom[FORECAST_COLS])
+            cur.register("_node", coherent[HIERARCHY_COLS])
+            try:
+                cur.execute("BEGIN TRANSACTION")
+                cur.execute("CREATE OR REPLACE TABLE fact_forecast AS SELECT * FROM _fc")
+                cur.execute(
+                    "CREATE OR REPLACE TABLE fact_forecast_hierarchy AS SELECT * FROM _node"
+                )
+                cur.execute("COMMIT")
+            except Exception:
+                cur.execute("ROLLBACK")
+                raise
+            finally:
+                cur.unregister("_fc")
+                cur.unregister("_node")
 
     def close(self) -> None:
         self._con.close()

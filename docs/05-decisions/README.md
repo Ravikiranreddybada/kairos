@@ -31,3 +31,4 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0024](0024-postgres-serving-warehouse.md) | PostgreSQL serving warehouse behind the warehouse protocol | Accepted |
 | [0025](0025-shared-state-stores.md) | Shared state stores behind local-compatible seams | Accepted |
 | [0026](0026-async-chat-boundary.md) | Async chat boundary with bounded synchronous graph execution | Accepted |
+| [0027](0027-database-keys-and-oidc-identities.md) | Database API keys and OIDC identities | Accepted |

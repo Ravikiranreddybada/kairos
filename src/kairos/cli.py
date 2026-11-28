@@ -1,14 +1,14 @@
 """``kairos`` command line.
 
-    kairos seed                 generate + load synthetic data
-    kairos train [--no-promote] backtest, select, calibrate, register, promote
-    kairos ask "question"       one copilot turn (prints JSON)
-    kairos eval [--gate]        run the golden-set eval; --gate exits 1 on regression
-    kairos serve                start the REST API
-    kairos mcp                  start the MCP server on stdio
-    kairos rollback             restore the previous champion
-    kairos health               model drift / staleness report (JSON)
-    kairos stress S01 SKU002 [--delay 7] [--shock 30]   Monte-Carlo supply-risk stress test
+kairos seed                 generate + load synthetic data
+kairos train [--no-promote] backtest, select, calibrate, register, promote
+kairos ask "question"       one copilot turn (prints JSON)
+kairos eval [--gate]        run the golden-set eval; --gate exits 1 on regression
+kairos serve                start the REST API
+kairos mcp                  start the MCP server on stdio
+kairos rollback             restore the previous champion
+kairos health               model drift / staleness report (JSON)
+kairos stress S01 SKU002 [--delay 7] [--shock 30]   Monte-Carlo supply-risk stress test
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import UTC, datetime, timedelta
 
 from kairos.config import get_settings
 from kairos.observability import configure_logging
@@ -45,24 +46,56 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--delay", type=float, default=0.0, help="supplier delay in days")
     st.add_argument("--shock", type=float, default=0.0, help="demand shock in percent")
     st.add_argument("--service-level", type=float, default=0.95)
+    keys = sub.add_parser("keys")
+    key_sub = keys.add_subparsers(dest="key_cmd", required=True)
+    create = key_sub.add_parser("create")
+    create.add_argument("--tenant", required=True)
+    create.add_argument(
+        "--scope", action="append", required=True, choices=("read", "admin", "approve")
+    )
+    create.add_argument("--expires-in-hours", type=float)
+    revoke = key_sub.add_parser("revoke")
+    revoke.add_argument("id")
+    rotate = key_sub.add_parser("rotate")
+    rotate.add_argument("id")
+    rotate.add_argument("--overlap-seconds", type=int, default=0)
+    key_sub.add_parser("list")
     args = p.parse_args(argv)
 
     settings = get_settings()
-    configure_logging("WARNING" if args.cmd in ("ask", "mcp", "eval", "health", "stress") else "INFO")
+    configure_logging(
+        "WARNING" if args.cmd in ("ask", "mcp", "eval", "health", "stress") else "INFO"
+    )
 
     if args.cmd == "seed":
         from kairos.bootstrap import seed
 
         wh = seed(settings)
-        print(json.dumps({"seeded": str(settings.warehouse_path),
-                          "rows": int(wh.query("SELECT COUNT(*) n FROM fact_sales").n[0])}))
+        print(
+            json.dumps(
+                {
+                    "seeded": str(settings.warehouse_path),
+                    "rows": int(wh.query("SELECT COUNT(*) n FROM fact_sales").n[0]),
+                }
+            )
+        )
     elif args.cmd == "train":
         from kairos.data.warehouse import Warehouse
         from kairos.forecasting.pipeline import train
 
         r = train(Warehouse(settings.warehouse_path), settings, promote=not args.no_promote)
-        print(json.dumps({"run_id": r.run_id, "promoted": r.promoted, "spec": r.spec, "metrics": r.metrics,
-                          "gates": r.gates}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "run_id": r.run_id,
+                    "promoted": r.promoted,
+                    "spec": r.spec,
+                    "metrics": r.metrics,
+                    "gates": r.gates,
+                },
+                indent=2,
+            )
+        )
     elif args.cmd == "ask":
         from kairos.bootstrap import build
 
@@ -90,13 +123,44 @@ def main(argv: list[str] | None = None) -> int:
         from kairos.forecasting.pipeline import rollback
 
         print(json.dumps({"champion": rollback(Warehouse(settings.warehouse_path), settings)}))
+    elif args.cmd == "keys":
+        from kairos.api.keystore import KeyStore
+
+        if not settings.pg_dsn:
+            p.error("KAIROS_PG_DSN is required for key management")
+        store = KeyStore.postgres(settings.pg_dsn)
+        if args.key_cmd == "create":
+            expires = (
+                datetime.now(UTC) + timedelta(hours=args.expires_in_hours)
+                if args.expires_in_hours is not None
+                else None
+            )
+            created = store.create(args.tenant, set(args.scope), expires)
+            print(json.dumps({**created.__dict__, "scopes": sorted(created.scopes)}))
+        elif args.key_cmd == "revoke":
+            store.revoke(args.id)
+            print(json.dumps({"revoked": args.id}))
+        elif args.key_cmd == "rotate":
+            created = store.rotate(args.id, args.overlap_seconds)
+            print(json.dumps({**created.__dict__, "scopes": sorted(created.scopes)}))
+        else:
+            print(json.dumps(store.list(), indent=2))
     elif args.cmd in ("health", "stress"):
         from kairos.data.warehouse import Warehouse
         from kairos.forecasting.service import ForecastService
 
         svc = ForecastService(Warehouse(settings.warehouse_path, read_only=True), settings)
-        out = svc.model_health() if args.cmd == "health" else svc.stress_test(
-            args.store_id.upper(), args.sku_id.upper(), args.service_level, args.delay, args.shock)
+        out = (
+            svc.model_health()
+            if args.cmd == "health"
+            else svc.stress_test(
+                args.store_id.upper(),
+                args.sku_id.upper(),
+                args.service_level,
+                args.delay,
+                args.shock,
+            )
+        )
         print(json.dumps(out, indent=2, default=str))
     return 0
 

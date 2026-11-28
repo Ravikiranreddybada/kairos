@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     admin_api_keys: list[str] = Field(default_factory=lambda: ["dev-admin-key"])
     # May approve/reject purchase-order proposals (four-eyes: never the proposer's own).
     approver_api_keys: list[str] = Field(default_factory=lambda: ["dev-approver-key"])
+    auth_backend: Literal["env", "database"] = "env"
+    oidc_issuer: str | None = None
+    oidc_audience: str | None = None
+    oidc_jwks_url: str | None = None
     rate_limit_per_min: int = 120
     limiter_backend: Literal["memory", "redis"] = "memory"
     limiter_fail_closed: bool = False

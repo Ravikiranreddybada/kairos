@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from kairos import __version__
 from kairos.anomaly.detector import DetectorConfig, detect
+from kairos.api.keystore import JWTVerifier, KeyStore, Principal
 from kairos.api.schemas import (
     ChatRequest,
     ChatResponse,
@@ -64,6 +65,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
     else:
         app.state.limiter = TokenBucket(system_settings.rate_limit_per_min)
+    if getattr(system_settings, "auth_backend", "env") == "database":
+        if not system_settings.pg_dsn:
+            raise RuntimeError("KAIROS_PG_DSN is required for database authentication")
+        app.state.keystore = KeyStore.postgres(system_settings.pg_dsn)
+    if (
+        getattr(system_settings, "oidc_issuer", None)
+        and getattr(system_settings, "oidc_audience", None)
+        and getattr(system_settings, "oidc_jwks_url", None)
+    ):
+        app.state.jwt_verifier = JWTVerifier(
+            system_settings.oidc_issuer,
+            system_settings.oidc_audience,
+            jwks_url=system_settings.oidc_jwks_url,
+        )
     app.state.training = asyncio.Lock()
     concurrency = getattr(
         app.state.system.settings, "llm_max_concurrency", settings.llm_max_concurrency
@@ -229,12 +244,14 @@ def model_health(
 # approver signs off (four-eyes), outcomes feed lessons. Every event is hash-chained.
 @app.post("/v1/decisions/proposals", status_code=201, tags=["decisions"])
 def propose(
-    req: ProposalRequest, s: System = Depends(system), kid: str = Depends(require_api_key)
+    req: ProposalRequest,
+    s: System = Depends(system),
+    principal: Principal = Depends(require_api_key),
 ) -> dict[str, Any]:
     snapshot = s.forecasts.inventory_policy(req.store_id, req.sku_id, req.service_level)
     if not snapshot["decision"]["should_order"]:
         raise HTTPException(409, f"no order recommended: {snapshot['decision']['rationale']}")
-    return s.ledger.propose(snapshot, actor=kid)
+    return s.ledger.propose(snapshot, actor=principal.subject)
 
 
 @app.get("/v1/decisions/proposals", tags=["decisions"])
@@ -265,9 +282,11 @@ def approve(
     proposal_id: str,
     req: DecideRequest,
     s: System = Depends(system),
-    kid: str = Depends(require_approver_key),
+    principal: Principal = Depends(require_approver_key),
 ) -> dict[str, Any]:
-    return s.ledger.decide(proposal_id, True, actor=kid, qty=req.qty, reason=req.reason)
+    return s.ledger.decide(
+        proposal_id, True, actor=principal.subject, qty=req.qty, reason=req.reason
+    )
 
 
 @app.post("/v1/decisions/proposals/{proposal_id}/reject", tags=["decisions"])
@@ -275,9 +294,9 @@ def reject(
     proposal_id: str,
     req: DecideRequest,
     s: System = Depends(system),
-    kid: str = Depends(require_approver_key),
+    principal: Principal = Depends(require_approver_key),
 ) -> dict[str, Any]:
-    return s.ledger.decide(proposal_id, False, actor=kid, reason=req.reason)
+    return s.ledger.decide(proposal_id, False, actor=principal.subject, reason=req.reason)
 
 
 @app.post("/v1/decisions/proposals/{proposal_id}/outcome", tags=["decisions"])
@@ -285,9 +304,9 @@ def outcome(
     proposal_id: str,
     req: OutcomeRequest,
     s: System = Depends(system),
-    kid: str = Depends(require_api_key),
+    principal: Principal = Depends(require_api_key),
 ) -> dict[str, Any]:
-    return s.ledger.record_outcome(proposal_id, req.actual_demand, actor=kid)
+    return s.ledger.record_outcome(proposal_id, req.actual_demand, actor=principal.subject)
 
 
 @app.get("/v1/decisions/lessons", tags=["decisions"])

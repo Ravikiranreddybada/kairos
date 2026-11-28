@@ -1,0 +1,59 @@
+{
+  "id": "P0-06",
+  "at": "2026-11-28T10:01:49+00:00",
+  "base": "fe9bea58d2b81c4a18452511261eca66d3cc489a",
+  "head": "fe9bea58d2b81c4a18452511261eca66d3cc489a",
+  "fingerprint": "eebb6fe0b8be6515ef1c5d92fc9961cc5affd20918e6bc91d7e85fc8f78dac09",
+  "quick": false,
+  "changed_files": [
+    ".env.example",
+    "docs/05-decisions/0027-database-keys-and-oidc-identities.md",
+    "docs/05-decisions/README.md",
+    "migrations/versions/0002_api_keys.py",
+    "pyproject.toml",
+    "src/kairos/api/keystore.py",
+    "src/kairos/api/main.py",
+    "src/kairos/api/security.py",
+    "src/kairos/cli.py",
+    "src/kairos/config.py",
+    "tests/service/test_keystore_pg.py",
+    "tests/unit/test_jwt_auth.py",
+    "tests/unit/test_keystore.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 348.6257,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_keystore.py -q",
+      "exit": 0,
+      "tail": "..                                                                       [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_jwt_auth.py -q",
+      "exit": 0,
+      "tail": "..                                                                       [100%]"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_keystore_pg.py -q",
+      "exit": 0,
+      "tail": ".                                                                        [100%]"
+    },
+    {
+      "cmd": "test \"$(ls docs/05-decisions/*.md | wc -l)\" -gt 23",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "! grep -n 'dev-key\\|dev-admin-key' .env.example",
+      "exit": 0,
+      "tail": ""
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "dcd515349f24401fa6493e7e3d54ef05a7c510e7a288656815945c7e1ce679b0"
+}

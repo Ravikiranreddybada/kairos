@@ -28,7 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-prod = ["alembic>=1.13", "sqlalchemy>=2.0", "psycopg[binary,pool]>=3.2", "boto3>=1.35", "redis>=5.0"]
+prod = ["alembic>=1.13", "sqlalchemy>=2.0", "psycopg[binary,pool]>=3.2", "boto3>=1.35", "redis>=5.0", "pyjwt[crypto]>=2.9"]
 llm = ["anthropic>=0.40"]
 mcp = ["mcp>=2.0"]
 tracking = ["mlflow>=2.14"]

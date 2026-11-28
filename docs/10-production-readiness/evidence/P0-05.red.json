@@ -1,0 +1,17 @@
+{
+  "id": "P0-05",
+  "at": "2026-11-28T07:18:57+00:00",
+  "results": [
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_limiter_contract.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_____________ ERROR collecting tests/unit/test_limiter_contract.py _____________\nImportError while importing test module '/home/ravi/kairos/tests/unit/test_limiter_contract.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/unit/test_limiter_contract.py:1: in <module>\n    from kairos.api.security import Limiter, TokenBucket\nE   ImportError: cannot import name 'Limiter' from 'kairos.api.security' (/home/ravi/kairos/src/kairos/api/security.py)\n=========================== short test summary info ============================\nERROR tests/unit/test_limiter_contract.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    },
+    {
+      "cmd": ".venv/bin/pytest -m service tests/service/test_redis_limiter.py -q",
+      "exit": 2,
+      "tail": "==================================== ERRORS ====================================\n_____________ ERROR collecting tests/service/test_redis_limiter.py _____________\nImportError while importing test module '/home/ravi/kairos/tests/service/test_redis_limiter.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/lib/python3.12/importlib/__init__.py:90: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/service/test_redis_limiter.py:5: in <module>\n    from kairos.api.redis_limiter import RedisTokenBucket\nE   ModuleNotFoundError: No module named 'kairos.api.redis_limiter'\n=========================== short test summary info ============================\nERROR tests/service/test_redis_limiter.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!"
+    }
+  ],
+  "all_failed_before_change": true
+}

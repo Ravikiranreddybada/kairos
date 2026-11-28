@@ -11,8 +11,14 @@ import hashlib
 import hmac
 import threading
 import time
+from typing import Protocol, runtime_checkable
 
 from fastapi import Header, HTTPException, Request, status
+
+
+@runtime_checkable
+class Limiter(Protocol):
+    def allow(self, key: str, cost: float = 1.0) -> tuple[bool, float]: ...
 
 
 class TokenBucket:
@@ -48,8 +54,11 @@ def require_api_key(request: Request, x_api_key: str | None = Header(None)) -> s
     cost = 5.0 if request.url.path.startswith("/v1/agent") else 1.0
     ok, retry = request.app.state.limiter.allow(kid, cost)
     if not ok:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "rate limit exceeded",
-                            headers={"Retry-After": str(int(retry) + 1)})
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "rate limit exceeded",
+            headers={"Retry-After": str(int(retry) + 1)},
+        )
     return kid
 
 

@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     # May approve/reject purchase-order proposals (four-eyes: never the proposer's own).
     approver_api_keys: list[str] = Field(default_factory=lambda: ["dev-approver-key"])
     rate_limit_per_min: int = 120
+    limiter_backend: Literal["memory", "redis"] = "memory"
+    limiter_fail_closed: bool = False
 
     @model_validator(mode="after")
     def _no_dev_keys_in_prod(self) -> Settings:

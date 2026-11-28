@@ -52,7 +52,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     if not hasattr(app.state, "system"):  # tests inject their own System
         app.state.system = build(settings)
-    app.state.limiter = TokenBucket(app.state.system.settings.rate_limit_per_min)
+    system_settings = app.state.system.settings
+    if getattr(system_settings, "limiter_backend", "memory") == "redis":
+        from kairos.api.redis_limiter import RedisTokenBucket
+        from kairos.infra.redis import redis_client
+
+        app.state.limiter = RedisTokenBucket(
+            redis_client(system_settings.redis_url),
+            system_settings.rate_limit_per_min,
+            system_settings.limiter_fail_closed,
+        )
+    else:
+        app.state.limiter = TokenBucket(system_settings.rate_limit_per_min)
     app.state.training = asyncio.Lock()
     concurrency = getattr(
         app.state.system.settings, "llm_max_concurrency", settings.llm_max_concurrency

@@ -18,7 +18,7 @@ Regression rule: after any task, `make check` must be at least this good. New te
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 54, IN_PROGRESS 0, BLOCKED 0, DONE 12. Generated 2026-11-28T10:01:52+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 53, IN_PROGRESS 0, BLOCKED 0, DONE 13. Generated 2026-11-28T10:07:20+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Evidence | Title |
 |---|---|---|---|---|---|---|
@@ -42,7 +42,7 @@ Total **66** tasks. TODO 54, IN_PROGRESS 0, BLOCKED 0, DONE 12. Generated 2026-1
 | [P0-04](tasks/P0-04-async-llm-client-bounded-concurrency-request-tim.md) | P0 | 1 | DONE | E-05 | `b18e55e049` pass | Async LLM client, bounded concurrency, request timeouts |
 | [P0-05](tasks/P0-05-redis-backed-rate-limiter-per-key-and-tenant.md) | P0 | 1 | DONE | P0-03 | `3b0f950588` pass | Redis-backed rate limiter per key and tenant |
 | [P0-06](tasks/P0-06-hashed-api-keys-in-db-with-scopes-expiry-rotatio.md) | P0 | 1 | DONE | P0-01, P0-17 | `dcd515349f` pass | Hashed API keys in DB with scopes, expiry, rotation; OIDC/JWT for users |
-| [P0-07](tasks/P0-07-layered-prompt-injection-defence-and-red-team-su.md) | P0 | 1 | TODO | E-05 | - | Layered prompt-injection defence and red-team suite |
+| [P0-07](tasks/P0-07-layered-prompt-injection-defence-and-red-team-su.md) | P0 | 1 | DONE | E-05 | `d28b3f6c21` pass | Layered prompt-injection defence and red-team suite |
 | [P0-08](tasks/P0-08-ci-cd-pipeline-build-scan-sign-push-deploy-by-di.md) | P0 | 1 | DONE | - | `7d758952ff` pass | CI/CD pipeline: build, scan, sign, push, deploy by digest |
 | [P0-09](tasks/P0-09-encryption-at-rest-database-buckets-backups.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Encryption at rest (database, buckets, backups) |
 | [P0-10](tasks/P0-10-tls-ingress-cert-manager-hsts.md) | P0 | 1 | DONE | - | `22e674145e` pass | TLS ingress, cert-manager, HSTS |

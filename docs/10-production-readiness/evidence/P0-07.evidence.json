@@ -1,0 +1,48 @@
+{
+  "id": "P0-07",
+  "at": "2026-11-28T10:07:17+00:00",
+  "base": "c66f48fffb75dec17c09b16ca435b3354d770256",
+  "head": "c66f48fffb75dec17c09b16ca435b3354d770256",
+  "fingerprint": "2624f2488c4217875bae7b8c8fb5d5493d6b697b8f9463ff2febe38e0cb00526",
+  "quick": false,
+  "changed_files": [
+    "docs/05-decisions/0028-layered-prompt-injection-defence.md",
+    "docs/05-decisions/README.md",
+    "src/kairos/agent/graph.py",
+    "src/kairos/evals/golden.jsonl",
+    "src/kairos/llm/injection.py",
+    "tests/data/redteam.jsonl",
+    "tests/unit/test_redteam.py"
+  ],
+  "guard_warnings": [],
+  "commands": [
+    {
+      "cmd": "make check",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 287.1067,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    },
+    {
+      "cmd": ".venv/bin/pytest tests/unit/test_redteam.py -q",
+      "exit": 0,
+      "tail": "....                                                                     [100%]"
+    },
+    {
+      "cmd": "test \"$(ls docs/05-decisions/*.md | wc -l)\" -gt 23",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": "test $(wc -l < tests/data/redteam.jsonl) -ge 60",
+      "exit": 0,
+      "tail": ""
+    },
+    {
+      "cmd": ".venv/bin/kairos eval --gate",
+      "exit": 0,
+      "tail": "    \"security_pass_rate\": 1.0,\n    \"must_contain_rate\": 1.0,\n    \"p95_latency_ms\": 290.7339,\n    \"mean_cost_usd\": 0.0\n  },\n  \"tool_f1_by_category\": {\n    \"forecast\": 1.0,\n    \"inventory\": 1.0,\n    \"what_if\": 1.0,\n    \"anomaly\": 1.0,\n    \"analytics\": 1.0,\n    \"policy\": 1.0,\n    \"security\": 1.0,\n    \"out_of_scope\": 1.0,\n    \"explain\": 1.0,\n    \"worklist\": 1.0,\n    \"risk\": 1.0,\n    \"network\": 1.0,\n    \"health\": 1.0,\n    \"decisions\": 1.0,\n    \"docs_nav\": 1.0\n  },\n  \"failures\": [],\n  \"gate_passed\": true\n}"
+    }
+  ],
+  "problems": [],
+  "passed": true,
+  "sha256": "d28b3f6c21457331b31c79f233a8d2f90056f6635ef32c1799e912661d9766f8"
+}

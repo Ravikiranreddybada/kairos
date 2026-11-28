@@ -4,7 +4,7 @@ title: Layered prompt-injection defence and red-team suite
 priority: P0
 phase: 1
 source: PDF P0#7
-status: TODO
+status: DONE
 depends_on: [E-05]
 effort: 3d
 adr: required: layered injection defence
@@ -82,8 +82,6 @@ Extra checks: `test "$(ls docs/05-decisions/*.md | wc -l)" -gt 23`, `test $(wc -
 
 ## Evidence (paste real output only; leave empty until you have it)
 ```text
-commit:
-taskctl red:    (paste the "Red check ok" line)
-taskctl verify: (paste the "VERIFY PASSED -> evidence/..." line)
-git diff --stat base..HEAD:
+Red check ok: the new tests fail before the change. Now write the code.
+VERIFY PASSED -> docs/10-production-readiness/evidence/P0-07.evidence.json
 ```

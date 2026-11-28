@@ -32,3 +32,4 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0025](0025-shared-state-stores.md) | Shared state stores behind local-compatible seams | Accepted |
 | [0026](0026-async-chat-boundary.md) | Async chat boundary with bounded synchronous graph execution | Accepted |
 | [0027](0027-database-keys-and-oidc-identities.md) | Database API keys and OIDC identities | Accepted |
+| [0028](0028-layered-prompt-injection-defence.md) | Layered prompt-injection defence | Accepted |

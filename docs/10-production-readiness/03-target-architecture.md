@@ -1,7 +1,7 @@
 # 03 - Target architecture
 
 Rule one: **every production service is an OPTIONAL backend behind a seam.** The default stays DuckDB + SQLite + in-memory.
-So `make check`, CI and a laptop need no service (ADR-0003, CLAUDE.md testing rules). Production turns the backends on with settings.
+So the default run, CI and a laptop need no service (ADR-0003, CLAUDE.md testing rules). Production turns the backends on with settings.
 
 ## Seams: default vs production
 
@@ -43,10 +43,10 @@ flowchart LR
 
 Network: TLS ingress, NetworkPolicy default-deny (P0-10, P1-07). Transport: HSTS, CORS allow-list, body limits (P0-10..12).
 Identity: hashed keys, scopes, expiry, rotation, OIDC (P0-06). Tenant: `tenant_id` + Postgres RLS (P0-15).
-Data: encryption at rest and in transit (P0-09), backups (P0-18). LLM: layered injection defence, read-only tools, SQL guard, circuit breaker (P0-07, P0-14, E-04).
+Data: encryption at rest and in transit (P0-09), backups (P0-18). LLM: layered injection defence, read-only tools, SQL guard, circuit breaker (P0-07, P0-14; guard fuzzing E-04 is deferred).
 Supply chain: lockfile, scans, SBOM, signing (E-09, P1-08). Secrets: manager, rotation (P1-06).
 
-## Assumptions (change them in QUESTIONS.md if wrong)
+## Assumptions (change them in [QUESTIONS.md](QUESTIONS.md) if wrong)
 
 - Cloud-neutral. Kubernetes is the target (`infra/k8s/`). Render free tier stays a **demo** target only (E-12).
 - PostgreSQL 16 with pgvector. Redis 7. S3-compatible object store (MinIO in tests).

@@ -25,7 +25,7 @@ verify:
 
 # E-09 - Dependency lockfile and reproducible builds
 
-> Read first: [AGENTS.md](../../../AGENTS.md), [04-agent-guardrails.md](../04-agent-guardrails.md),
+> Read first: [AGENTS.md](../../../AGENTS.md), [04-build-rules.md](../04-build-rules.md),
 > [05-definition-of-done.md](../05-definition-of-done.md). Work on this task only.
 > Priority P1 · Phase 1 · Effort 1d · Audit source: MD §9 (extra)
 

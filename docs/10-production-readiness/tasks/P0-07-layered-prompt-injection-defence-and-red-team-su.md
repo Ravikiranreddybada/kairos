@@ -29,7 +29,7 @@ verify:
 
 # P0-07 - Layered prompt-injection defence and red-team suite
 
-> Read first: [AGENTS.md](../../../AGENTS.md), [04-agent-guardrails.md](../04-agent-guardrails.md),
+> Read first: [AGENTS.md](../../../AGENTS.md), [04-build-rules.md](../04-build-rules.md),
 > [05-definition-of-done.md](../05-definition-of-done.md). Work on this task only.
 > Priority P0 · Phase 1 · Effort 3d · Audit source: PDF P0#7
 

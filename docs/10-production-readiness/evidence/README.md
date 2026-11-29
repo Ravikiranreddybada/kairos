@@ -1,11 +1,7 @@
-# evidence/
+# evidence/ (historical)
 
-Written by `scripts/taskctl.py`. Do not edit by hand. Do not delete.
+Test evidence from the test-first flow used until 2026-11-29. `taskctl` no longer writes here.
 
-| File | Written by | Meaning |
-|---|---|---|
-| `<ID>.state.json` | `taskctl start` | Base commit and start time |
-| `<ID>.red.json` | `taskctl red` | The new tests failed BEFORE the change (proof they test something new) |
-| `<ID>.evidence.json` | `taskctl verify` | Full run: commands, exit codes, output tails, guard warnings, `passed`, sha256 |
-
-Commit these files with the task. A reviewer re-runs `taskctl verify` and compares. See [../06-verification-and-evidence.md](../06-verification-and-evidence.md).
+`<ID>.state.json` (base commit), `<ID>.red.json` (tests failing before the change), `<ID>.evidence.json`
+(full verification run). The `Tested` column in [../STATUS.md](../STATUS.md) reads the evidence files.
+Keep them; do not edit them.

@@ -25,7 +25,7 @@ verify:
 
 # E-03 - Log tool errors with traceback; retry policy for transient failures
 
-> Read first: [AGENTS.md](../../../AGENTS.md), [04-agent-guardrails.md](../04-agent-guardrails.md),
+> Read first: [AGENTS.md](../../../AGENTS.md), [04-build-rules.md](../04-build-rules.md),
 > [05-definition-of-done.md](../05-definition-of-done.md). Work on this task only.
 > Priority P1 · Phase 1 · Effort 1d · Audit source: MD §4 (extra)
 

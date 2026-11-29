@@ -38,35 +38,26 @@ Claude API rules (`src/kairos/llm/client.py`): `tool_choice` stays `{"type": "au
 Test rules: tests use `FakeLLM`. No API key, no network, no service in the default `make check`. Postgres, Redis and S3 are OPTIONAL backends behind seams. Tests that need them use marker `service` and run with `-m service`. They are deselected by default and must FAIL (not skip) when the service is missing.
 Never lower `src/kairos/evals/thresholds.json`. Fix the change or write an ADR.
 
-## Work protocol - follow it in this order, for ONE task at a time
+## Work protocol (build-first, since 2026-11-29)
 
-0. The working tree must be clean (commit or stash first). `taskctl start` refuses a dirty tree. In a fresh checkout or worktree run `make setup seed train` once.
-1. Pick a task from `docs/10-production-readiness/STATUS.md`. Check its `depends_on` are DONE.
-2. Read the task file fully. Read `docs/10-production-readiness/04-agent-guardrails.md`.
-3. Run the task's "Re-check" commands. Compare with "Current state". If they differ, stop and write it in `QUESTIONS.md`.
-4. `python3 scripts/taskctl.py start <ID>`
-5. Write the tests listed in the task. Run `python3 scripts/taskctl.py red <ID>`. The tests MUST fail first.
-6. Write the code. Touch only files in the task's `allowed` list.
-7. `python3 scripts/taskctl.py verify <ID>`. Read every line of the output. Fix until `VERIFY PASSED`.
-8. `python3 scripts/taskctl.py done <ID>` then `python3 scripts/taskctl.py board`.
-9. Paste the real command output into the task's Evidence section. Commit one task per commit: `<ID>: <title>`.
-10. Report in the format of `docs/10-production-readiness/05-definition-of-done.md`.
+The goal is to build: architecture, system design, code, libraries, model training, docs.
 
-If you cannot finish: `python3 scripts/taskctl.py block <ID> "<reason>"`. Never write "mostly done", "should work", or "implemented" without a passing `verify`.
+1. In a fresh checkout or worktree run `make setup seed train` once.
+2. `python3 scripts/taskctl.py next`, then `python3 scripts/taskctl.py start <ID>`.
+3. Read the task file and `docs/10-production-readiness/04-build-rules.md`.
+4. Build it. Write the ADR first if the task needs one. Libraries and training: `docs/10-production-readiness/10-ml-and-libraries.md`.
+5. Update the docs that describe the changed behaviour.
+6. `python3 scripts/taskctl.py done <ID>`, then take the next task.
+7. Report in the format of `docs/10-production-readiness/05-definition-of-done.md`.
 
-## Forbidden (the guard in `taskctl` detects these)
+No test writing, test run, review, human answer or phase gate is required for plan tasks. Open decision: pick the
+simplest option, log it in `QUESTIONS.md`, continue. Cannot build at all: `taskctl block <ID> "<reason>"` and move on.
+The test rules above apply when you do write or run tests. `DONE` means built, not tested.
 
-- Editing `src/kairos/evals/thresholds.json`.
-- Adding `skip`, `skipif`, `xfail`, `# type: ignore`, `assert True`, `NotImplementedError`, or TODO/FIXME markers.
-- Deleting a test file, or removing asserts from existing tests.
-- Mocking the unit under test. Mock only the outside boundary (network, clock, provider).
-- Changing a file that is not in the task's `allowed` list.
-- Writing evidence by hand, or claiming a command passed that you did not run.
-- Inventing a function, flag, file or API. Check it exists with `grep` or `ls` before you use it.
-- Starting a second task before the first is DONE or BLOCKED.
+## Never
 
-## Honesty rules
-
-- Write "NOT RUN" for anything you did not run. Write the exact reason.
-- If a tool is missing (Docker, kubectl, cloud access), say so. Do not simulate the result.
-- Quote real output. Do not paraphrase numbers.
+- Lower `src/kairos/evals/thresholds.json`.
+- Leave stubs presented as finished work.
+- Delete tests to hide a defect.
+- Invent a function, flag, file or API. Check it exists with `grep` or `ls` before you use it.
+- Claim a command passed that you did not run. Write "NOT RUN" with the reason. Do not simulate cloud or cluster results.

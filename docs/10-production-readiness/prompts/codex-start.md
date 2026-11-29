@@ -1,27 +1,21 @@
-# Prompt: start a Codex session on one task
+# Prompt: build a phase with Codex
 
-Copy everything in the block. Replace `<ID>`.
+Copy the block. Replace `<N>` (or name task IDs instead).
 
 ```text
-You work in the Kairos repo. Read AGENTS.md first. It is binding.
-Then read docs/10-production-readiness/04-agent-guardrails.md and 05-definition-of-done.md.
+You work in the Kairos repo. Read AGENTS.md first; its invariants are binding.
+Then read docs/10-production-readiness/04-build-rules.md and 05-definition-of-done.md.
 
-Your task: <ID>. Open docs/10-production-readiness/tasks/<ID>-*.md and read it fully.
+Build every open task of phase <N>. For each:
+1. python3 scripts/taskctl.py next --phase <N>
+2. python3 scripts/taskctl.py start <ID>, then read the task file.
+3. Build it: design, libraries, code, model training where the task says, docs.
+4. Check each name you use exists (grep or ls). No stubs. Do not lower eval thresholds.
+5. python3 scripts/taskctl.py done <ID>
 
-Rules:
-1. Work on this one task only. Do not start another.
-2. Run the "Re-check" commands in the task. If the output differs from "Current state", stop and write it in docs/10-production-readiness/QUESTIONS.md.
-3. Run: python3 scripts/taskctl.py start <ID>
-4. Write the tests first. Run: python3 scripts/taskctl.py red <ID>. The tests must FAIL.
-5. Write the code. Touch only the files in the task's "allowed" list.
-6. Run: python3 scripts/taskctl.py verify <ID>. Fix until it prints VERIFY PASSED. Read the full output.
-7. Run: python3 scripts/taskctl.py done <ID> and python3 scripts/taskctl.py board.
-8. Commit on branch prod/<ID>: "<ID>: <title>".
-9. Do not edit scripts/taskctl.py, evidence files, src/kairos/evals/thresholds.json, or any file outside "allowed".
-10. Never use skip, xfail, "# type: ignore", TODO, or NotImplementedError. Never remove asserts.
-11. Check that any function, flag or file exists (grep or ls) before you use it. Do not invent names.
-12. If you cannot finish, run: python3 scripts/taskctl.py block <ID> "<reason>". Do not say "mostly done".
-
-When you finish, reply in EXACTLY the report format in 05-definition-of-done.md.
-Paste real command output. Write NOT RUN for anything you did not run.
+Do not write new tests or run test suites unless asked. Do not wait for approval.
+Open decision: choose the simplest option, log it in QUESTIONS.md, continue.
+Cannot build: python3 scripts/taskctl.py block <ID> "<reason>", then continue with another task.
+Report per task in the 05-definition-of-done.md format. Write NOT RUN for what you did not run.
+At the end add a HANDOFF.md entry.
 ```

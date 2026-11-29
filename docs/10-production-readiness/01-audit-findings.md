@@ -6,7 +6,7 @@ Two audits feed this plan. Every finding has exactly one task. Nothing is droppe
 - **MD audit**: `Claude outputs/kairos-production-audit.md`. It has findings the PDF does not list. Those became 14 extra tasks `E-01`..`E-14`. Source tag `MD (extra)`.
 - Findings that both audits make (database, cache, rate limit, circuit breaker, CORS, size limits, backups, CI) are merged into the PDF task. The `source` field lists both.
 
-**Total: 52 + 14 = 66 tasks.** `STATUS.md` must show 66. `scripts/taskctl.py audit` checks the files.
+**Total: 52 + 14 = 66 tasks.** `STATUS.md` must show 66. `scripts/taskctl.py audit` checks the files. Since 2026-11-29 the testing-only findings (E-04, P1-14, P3-06) are [deferred](11-deferred.md).
 
 ## What is already strong (protect it; do not break it)
 

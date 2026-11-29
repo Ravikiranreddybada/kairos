@@ -4,9 +4,11 @@ Kairos = supply-chain decision platform: probabilistic forecasting → inventory
 policy → grounded LangGraph copilot, exposed over REST and MCP. Deep docs live
 in `docs/` (start at `docs/README.md`); decisions in `docs/05-decisions/`.
 
-**Production-readiness plan:** `docs/10-production-readiness/` (66 tasks, roadmap, verifier `scripts/taskctl.py`).
-Codex reads `AGENTS.md` (same invariants as below plus the work protocol). Work one task at a time and finish
-with `python3 scripts/taskctl.py verify <ID>`. Do not mark a task done any other way.
+**Production-readiness plan:** `docs/10-production-readiness/` (66 tasks, roadmap, tracker `scripts/taskctl.py`).
+Codex reads `AGENTS.md` (same invariants as below plus the work protocol). The plan is **build-first** (2026-11-29):
+design, code, install libraries, train models, update docs, then `python3 scripts/taskctl.py done <ID>`. No tests,
+eval runs, reviews, human answers or phase gates block a task; do not write or run tests for plan tasks unless asked.
+`DONE` means built, not tested. Deferred work: `docs/10-production-readiness/11-deferred.md`.
 
 ## Commands
 
@@ -58,6 +60,9 @@ src/kairos/
 - Map SDK errors: `BadRequestError` → `LLMBadRequest` (bug); auth/429/5xx/connection → `LLMUnavailable` (graph degrades).
 
 ## Testing rules
+
+These apply when you write or run tests. Production-readiness plan tasks do not require it (see above); CI still
+runs the existing suite and eval gate on push.
 
 - CI and tests use `FakeLLM` (`KAIROS_LLM_PROVIDER=fake`, default). Never require an API key in tests.
 - New tool or agent behaviour → add golden cases to `src/kairos/evals/golden.jsonl` with `reference_sql` (computed truth) rather than hard-coded numbers, and a FakeLLM planning rule if needed.

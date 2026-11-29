@@ -20,7 +20,7 @@ Read in this order:
 | 07 | [runbooks](07-runbooks/) | Local dev, deployment, incident playbook | Operating it |
 | 08 | [build-guide](08-build-guide/) | Step-by-step build from empty repo to production | Rebuilding or extending it |
 | 09 | [interview](09-interview/) | How to present it, deep-dive Q&A | Explaining it to others |
-| 10 | [production-readiness](10-production-readiness/) | Audit findings, 4-phase roadmap, 66 verifiable tasks, rules for Claude Code and Codex | Hardening for real clients; handing work to an AI agent |
+| 10 | [production-readiness](10-production-readiness/) | Audit findings, build-first 4-phase roadmap, 66 tasks, libraries and model training, deferred testing work | Hardening for real clients; handing work to an AI agent |
 
 Conventions: diagrams are Mermaid (render on GitHub). Numbers quoted in docs
 come from `kairos train` / `kairos eval` on the default synthetic dataset

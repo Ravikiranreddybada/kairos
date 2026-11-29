@@ -50,7 +50,7 @@ gantt
 
 ## Next (prioritised backlog)
 
-> Superseded for production work by [10-production-readiness](../10-production-readiness/README.md) (2026-11-22 audit, 66 tasks).
+> Superseded for production work by [10-production-readiness](../10-production-readiness/README.md) (2026-11-22 audit, 66 tasks; redesigned 2026-11-29 as a build-first plan with testing deferred).
 > Mapping: item 1 -> P0-16, P0-01; item 2 -> P2-04; item 3 -> P0-02, E-06; item 4 -> P3-03; item 5 -> P3-04, P2-09; item 6 -> P3-05.
 > The list below is kept as the original product backlog.
 

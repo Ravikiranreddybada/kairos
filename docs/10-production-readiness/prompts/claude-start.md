@@ -1,19 +1,18 @@
-# Prompt: start a Claude Code session on one task
+# Prompt: build a phase with Claude Code
 
-Claude Code reads `CLAUDE.md` automatically. The plan rules are the same as for Codex. Copy the block. Replace `<ID>`.
+Copy the block. Replace `<N>` (or name task IDs instead).
 
 ```text
-Work on task <ID> of the Kairos production-readiness plan.
-Read AGENTS.md (it has the same invariants as CLAUDE.md plus the work protocol), then
-docs/10-production-readiness/tasks/<ID>-*.md, 04-agent-guardrails.md and 05-definition-of-done.md.
+Build phase <N> of the Kairos production-readiness plan.
+Read AGENTS.md, docs/10-production-readiness/04-build-rules.md and 05-definition-of-done.md.
 
-Follow the protocol: re-check current state with the task's commands, taskctl start, tests first,
-taskctl red, code, taskctl verify, taskctl done, taskctl board, commit on prod/<ID>.
-Use a task list. Use the ADR rule when the task says "adr: required".
-Report in the 05-definition-of-done.md format with pasted command output. Write NOT RUN for anything you did not run.
-Before you finish, update docs/10-production-readiness/HANDOFF.md.
+Loop: `python3 scripts/taskctl.py next --phase <N>` -> `taskctl start <ID>` -> read the task file ->
+design (ADR if the task needs one) -> install libraries -> code, train models where the task says ->
+update docs -> `taskctl done <ID>` -> next task.
+
+Do not write new tests or run test suites unless I ask. Do not wait for review or approval.
+When something is open, choose the simplest option, log it in QUESTIONS.md and continue.
+If a task cannot be built, `taskctl block <ID> "why"` and move on.
+Report per task in the 05-definition-of-done.md format. Write NOT RUN for what you did not run.
+At the end add a HANDOFF.md entry.
 ```
-
-Tips for Claude Code:
-- Ask for plan mode first on P0-01, P0-02, P0-06, P0-15 (large, cross-cutting).
-- If a task needs an ADR, write the ADR first. It forces the design decisions into text before code.

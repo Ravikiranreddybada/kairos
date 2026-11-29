@@ -1,42 +1,30 @@
-# 05 - Definition of Done
+# 05 - Definition of done
 
-A task is DONE only when ALL of these are true. `taskctl done <ID>` checks the machine parts.
+A task is DONE when:
 
-## Machine-checked (taskctl)
+- [ ] Every "Done when" line in the task file is built.
+- [ ] The code is wired in (reachable from API, CLI, MCP, a job or a manifest), not just present.
+- [ ] New libraries are in `pyproject.toml` and `uv.lock`.
+- [ ] A required ADR exists and is listed in `docs/05-decisions/README.md`.
+- [ ] Docs match the new behaviour.
+- [ ] The 9 invariants still hold ([09](09-baseline-and-invariants.md)).
 
-- [ ] `taskctl start <ID>` was run (base commit recorded).
-- [ ] `taskctl red <ID>` showed the new tests FAIL before the change.
-- [ ] `taskctl verify <ID>` printed `VERIFY PASSED`. It ran `make check` and every command in the task's `verify:` list.
-- [ ] Guard passed: no out-of-scope file, no protected file, no skip/xfail/`type: ignore`/TODO, no weakened or deleted tests.
-- [ ] Every `NEW` file exists and has at least 5 non-blank lines.
-- [ ] Code did not change between `verify` and `done` (fingerprint match).
+Then run `python3 scripts/taskctl.py done <ID>`.
 
-## Human-checked (reviewer, see [07-review-protocol.md](07-review-protocol.md))
+Tests, test runs, evals and reviews are **not** on this list. Items under "Deferred" in a task stay open in
+[11-deferred.md](11-deferred.md).
 
-- [ ] Every line in the task's "Done when" list is true. The reviewer checked each one.
-- [ ] New tests assert behaviour. They do not only call code.
-- [ ] No outside boundary is missing a test (error path, empty input, boundary value).
-- [ ] Docs changed where behaviour changed (ADR, runbook, `docs/README.md` index).
-- [ ] If the task needs an ADR: the new ADR exists and the index lists it.
-- [ ] Default `make check` still needs no service, key or network.
+## Report format
 
-## Report format (agent must use this exactly)
+Short, one block per task:
 
 ```text
 TASK: <ID> <title>
-STATUS: DONE | BLOCKED | IN_PROGRESS
-COMMIT: <sha>
-RED:    <paste "Red check ok" line>
-VERIFY: <paste "VERIFY PASSED -> ..." line>
-FILES CHANGED: <paste git diff --stat>
-NOT RUN: <list anything you could not run, with the reason; write "none" if none>
-DEVIATIONS: <anything you did differently from the task file, with the reason; "none" if none>
-OPEN QUESTIONS: <link to QUESTIONS.md entries; "none" if none>
+STATUS: DONE (built) | BLOCKED
+CHANGED: <files or git diff --stat>
+RAN: <commands actually run, with result; "nothing" is valid>
+NOT RUN: <tests, cluster or cloud steps that were not run>
+DECISIONS: <choices made without asking; "none">
 ```
 
-A report without real pasted lines is not accepted. Anything not pasted is treated as NOT RUN.
-
-## BLOCKED is a valid result
-
-If a task cannot finish (missing tool, unclear spec, failing dependency), run
-`python3 scripts/taskctl.py block <ID> "<reason>"`. Do not claim partial work as done.
+Say "built, not tested" when that is the truth. Never claim something passed that was not run.

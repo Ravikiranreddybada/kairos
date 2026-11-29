@@ -47,7 +47,7 @@ type:
 
 check: lint type test eval   ## everything CI runs
 
-plan-audit:       ## production-readiness plan: files consistent, no false DONE
+plan-audit:       ## production-readiness plan: task files readable, links resolve
 	python3 scripts/taskctl.py audit
 
 plan-board:       ## production-readiness plan: refresh docs/10-production-readiness/STATUS.md

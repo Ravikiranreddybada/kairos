@@ -1,55 +1,31 @@
 # 02 - Roadmap
 
-Four phases. Each phase has an exit gate. Per-phase order and gates are in [phases/phase-1.md](phases/phase-1.md),
-[phases/phase-2.md](phases/phase-2.md), [phases/phase-3.md](phases/phase-3.md), [phases/phase-4.md](phases/phase-4.md).
+Four phases of build work. No exit gates. Order follows code dependencies only.
 
-| Phase | Window | Tasks | Focus | Exit criteria |
+| Phase | Theme | To build | Done | Deferred |
 |---|---|---|---|---|
-| 1 | Weeks 1-2 | 24 | All P0 + prerequisites: Postgres, Redis and S3 behind the seams; TLS, CORS, limits, idempotency, circuit breaker; CI/CD; migrations; backups; HTTP contract tests | Two replicas serve traffic safely; restore drill passes; deploy only through the pipeline |
-| 2 | Weeks 3-6 | 22 | P1: OpenTelemetry, SLOs and alerts, secrets manager, K8s hardening, supply-chain scans, job orchestration, API contract, canary, logs, executors | Dashboards and paging live; zero critical CVEs; load test meets targets |
-| 3 | Weeks 7-12 | 12 | P2: tuning, MinT, drift retrain, production accuracy, data versioning, feature skew, lead time, ABC/XYZ, constraints, PII, ingest contracts, docs | Forecast accuracy visible per segment; retrain runs unattended through gates |
-| 4 | Q2 and beyond | 8 | P3: ensembles, joint anomalies, causal uplift, optimisation, feedback loop, agent evals, onboarding, compliance | Items scoped per customer demand |
+| [1](phases/phase-1.md) | Platform safety: finish state, api protection, tenancy, ingestion, backups | 11 | 13 | 0 |
+| [2](phases/phase-2.md) | Operability and system design: events, flags, jobs, tracing, alerts, k8s, api contract | 20 | 0 | 2 |
+| [3](phases/phase-3.md) | Models and data: tuning, reconciliation, accuracy tracking, drift retrain, policy depth | 12 | 0 | 0 |
+| [4](phases/phase-4.md) | Advanced capabilities: neural ensembles, joint anomalies, uplift, optimiser, onboarding | 7 | 0 | 1 |
 
-Total effort: about 4-6 engineer-months. Phase 1 is about 2 weeks of focused work and gates ANY client traffic.
-"Weeks" assume one engineer-agent pair working one task at a time. Parallel work shortens it (see [08-handoff-protocol.md](08-handoff-protocol.md)).
+## Fastest route
 
-## Sequencing rule (from the audit)
+1. `python3 scripts/taskctl.py next` and take tasks from the top.
+2. Run two or three agents in separate worktrees on tasks of one wave with different files.
+3. Tasks that unlock the most: P0-15 and P0-16 (needed by P2-04, P2-07, P2-11, P3-07), then P2-04 (needed by P2-03, P3-02, P3-03, P3-05).
+4. Phase 3 tasks with no open dependencies (P2-01, P2-02, P2-06, P2-08, P2-10) can start today.
+5. Model work and library installs: [10-ml-and-libraries.md](10-ml-and-libraries.md).
 
-Start with the `Warehouse` seam (ADR-0003): build a Postgres backend behind it first, because tenancy, migrations, backups and horizontal scaling all depend on it.
-Keep every invariant in CLAUDE.md and every eval threshold unchanged while doing it.
-
-## Order inside phase 1 (do these first, in this order)
-
-1. **E-05** HTTP contract tests. The safety net. No production code changes.
-2. **P0-17** Alembic migrations + `docker-compose.test.yml` + the `service` marker. ADR: optional backends.
-3. **P0-01** Postgres behind `Warehouse`. **E-03**, **E-09**, **P0-08** can run in parallel (no overlap).
-4. **P0-02** shared state stores, then **P0-03** Redis cache, **P0-05** limiter, **P0-13** idempotency.
-5. **P0-04** async LLM, then **P0-14** circuit breaker, **E-01** executors.
-6. **P0-06** auth, **P0-07** injection defence, **P0-10..12** TLS/CORS/limits (small, parallel).
-7. **P0-15** tenancy, **P0-16** ingestion, **P0-09** encryption, **P0-18** backups, **E-14**, **E-12**.
-
-## Critical path (longest dependency chain)
-
-`P0-17 -> P0-01 -> P0-06 -> P0-15 -> P2-04 -> P2-03`
-
-Delay on any of these delays the plan. Do them with the strongest agent (Claude Code) and review each result.
-
-## Dependency graph
+## Open dependencies
 
 ```mermaid
 flowchart LR
-  subgraph PH1[Phase 1: Weeks 1-2]
-    P0_17["P0-17"]
-    P0_01["P0-01"]
-    P0_02["P0-02"]
-    P0_03["P0-03"]
-    P0_04["P0-04"]
-    P0_05["P0-05"]
-    P0_06["P0-06"]
-    P0_07["P0-07"]
-    P0_08["P0-08"]
+  subgraph PH1[Phase 1: Platform safety]
+    E_01["E-01"]
+    E_12["E-12"]
+    E_14["E-14"]
     P0_09["P0-09"]
-    P0_10["P0-10"]
     P0_11["P0-11"]
     P0_12["P0-12"]
     P0_13["P0-13"]
@@ -57,14 +33,15 @@ flowchart LR
     P0_15["P0-15"]
     P0_16["P0-16"]
     P0_18["P0-18"]
-    E_05["E-05"]
-    E_03["E-03"]
-    E_09["E-09"]
-    E_14["E-14"]
-    E_12["E-12"]
-    E_01["E-01"]
   end
-  subgraph PH2[Phase 2: Weeks 3-6]
+  subgraph PH2[Phase 2: Operability and system design]
+    E_02["E-02"]
+    E_06["E-06"]
+    E_07["E-07"]
+    E_08["E-08"]
+    E_10["E-10"]
+    E_11["E-11"]
+    E_13["E-13"]
     P1_01["P1-01"]
     P1_02["P1-02"]
     P1_03["P1-03"]
@@ -78,17 +55,8 @@ flowchart LR
     P1_11["P1-11"]
     P1_12["P1-12"]
     P1_13["P1-13"]
-    P1_14["P1-14"]
-    E_02["E-02"]
-    E_04["E-04"]
-    E_06["E-06"]
-    E_07["E-07"]
-    E_08["E-08"]
-    E_10["E-10"]
-    E_11["E-11"]
-    E_13["E-13"]
   end
-  subgraph PH3[Phase 3: Weeks 7-12]
+  subgraph PH3[Phase 3: Models and data]
     P2_01["P2-01"]
     P2_02["P2-02"]
     P2_03["P2-03"]
@@ -102,68 +70,23 @@ flowchart LR
     P2_11["P2-11"]
     P2_12["P2-12"]
   end
-  subgraph PH4[Phase 4: Q2 and beyond]
+  subgraph PH4[Phase 4: Advanced capabilities]
     P3_01["P3-01"]
     P3_02["P3-02"]
     P3_03["P3-03"]
     P3_04["P3-04"]
     P3_05["P3-05"]
-    P3_06["P3-06"]
     P3_07["P3-07"]
     P3_08["P3-08"]
   end
-  P0_17 --> P0_01
-  P0_01 --> P0_02
-  P0_17 --> P0_03
-  E_05 --> P0_04
-  P0_03 --> P0_05
-  P0_01 --> P0_06
-  P0_17 --> P0_06
-  E_05 --> P0_07
-  P0_01 --> P0_09
-  P0_02 --> P0_09
-  E_05 --> P0_11
-  E_05 --> P0_12
-  P0_03 --> P0_13
-  P0_01 --> P0_13
-  P0_04 --> P0_14
-  P0_01 --> P0_15
-  P0_06 --> P0_15
-  P0_17 --> P0_15
-  P0_01 --> P0_16
-  P0_17 --> P0_16
-  P0_01 --> P0_18
-  P0_02 --> P0_18
-  P0_02 --> P1_01
-  P0_05 --> P1_02
-  P0_13 --> P1_02
-  P0_02 --> P1_03
-  P1_04 --> P1_05
-  E_10 --> P1_05
-  P0_08 --> P1_06
-  P0_08 --> P1_07
-  P0_10 --> P1_07
-  E_09 --> P1_08
-  P0_08 --> P1_08
-  E_02 --> P1_09
-  E_05 --> P1_10
-  P0_04 --> P1_11
-  P0_01 --> P1_12
-  P0_08 --> P1_13
-  E_05 --> P1_14
-  P1_12 --> P1_14
-  P0_02 --> E_14
-  P0_02 --> E_12
-  P0_08 --> E_12
-  P0_04 --> E_01
-  P0_01 --> E_02
   P1_10 --> E_08
   E_06 --> E_11
-  P0_08 --> E_13
-  P0_02 --> P2_01
+  P0_13 --> P1_02
+  P1_04 --> P1_05
+  E_10 --> P1_05
+  E_02 --> P1_09
   P1_09 --> P2_03
   P2_04 --> P2_03
-  P0_01 --> P2_04
   P0_15 --> P2_04
   P1_03 --> P2_05
   P0_16 --> P2_07
@@ -177,7 +100,6 @@ flowchart LR
   P2_07 --> P3_04
   P2_04 --> P3_05
   E_06 --> P3_05
-  P0_07 --> P3_06
   P0_15 --> P3_07
   P0_16 --> P3_07
   P2_11 --> P3_07
@@ -186,13 +108,3 @@ flowchart LR
   P1_05 --> P3_08
   P1_08 --> P3_08
 ```
-
-## Risks to the plan
-
-| Risk | Effect | Mitigation |
-|---|---|---|
-| Codex claims done without doing the work | False progress | `taskctl` gates, review protocol, `audit --rerun` in CI |
-| Postgres change alters numeric results | Eval or golden drift | Contract tests on both backends; eval gate in `make check` |
-| Service tests need Docker | Task cannot be proven | `docker-compose.test.yml` (P0-17). If Docker is missing, the task stays BLOCKED |
-| Tenancy touches everything (P0-15) | Large diff, regressions | Do it after P0-01, P0-02, P0-06. Leak test first |
-| A task needs a real cloud account | Cannot run | Evidence says NOT RUN; the exit gate box stays unticked |

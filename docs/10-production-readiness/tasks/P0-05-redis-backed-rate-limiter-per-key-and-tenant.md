@@ -26,7 +26,7 @@ verify:
 
 # P0-05 - Redis-backed rate limiter per key and tenant
 
-> Read first: [AGENTS.md](../../../AGENTS.md), [04-agent-guardrails.md](../04-agent-guardrails.md),
+> Read first: [AGENTS.md](../../../AGENTS.md), [04-build-rules.md](../04-build-rules.md),
 > [05-definition-of-done.md](../05-definition-of-done.md). Work on this task only.
 > Priority P0 · Phase 1 · Effort 1d · Audit source: PDF P0#5; MD §2
 

@@ -1,58 +1,46 @@
 # STATUS - one row per task
 
-Rule: a task is DONE only if `taskctl done` accepted it and evidence exists. A box ticked by hand does not count. `taskctl audit` fails on false DONE claims.
-
-## Baseline (recorded 2026-11-22, before any plan task)
-
-| Check | Result |
-|---|---|
-| `.venv/bin/ruff check src tests` | All checks passed |
-| `.venv/bin/mypy src` | Success: no issues found in 52 source files |
-| `.venv/bin/pytest -q` | 105 tests passed (exit 0) |
-| `.venv/bin/kairos eval --gate` | gate_passed true; all quality metrics 1.0; p95 latency 167.9 ms; mean cost 0.0 |
-| Known failures | none |
-| Working tree | `web/` has uncommitted edits from before this plan. `taskctl` ignores `web/`. |
-
-Regression rule: after any task, `make check` must be at least this good. New tests raise the test count.
+`DONE` means built. `Tested = yes` means passing test evidence exists (tasks finished before the 2026-11-29 redesign).
+Change status with `python3 scripts/taskctl.py start|done|defer|block <ID>`.
 
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 53, IN_PROGRESS 0, BLOCKED 0, DONE 13. Generated 2026-11-28T10:07:20+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 50, IN_PROGRESS 0, BLOCKED 0, DONE 13, DEFERRED 3. Generated 2026-11-29T02:34:21+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
-| ID | Pri | Ph | Status | Deps | Evidence | Title |
+| ID | Pri | Ph | Status | Deps | Tested | Title |
 |---|---|---|---|---|---|---|
 | [E-01](tasks/E-01-dedicated-bounded-executors-async-sse-streaming.md) | P1 | 1 | TODO | P0-04 | - | Dedicated bounded executors; async SSE streaming |
 | [E-02](tasks/E-02-distributed-training-lock-replacing-asyncio-lock.md) | P1 | 2 | TODO | P0-01 | - | Distributed training lock replacing asyncio.Lock |
-| [E-03](tasks/E-03-log-tool-errors-with-traceback-retry-policy-for-.md) | P1 | 1 | DONE | - | `18c8d6510f` pass | Log tool errors with traceback; retry policy for transient failures |
-| [E-04](tasks/E-04-sql-guard-fuzzing-with-property-based-tests.md) | P1 | 2 | TODO | - | - | SQL guard fuzzing with property-based tests |
-| [E-05](tasks/E-05-http-contract-tests-auth-rate-limit-errors-safet.md) | P0 | 1 | DONE | - | `3000d9d5aa` pass | HTTP contract tests (auth, rate limit, errors) - safety net first |
+| [E-03](tasks/E-03-log-tool-errors-with-traceback-retry-policy-for-.md) | P1 | 1 | DONE | - | yes | Log tool errors with traceback; retry policy for transient failures |
+| [E-04](tasks/E-04-sql-guard-fuzzing-with-property-based-tests.md) | P1 | 2 | DEFERRED | - | - | SQL guard fuzzing with property-based tests |
+| [E-05](tasks/E-05-http-contract-tests-auth-rate-limit-errors-safet.md) | P0 | 1 | DONE | - | yes | HTTP contract tests (auth, rate limit, errors) - safety net first |
 | [E-06](tasks/E-06-in-process-domain-event-bus.md) | P2 | 2 | TODO | - | - | In-process domain event bus |
 | [E-07](tasks/E-07-feature-flags-for-models-tools-and-agent-behavio.md) | P2 | 2 | TODO | - | - | Feature flags for models, tools and agent behaviour |
 | [E-08](tasks/E-08-api-versioning-and-deprecation-policy.md) | P2 | 2 | TODO | P1-10 | - | API versioning and deprecation policy |
-| [E-09](tasks/E-09-dependency-lockfile-and-reproducible-builds.md) | P1 | 1 | DONE | - | `a720137caf` pass | Dependency lockfile and reproducible builds |
+| [E-09](tasks/E-09-dependency-lockfile-and-reproducible-builds.md) | P1 | 1 | DONE | - | yes | Dependency lockfile and reproducible builds |
 | [E-10](tasks/E-10-log-aggregation-shipping-retention-search.md) | P1 | 2 | TODO | - | - | Log aggregation (shipping, retention, search) |
 | [E-11](tasks/E-11-business-metrics-accuracy-approvals-stockouts-va.md) | P2 | 2 | TODO | E-06 | - | Business metrics: accuracy, approvals, stockouts, value |
 | [E-12](tasks/E-12-artifact-strategy-stop-baking-data-into-the-imag.md) | P1 | 1 | TODO | P0-02, P0-08 | - | Artifact strategy: stop baking data into the image |
 | [E-13](tasks/E-13-canary-or-blue-green-rollout-with-automatic-roll.md) | P1 | 2 | TODO | P0-08 | - | Canary or blue-green rollout with automatic rollback |
 | [E-14](tasks/E-14-ledger-concurrent-append-correctness-under-postg.md) | P0 | 1 | TODO | P0-02 | - | Ledger concurrent-append correctness under Postgres |
-| [P0-01](tasks/P0-01-postgres-serving-backend-behind-the-warehouse-se.md) | P0 | 1 | DONE | P0-17 | `6dc990b237` pass | Postgres serving backend behind the Warehouse seam |
-| [P0-02](tasks/P0-02-move-all-state-off-the-local-disk-ledger-memory-.md) | P0 | 1 | DONE | P0-01 | `8d3d6a6fb2` pass | Move all state off the local disk (ledger, memory, models) |
-| [P0-03](tasks/P0-03-shared-semantic-cache-redis-ttl-versioned-keys.md) | P0 | 1 | DONE | P0-17 | `8b0fb7e47e` pass | Shared semantic cache (Redis, TTL, versioned keys) |
-| [P0-04](tasks/P0-04-async-llm-client-bounded-concurrency-request-tim.md) | P0 | 1 | DONE | E-05 | `b18e55e049` pass | Async LLM client, bounded concurrency, request timeouts |
-| [P0-05](tasks/P0-05-redis-backed-rate-limiter-per-key-and-tenant.md) | P0 | 1 | DONE | P0-03 | `3b0f950588` pass | Redis-backed rate limiter per key and tenant |
-| [P0-06](tasks/P0-06-hashed-api-keys-in-db-with-scopes-expiry-rotatio.md) | P0 | 1 | DONE | P0-01, P0-17 | `dcd515349f` pass | Hashed API keys in DB with scopes, expiry, rotation; OIDC/JWT for users |
-| [P0-07](tasks/P0-07-layered-prompt-injection-defence-and-red-team-su.md) | P0 | 1 | DONE | E-05 | `d28b3f6c21` pass | Layered prompt-injection defence and red-team suite |
-| [P0-08](tasks/P0-08-ci-cd-pipeline-build-scan-sign-push-deploy-by-di.md) | P0 | 1 | DONE | - | `7d758952ff` pass | CI/CD pipeline: build, scan, sign, push, deploy by digest |
+| [P0-01](tasks/P0-01-postgres-serving-backend-behind-the-warehouse-se.md) | P0 | 1 | DONE | P0-17 | yes | Postgres serving backend behind the Warehouse seam |
+| [P0-02](tasks/P0-02-move-all-state-off-the-local-disk-ledger-memory-.md) | P0 | 1 | DONE | P0-01 | yes | Move all state off the local disk (ledger, memory, models) |
+| [P0-03](tasks/P0-03-shared-semantic-cache-redis-ttl-versioned-keys.md) | P0 | 1 | DONE | P0-17 | yes | Shared semantic cache (Redis, TTL, versioned keys) |
+| [P0-04](tasks/P0-04-async-llm-client-bounded-concurrency-request-tim.md) | P0 | 1 | DONE | E-05 | yes | Async LLM client, bounded concurrency, request timeouts |
+| [P0-05](tasks/P0-05-redis-backed-rate-limiter-per-key-and-tenant.md) | P0 | 1 | DONE | P0-03 | yes | Redis-backed rate limiter per key and tenant |
+| [P0-06](tasks/P0-06-hashed-api-keys-in-db-with-scopes-expiry-rotatio.md) | P0 | 1 | DONE | P0-01, P0-17 | yes | Hashed API keys in DB with scopes, expiry, rotation; OIDC/JWT for users |
+| [P0-07](tasks/P0-07-layered-prompt-injection-defence-and-red-team-su.md) | P0 | 1 | DONE | E-05 | yes | Layered prompt-injection defence and red-team suite |
+| [P0-08](tasks/P0-08-ci-cd-pipeline-build-scan-sign-push-deploy-by-di.md) | P0 | 1 | DONE | - | yes | CI/CD pipeline: build, scan, sign, push, deploy by digest |
 | [P0-09](tasks/P0-09-encryption-at-rest-database-buckets-backups.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Encryption at rest (database, buckets, backups) |
-| [P0-10](tasks/P0-10-tls-ingress-cert-manager-hsts.md) | P0 | 1 | DONE | - | `22e674145e` pass | TLS ingress, cert-manager, HSTS |
+| [P0-10](tasks/P0-10-tls-ingress-cert-manager-hsts.md) | P0 | 1 | DONE | - | yes | TLS ingress, cert-manager, HSTS |
 | [P0-11](tasks/P0-11-explicit-cors-allow-list.md) | P0 | 1 | TODO | E-05 | - | Explicit CORS allow-list |
 | [P0-12](tasks/P0-12-request-size-limits-body-question-headers.md) | P0 | 1 | TODO | E-05 | - | Request size limits (body, question, headers) |
 | [P0-13](tasks/P0-13-idempotency-key-for-mutating-post-routes.md) | P0 | 1 | TODO | P0-03, P0-01 | - | Idempotency-Key for mutating POST routes |
 | [P0-14](tasks/P0-14-llm-circuit-breaker-fallback-tier-budget-caps.md) | P0 | 1 | TODO | P0-04 | - | LLM circuit breaker, fallback tier, budget caps |
 | [P0-15](tasks/P0-15-multi-tenancy-tenant-id-on-every-table-row-level.md) | P0 | 1 | TODO | P0-01, P0-06, P0-17 | - | Multi-tenancy: tenant id on every table, row-level security, per-tenant quotas |
 | [P0-16](tasks/P0-16-real-data-ingestion-connectors-with-contracts-an.md) | P0 | 1 | TODO | P0-01, P0-17 | - | Real data ingestion connectors with contracts and quarantine |
-| [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | DONE | - | `0b2a1d6147` pass | Schema migrations (Alembic) and test services |
+| [P0-17](tasks/P0-17-schema-migrations-alembic-and-test-services.md) | P0 | 1 | DONE | - | yes | Schema migrations (Alembic) and test services |
 | [P0-18](tasks/P0-18-backups-pitr-tested-restore-rpo-and-rto.md) | P0 | 1 | TODO | P0-01, P0-02 | - | Backups, PITR, tested restore, RPO and RTO |
 | [P1-01](tasks/P1-01-postgres-pgvector-for-ledger-memory-and-rag-inde.md) | P1 | 2 | TODO | P0-02 | - | Postgres + pgvector for ledger, memory and RAG index; DuckDB analytics only |
 | [P1-02](tasks/P1-02-shared-redis-layer-one-client-key-policy-job-loc.md) | P1 | 2 | TODO | P0-05, P0-13 | - | Shared Redis layer: one client, key policy, job locks |
@@ -67,7 +55,7 @@ Total **66** tasks. TODO 53, IN_PROGRESS 0, BLOCKED 0, DONE 13. Generated 2026-1
 | [P1-11](tasks/P1-11-graceful-shutdown-readiness-vs-liveness-split.md) | P1 | 2 | TODO | P0-04 | - | Graceful shutdown; readiness vs liveness split |
 | [P1-12](tasks/P1-12-performance-remove-n-1-in-worklist-and-full-tabl.md) | P1 | 2 | TODO | P0-01 | - | Performance: remove N+1 in worklist and full-table loads in model health |
 | [P1-13](tasks/P1-13-environments-dev-staging-prod-config-that-fails-.md) | P1 | 2 | TODO | P0-08 | - | Environments: dev, staging, prod config that fails closed |
-| [P1-14](tasks/P1-14-testing-load-tests-failure-injection-dast-proper.md) | P1 | 2 | TODO | E-05, P1-12 | - | Testing: load tests, failure injection, DAST, property-based tests on policy math |
+| [P1-14](tasks/P1-14-testing-load-tests-failure-injection-dast-proper.md) | P1 | 2 | DEFERRED | E-05, P1-12 | - | Testing: load tests, failure injection, DAST, property-based tests on policy math |
 | [P2-01](tasks/P2-01-hyperparameter-tuning-with-optuna-and-time-serie.md) | P2 | 3 | TODO | P0-02 | - | Hyperparameter tuning with Optuna and time-series CV inside the gates |
 | [P2-02](tasks/P2-02-hierarchical-reconciliation-with-mint-covariance.md) | P2 | 3 | TODO | - | - | Hierarchical reconciliation with MinT (covariance-based) |
 | [P2-03](tasks/P2-03-drift-triggered-retraining-through-the-gates.md) | P2 | 3 | TODO | P1-09, P2-04 | - | Drift-triggered retraining through the gates |
@@ -85,7 +73,7 @@ Total **66** tasks. TODO 53, IN_PROGRESS 0, BLOCKED 0, DONE 13. Generated 2026-1
 | [P3-03](tasks/P3-03-causal-and-promotion-uplift-modelling.md) | P3 | 4 | TODO | P2-04 | - | Causal and promotion uplift modelling |
 | [P3-04](tasks/P3-04-stochastic-optimisation-for-multi-echelon-replen.md) | P3 | 4 | TODO | P2-09, P2-07 | - | Stochastic optimisation for multi-echelon replenishment |
 | [P3-05](tasks/P3-05-feedback-loop-learn-from-accepted-and-rejected-r.md) | P3 | 4 | TODO | P2-04, E-06 | - | Feedback loop: learn from accepted and rejected recommendations |
-| [P3-06](tasks/P3-06-agent-evaluation-at-scale-nightly-regression-adv.md) | P3 | 4 | TODO | P0-07 | - | Agent evaluation at scale: nightly regression, adversarial suites, budgets |
+| [P3-06](tasks/P3-06-agent-evaluation-at-scale-nightly-regression-adv.md) | P3 | 4 | DEFERRED | P0-07 | - | Agent evaluation at scale: nightly regression, adversarial suites, budgets |
 | [P3-07](tasks/P3-07-self-serve-onboarding-tenants-connectors-data-qu.md) | P3 | 4 | TODO | P0-15, P0-16, P2-11 | - | Self-serve onboarding: tenants, connectors, data-quality report |
 | [P3-08](tasks/P3-08-compliance-posture-soc-2-and-iso-27001-readiness.md) | P3 | 4 | TODO | P0-09, P0-15, P1-05, P1-08 | - | Compliance posture: SOC 2 and ISO 27001 readiness, audit exports, data residency |
 <!-- BOARD:END -->

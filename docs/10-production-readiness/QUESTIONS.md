@@ -1,16 +1,14 @@
-# QUESTIONS - open questions and spec conflicts
+# QUESTIONS - decision log
 
-Agents: when a task file and the code disagree, or the spec is unclear, STOP and add an entry here. Do not guess. Do not build around it.
-Humans: answer in the `Answer` line, then the agent continues.
+Nothing here blocks work. When a task and the code disagree or a choice is open: pick the simplest option,
+record it below, continue. Change a decision later by editing its entry.
 
-Entry format:
+Entry format for new entries:
 
 ```text
 ## Q-<n> <date> <agent> task <ID>
 Question: <one clear question>
-Evidence: <command and output that shows the conflict>
-Options: <A>, <B>
-Answer: Treat existing tests as baseline and add missing contract coverage.
+Decision: <option taken and why>
 ```
 
 ## Standing decisions (assumptions made when the plan was written, 2026-11-22)
@@ -39,3 +37,9 @@ Question: May P0-17 update uv.lock along with pyproject.toml so the frozen lock 
 Evidence: P0-17 requires adding the prod dependencies to pyproject.toml but its allowed list excludes uv.lock. E-09 added uv.lock and `uv lock --check` in CI.
 Options: A. Add uv.lock to the task's allowed list. B. Revise the dependency and lock workflow.
 Answer: Add uv.lock to P0-17 allowed files and update it with dependency changes.
+
+## Q-3 2026-11-28 Codex task P3-06
+Question: Should the 41 existing golden cases be treated as the current baseline and P3-06 add at least 109 cases, or should the five cases added since the task was written be reviewed or removed first?
+Evidence: `wc -l src/kairos/evals/golden.jsonl` returned `41 src/kairos/evals/golden.jsonl`; P3-06 Current state says the set has 36 lines.
+Options: A. Treat 41 as baseline and add at least 109 cases. B. Review/reconcile the additional five cases before P3-06 resumes.
+Decision (2026-11-29): closed without an answer. P3-06 is deferred by the build-first redesign; settle this if it is picked up.

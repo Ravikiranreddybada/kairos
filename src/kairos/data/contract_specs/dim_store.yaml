@@ -1,0 +1,17 @@
+table: dim_store
+load_order: 1
+key:
+- store_id
+columns:
+- name: store_id
+  kind: str
+  pattern: S\d{2}
+- name: region
+  kind: str
+  required: false
+  default: unknown
+- name: size_factor
+  kind: float
+  required: false
+  default: 1.0
+  above: 0

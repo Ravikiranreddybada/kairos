@@ -1,0 +1,41 @@
+table: fact_sales
+load_order: 3
+key:
+- date
+- store_id
+- sku_id
+columns:
+- name: date
+  kind: date
+- name: store_id
+  kind: str
+  pattern: S\d{2}
+- name: sku_id
+  kind: str
+  pattern: SKU\d{3}
+- name: units_sold
+  kind: int
+  minimum: 0
+  maximum: 1000000000
+- name: price
+  kind: float
+  above: 0
+- name: on_promo
+  kind: bool
+- name: stockout
+  kind: bool
+references:
+  store_id:
+  - dim_store
+  - store_id
+  sku_id:
+  - dim_sku
+  - sku_id
+freshness:
+  column: date
+  max_age_days: 120
+volume:
+  last_n_loads: 5
+  min_history: 3
+  min_ratio: 0.2
+  max_ratio: 5.0

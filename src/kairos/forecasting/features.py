@@ -117,3 +117,24 @@ def future_frame(history: pd.DataFrame, horizon: int, promo_plan: pd.DataFrame |
         rows.loc[rows.on_promo, "price"] *= 0.85
         rows = rows.drop(columns="_p")
     return rows[["date", *KEYS, "price", "on_promo"]]
+
+
+def feature_ranges(frame: pd.DataFrame, columns: list[str]) -> dict[str, list[float]]:
+    """Training min and max of every numeric feature."""
+    numeric = frame[[c for c in columns if c not in CATEGORICALS]]
+    return {
+        str(c): [float(numeric[c].min()), float(numeric[c].max())]
+        for c in numeric.columns
+        if numeric[c].notna().any()
+    }
+
+
+def out_of_range(frame: pd.DataFrame, ranges: dict[str, list[float]]) -> dict[str, int]:
+    """Served rows per feature that fall outside what training saw. Missing values do not count."""
+    counts = {}
+    for column, (low, high) in ranges.items():
+        if column in frame.columns:
+            n = int(((frame[column] < low - 1e-9) | (frame[column] > high + 1e-9)).sum())
+            if n:
+                counts[column] = n
+    return counts

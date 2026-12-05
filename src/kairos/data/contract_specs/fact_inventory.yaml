@@ -1,0 +1,40 @@
+table: fact_inventory
+load_order: 4
+key:
+- store_id
+- sku_id
+columns:
+- name: store_id
+  kind: str
+  pattern: S\d{2}
+- name: sku_id
+  kind: str
+  pattern: SKU\d{3}
+- name: as_of
+  kind: date
+- name: on_hand_units
+  kind: int
+  minimum: 0
+  maximum: 1000000000
+- name: on_order_units
+  kind: int
+  required: false
+  default: 0
+  minimum: 0
+  maximum: 1000000000
+version: as_of
+references:
+  store_id:
+  - dim_store
+  - store_id
+  sku_id:
+  - dim_sku
+  - sku_id
+freshness:
+  column: as_of
+  max_age_days: 120
+volume:
+  last_n_loads: 5
+  min_history: 3
+  min_ratio: 0.2
+  max_ratio: 5.0

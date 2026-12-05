@@ -1,0 +1,25 @@
+table: dim_supplier
+load_order: 0
+key:
+- supplier_id
+columns:
+- name: supplier_id
+  kind: str
+- name: name
+  kind: str
+- name: lead_time_mean_days
+  kind: float
+  maximum: 365
+  above: 0
+- name: lead_time_std_days
+  kind: float
+  minimum: 0
+  maximum: 365
+- name: moq_units
+  kind: int
+  minimum: 0
+  maximum: 1000000000
+- name: on_time_rate
+  kind: float
+  minimum: 0
+  maximum: 1

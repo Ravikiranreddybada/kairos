@@ -1,0 +1,17 @@
+table: fact_receipts
+load_order: 5
+key:
+- po_id
+columns:
+- name: po_id
+  kind: str
+- name: supplier_id
+  kind: str
+- name: po_date
+  kind: date
+- name: receipt_date
+  kind: date
+references:
+  supplier_id:
+  - dim_supplier
+  - supplier_id

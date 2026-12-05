@@ -4,7 +4,7 @@ title: Data versioning (DVC or lakeFS) so any model is reproducible
 priority: P2
 phase: 3
 source: PDF P2 ML#5
-status: TODO
+status: DONE
 depends_on: [P1-03]
 adr: none
 files:

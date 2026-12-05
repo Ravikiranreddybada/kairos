@@ -1,0 +1,33 @@
+table: dim_sku
+load_order: 2
+key:
+- sku_id
+columns:
+- name: sku_id
+  kind: str
+  pattern: SKU\d{3}
+- name: category
+  kind: str
+- name: supplier_id
+  kind: str
+- name: base_price
+  kind: float
+  above: 0
+- name: unit_cost
+  kind: float
+  above: 0
+- name: holding_cost_rate_annual
+  kind: float
+  maximum: 5
+  above: 0
+- name: base_demand
+  kind: float
+  required: false
+  minimum: 0
+- name: is_intermittent
+  kind: bool
+  required: false
+references:
+  supplier_id:
+  - dim_supplier
+  - supplier_id

@@ -18,9 +18,10 @@ from collections import Counter
 
 import pandas as pd
 
-from kairos.data.contracts import TABLE_CONTRACTS, validate_table
+from kairos.data.contracts import LOAD_RULES, TABLE_CONTRACTS, check_load, validate_table
 from kairos.data.protocol import WarehouseProtocol
 from kairos.data.warehouse import DuplicateIngest
+from kairos.events import DomainEvent, bus
 from kairos.ingest.base import Connector, IngestError, IngestResult, SourceRef, table_for
 from kairos.observability import get_logger, span
 
@@ -58,6 +59,25 @@ def _inventory_not_older(wh: WarehouseProtocol, frame: pd.DataFrame) -> pd.Serie
     return pd.Series(keep.to_numpy(), index=frame.index)
 
 
+def _previous_rows(wh: WarehouseProtocol, table: str) -> list[int]:
+    if not wh.has_table("ingest_runs"):
+        return []
+    found = wh.query(
+        "SELECT rows_loaded FROM ingest_runs WHERE table_name = ? AND status = 'succeeded' "
+        "ORDER BY finished_at DESC LIMIT 20",
+        [table],
+    )
+    return [int(n) for n in found.rows_loaded]
+
+
+def _latest_loaded(wh: WarehouseProtocol, table: str) -> pd.Timestamp | None:
+    column = LOAD_RULES[table].freshness_column
+    if not column or not wh.has_table(table):
+        return None
+    value = wh.query(f"SELECT MAX({column}) AS latest FROM {table}").latest.iloc[0]
+    return None if pd.isna(value) else pd.Timestamp(value)
+
+
 def _ingest_file(
     wh: WarehouseProtocol,
     connector: Connector,
@@ -89,6 +109,13 @@ def _ingest_file(
     def reject(reason: str, rows: int = 0) -> IngestResult:
         run.update(status="rejected", rows_read=rows, error=reason[:1000], finished_at=time.time())
         wh.load_frames({}, run=run)
+        log.warning("load blocked", fields={"table": table, "source": ref.name, "reason": reason})
+        bus.publish(
+            DomainEvent(
+                "ingest.contract_failed",
+                {"table": table, "source": ref.name, "run_id": run_id, "reason": reason},
+            )
+        )
         return IngestResult(ref.name, table, "rejected", run_id, rows_read=rows, detail=reason)
 
     try:
@@ -130,6 +157,11 @@ def _ingest_file(
                 ignore_index=True,
             )
             good = good[keep].reset_index(drop=True)
+
+    if not force:  # --force is the deliberate backfill path
+        broken = check_load(table, good, _previous_rows(wh, table), _latest_loaded(wh, table))
+        if broken:
+            return reject("; ".join(c.detail for c in broken), len(raw))
 
     finished = time.time()
     quarantine = pd.DataFrame(

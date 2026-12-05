@@ -198,3 +198,7 @@ def record_chain_check(tenant_id: str, ok: bool) -> None:
     else:
         _broken_chains.add(tenant_id)
     LEDGER_CHAIN_VALID.set(0 if _broken_chains else 1)
+
+FEATURE_OUT_OF_RANGE = Counter(
+    "kairos_feature_out_of_range_total", "served feature values outside the training range", ["feature"]
+)

@@ -4,7 +4,7 @@ title: Feature store discipline: one definition, skew test
 priority: P2
 phase: 3
 source: PDF P2 ML#6
-status: TODO
+status: DONE
 depends_on: []
 adr: none
 files:

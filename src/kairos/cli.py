@@ -29,6 +29,7 @@ import sys
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any, cast
 
 from kairos.config import Settings, get_settings
 from kairos.observability import configure_logging
@@ -44,6 +45,23 @@ def _doctor() -> int:
     for check in checks:
         print(f"{check.status.upper():4}  {check.name}: {check.detail}")
     return code
+
+
+def _drift_check(settings: Settings) -> dict[str, Any]:
+    from kairos.bootstrap import build_registry, build_warehouse
+    from kairos.data.warehouse import Warehouse
+    from kairos.forecasting import drift
+    from kairos.forecasting.accuracy import refresh
+    from kairos.forecasting.pipeline import train
+    from kairos.forecasting.service import ForecastService
+
+    wh = build_warehouse(settings)
+    registry = build_registry(settings)
+    health = ForecastService(cast("Warehouse", wh), settings, registry=registry).model_health()
+    reasons = drift.breaches(health, drift.ks_drift_share(wh.sales()), refresh(wh), settings)
+    return drift.check(
+        registry.store, settings, reasons, lambda: train(wh, settings, registry=registry)
+    )
 
 
 def _ingest(args: argparse.Namespace, settings: Settings) -> int:
@@ -98,6 +116,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("rollback")
     sub.add_parser("health")
     sub.add_parser("accuracy-refresh")
+    sub.add_parser("drift-check")
+    rep = sub.add_parser("reproduce")
+    rep.add_argument("run_id")
+    rep.add_argument("--tolerance", type=float, default=0.01)
     st = sub.add_parser("stress")
     st.add_argument("store_id")
     st.add_argument("sku_id")
@@ -189,6 +211,15 @@ def main(argv: list[str] | None = None) -> int:
         from kairos.bootstrap import build_warehouse
         from kairos.forecasting.accuracy import refresh
         print(json.dumps({"rows": len(refresh(build_warehouse(settings))) }))
+    elif args.cmd == "drift-check":
+        print(json.dumps(_drift_check(settings), indent=2))
+    elif args.cmd == "reproduce":
+        from kairos.bootstrap import build_registry
+        from kairos.forecasting.reproduce import reproduce
+
+        report = reproduce(build_registry(settings), settings, args.run_id, args.tolerance)
+        print(json.dumps(report, indent=2))
+        return 0 if report["matches"] else 1
     elif args.cmd == "ask":
         from kairos.bootstrap import build
 

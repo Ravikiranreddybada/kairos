@@ -118,6 +118,44 @@ spec:
             - name: tmp
               emptyDir: {}
 ---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: kairos-drift-check }
+spec:
+  schedule: "0 4 * * *"          # daily; retrains only after repeated breaches
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: drift-check
+              image: ghcr.io/your-org/kairos@sha256:REPLACED_BY_PIPELINE
+              command: ["kairos", "drift-check"]
+              envFrom: [{ configMapRef: { name: kairos-config } }]
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: "2", memory: 4Gi }
+                limits: { cpu: "4", memory: 8Gi }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: data
+              persistentVolumeClaim: { claimName: kairos-data }
+            - name: tmp
+              emptyDir: {}
+
+---
 apiVersion: v1
 kind: Service
 metadata: { name: kairos-api }

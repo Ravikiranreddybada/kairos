@@ -26,3 +26,6 @@ class EventBus:
                 handler(event)
             except Exception:
                 get_logger(__name__).exception("event handler failed", fields={"event": event.name})
+
+
+bus = EventBus()  # the process-wide bus

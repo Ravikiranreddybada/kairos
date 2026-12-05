@@ -25,9 +25,15 @@ import pandas as pd
 from kairos.config import Settings
 from kairos.data.contracts import validate_sales
 from kairos.data.protocol import WarehouseProtocol
+from kairos.forecasting import snapshot
 from kairos.forecasting.backtest import backtest
 from kairos.forecasting.conformal import ConformalCalibrator, evaluate_coverage, series_scales
-from kairos.forecasting.features import feature_columns, future_frame
+from kairos.forecasting.features import (
+    build_frame,
+    feature_columns,
+    feature_ranges,
+    future_frame,
+)
 from kairos.forecasting.foundation import FoundationForecaster
 from kairos.forecasting.metrics import summarize
 from kairos.forecasting.models import (
@@ -146,6 +152,7 @@ def train(
     registry: Registry | None = None,
     tune: bool = False,
     trials: int = 20,
+    tuned_params: dict[str, Any] | None = None,
 ) -> TrainResult:
     registry = registry or Registry(settings.registry_dir)
     sales, skus = wh.sales(), wh.table("dim_sku")
@@ -161,7 +168,7 @@ def train(
     segs: Segments = {
         (r.store_id, r.sku_id): model_segment(r.pattern) for r in patterns.itertuples()
     }
-    tuning: dict[str, Any] | None = None
+    tuning: dict[str, Any] | None = {"params": tuned_params} if tuned_params else None
     if tune:
         from kairos.forecasting.tuning import tune_lightgbm
 
@@ -275,6 +282,19 @@ def train(
         "demand_patterns": patterns.to_dict(orient="records"),
         "tuning": tuning,
     }
+    manifest["data"]["snapshot"] = snapshot.save(
+        registry.store, {"fact_sales": sales, "dim_sku": skus}
+    )
+    manifest["settings"] = {
+        name: getattr(settings, name)
+        for name in (
+            "horizon_days", "interval_alpha", "backtest_folds", "seed", "reconciliation_method",
+            "foundation_model", "neural_models", "promotion_min_improvement",
+        )
+    }
+    if gbm:
+        frame = build_frame(sales, None, skus, H)
+        manifest["feature_ranges"] = feature_ranges(frame, gbm.features)
     files: dict[str, str | bytes] = {
         "calibrator.json": json.dumps(
             {

@@ -4,7 +4,7 @@ title: Data contracts at ingest: schema, freshness, volume checks that block bad
 priority: P2
 phase: 3
 source: PDF P2 Platform#2
-status: TODO
+status: DONE
 depends_on: [P0-16]
 adr: none
 files:

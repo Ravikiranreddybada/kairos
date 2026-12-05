@@ -9,10 +9,12 @@ training set.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
+import yaml
 
 Severity = Literal["ok", "warn", "error"]
 
@@ -120,8 +122,6 @@ def validate_sales(df: pd.DataFrame, max_gap_days: int = 3) -> QualityReport:
 # judges a whole training set; these decide, row by row, what may be loaded.
 
 Kind = Literal["str", "int", "float", "bool", "date"]
-STORE_ID = r"S\d{2}"  # the API and tools accept exactly these shapes
-SKU_ID = r"SKU\d{3}"
 MAX_TEXT = 200
 _BOOLS = {"true": True, "false": False, "1": True, "0": False, "yes": True, "no": False,
           "t": True, "f": False}
@@ -147,88 +147,38 @@ class TableContract:
     version: str | None = None  # newer values of this column replace older rows of a key
 
 
-_STORE = Column("store_id", "str", pattern=STORE_ID)
-_SKU = Column("sku_id", "str", pattern=SKU_ID)
-_MAX_UNITS = 1_000_000_000
+@dataclass(frozen=True)
+class LoadRules:
+    """Checks on a whole load. Breaking one blocks the file; rows are not quarantined one by one."""
+
+    freshness_column: str | None = None
+    max_age_days: int | None = None
+    volume: dict[str, float] = field(default_factory=dict)
 
 
-def _units(name: str, required: bool = True, default: int | None = None) -> Column:
-    return Column(name, "int", required, default, minimum=0, maximum=_MAX_UNITS)
+SPEC_DIR = Path(__file__).parent / "contract_specs"
 
 
-# Declaration order is load order: referenced tables come first.
-TABLE_CONTRACTS: dict[str, TableContract] = {
-    "dim_supplier": TableContract(
-        (
-            Column("supplier_id", "str"),
-            Column("name", "str"),
-            Column("lead_time_mean_days", "float", above=0, maximum=365),
-            Column("lead_time_std_days", "float", minimum=0, maximum=365),
-            _units("moq_units"),
-            Column("on_time_rate", "float", minimum=0, maximum=1),
-        ),
-        ("supplier_id",),
-    ),
-    "dim_store": TableContract(
-        (
-            _STORE,
-            Column("region", "str", required=False, default="unknown"),
-            Column("size_factor", "float", required=False, default=1.0, above=0),
-        ),
-        ("store_id",),
-    ),
-    "dim_sku": TableContract(
-        (
-            _SKU,
-            Column("category", "str"),
-            Column("supplier_id", "str"),
-            Column("base_price", "float", above=0),
-            Column("unit_cost", "float", above=0),
-            Column("holding_cost_rate_annual", "float", above=0, maximum=5),
-            # Synthetic-generator labels: kept for schema parity, never required or used.
-            Column("base_demand", "float", required=False, minimum=0),
-            Column("is_intermittent", "bool", required=False),
-        ),
-        ("sku_id",),
-        {"supplier_id": ("dim_supplier", "supplier_id")},
-    ),
-    "fact_sales": TableContract(
-        (
-            Column("date", "date"),
-            _STORE,
-            _SKU,
-            _units("units_sold"),
-            Column("price", "float", above=0),
-            Column("on_promo", "bool"),
-            # Required on purpose: assuming "no stockout" would score censored demand.
-            Column("stockout", "bool"),
-        ),
-        ("date", "store_id", "sku_id"),
-        {"store_id": ("dim_store", "store_id"), "sku_id": ("dim_sku", "sku_id")},
-    ),
-    "fact_inventory": TableContract(
-        (
-            _STORE,
-            _SKU,
-            Column("as_of", "date"),
-            _units("on_hand_units"),
-            _units("on_order_units", required=False, default=0),
-        ),
-        ("store_id", "sku_id"),
-        {"store_id": ("dim_store", "store_id"), "sku_id": ("dim_sku", "sku_id")},
-        version="as_of",
-    ),
-    "fact_receipts": TableContract(
-        (
-            Column("po_id", "str"),
-            Column("supplier_id", "str"),
-            Column("po_date", "date"),
-            Column("receipt_date", "date"),
-        ),
-        ("po_id",),
-        {"supplier_id": ("dim_supplier", "supplier_id")},
-    ),
-}
+def _load_specs() -> tuple[dict[str, TableContract], dict[str, LoadRules]]:
+    docs = [yaml.safe_load(path.read_text()) for path in sorted(SPEC_DIR.glob("*.yaml"))]
+    contracts: dict[str, TableContract] = {}
+    rules: dict[str, LoadRules] = {}
+    # load_order puts referenced tables first.
+    for doc in sorted(docs, key=lambda d: d["load_order"]):
+        contracts[doc["table"]] = TableContract(
+            tuple(Column(**column) for column in doc["columns"]),
+            tuple(doc["key"]),
+            {name: (ref[0], ref[1]) for name, ref in doc.get("references", {}).items()},
+            doc.get("version"),
+        )
+        fresh = doc.get("freshness", {})
+        rules[doc["table"]] = LoadRules(
+            fresh.get("column"), fresh.get("max_age_days"), doc.get("volume", {})
+        )
+    return contracts, rules
+
+
+TABLE_CONTRACTS, LOAD_RULES = _load_specs()
 TABLE_KEYS: dict[str, tuple[str, ...]] = {name: c.key for name, c in TABLE_CONTRACTS.items()}
 
 
@@ -397,3 +347,40 @@ def validate_table(
         )
     )
     return TableValidation(report, good, rejected)
+
+
+def check_load(
+    table: str,
+    good: pd.DataFrame,
+    previous_rows: list[int],
+    latest_loaded: pd.Timestamp | None = None,
+    today: pd.Timestamp | None = None,
+) -> list[CheckResult]:
+    """Freshness and volume failures for one file. ``previous_rows`` is newest first."""
+    rules = LOAD_RULES[table]
+    failures: list[CheckResult] = []
+    today = today or pd.Timestamp.today().normalize()
+    if rules.freshness_column and rules.max_age_days is not None and len(good):
+        newest = good[rules.freshness_column].max()
+        if latest_loaded is not None:  # a backfill of old rows is fine while newer data is loaded
+            newest = max(newest, latest_loaded)
+        age = (today - newest).days
+        if age > rules.max_age_days:
+            failures.append(
+                CheckResult(
+                    "freshness", "error", f"freshness: newest row is {age} days old "
+                    f"(limit {rules.max_age_days})"
+                )
+            )
+    volume = rules.volume
+    recent = previous_rows[: int(volume.get("last_n_loads", 0))]
+    if volume and len(recent) >= volume["min_history"]:
+        typical = float(np.median(recent))
+        low, high = typical * volume["min_ratio"], typical * volume["max_ratio"]
+        if not low <= len(good) <= high:
+            failures.append(
+                CheckResult(
+                    "volume", "error", f"volume: {len(good)} rows outside {low:.0f}-{high:.0f}"
+                )
+            )
+    return failures

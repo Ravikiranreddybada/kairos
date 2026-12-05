@@ -123,6 +123,11 @@ class Settings(BaseSettings):
         },
         description="target cycle service level by ABC/XYZ class, used when the caller gives none",
     )
+    drift_consecutive_checks: int = Field(3, ge=1, description="breaching checks before retraining")
+    drift_cooldown_hours: float = Field(168.0, ge=0)
+    drift_ks_share: float = Field(0.2, ge=0, le=1)
+    drift_bias_share: float = Field(0.2, ge=0)
+    drift_coverage_gap: float = Field(0.1, ge=0, le=1)
     lead_time_min_samples: int = Field(8, ge=2, description="receipts needed to estimate lead time")
     sku_pack_sizes: dict[str, int] = Field(default_factory=dict, description="order multiple per SKU")
     store_capacity_units: dict[str, float] = Field(

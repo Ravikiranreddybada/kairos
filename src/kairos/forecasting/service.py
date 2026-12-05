@@ -19,7 +19,13 @@ import pandas as pd
 
 from kairos.config import Settings
 from kairos.data.warehouse import Warehouse
-from kairos.forecasting.features import KEYS, build_frame, feature_columns, future_frame
+from kairos.forecasting.features import (
+    KEYS,
+    build_frame,
+    feature_columns,
+    future_frame,
+    out_of_range,
+)
 from kairos.forecasting.models import LightGBMGlobal
 from kairos.forecasting.monitor import assess
 from kairos.forecasting.registry import Registry
@@ -34,7 +40,7 @@ from kairos.inventory.policy import (
     sigma_from_interval,
 )
 from kairos.inventory.simulate import SimInput, simulate
-from kairos.observability import get_logger
+from kairos.observability import FEATURE_OUT_OF_RANGE, get_logger
 
 # Feature -> plain-language driver, so a planner reads "promotion +38%", not "on_promo".
 DRIVER_GROUPS = {
@@ -269,6 +275,19 @@ class ForecastService:
             "run_id": self.data_version,
         }
 
+    def _check_ranges(self, cur: _Loaded, history: pd.DataFrame, future: pd.DataFrame) -> None:
+        assert cur.gbm is not None and cur.gbm.skus is not None
+        frame = build_frame(history, future, cur.gbm.skus, cur.gbm.horizon)
+        self._record_out_of_range(cur, frame[frame["is_future"]])
+
+    def _record_out_of_range(self, cur: _Loaded, served: pd.DataFrame) -> None:
+        """Log and count, never block: an unusual value is information, not an error."""
+        counts = out_of_range(served, cur.manifest.get("feature_ranges", {}))
+        for feature, n in counts.items():
+            FEATURE_OUT_OF_RANGE.labels(feature).inc(n)
+        if counts:
+            log.warning("features outside training range", fields={"features": counts})
+
     def what_if_promo(
         self, store_id: str, sku_id: str, start_date: str | None = None, days: int = 7
     ) -> dict[str, Any]:
@@ -288,6 +307,7 @@ class ForecastService:
 
         base_f = future_frame(hist, H)
         promo_f = future_frame(hist, H, plan)
+        self._check_ranges(cur, hist, promo_f)
         base = cur.gbm.predict(hist, base_f)
         promo = cur.gbm.predict(hist, promo_f)
         key = (base.store_id == store_id) & (base.sku_id == sku_id)
@@ -331,6 +351,7 @@ class ForecastService:
             raise NotFound(f"unknown store/sku {store_id}/{sku_id}")
         H = cur.gbm.horizon
         frame = build_frame(hist, future_frame(hist, H), cur.gbm.skus, H)
+        self._record_out_of_range(cur, frame[frame["is_future"]])
         fut = cur.gbm._align_categories(frame[frame["is_future"]].copy()).head(
             max(1, min(horizon_days, H))
         )

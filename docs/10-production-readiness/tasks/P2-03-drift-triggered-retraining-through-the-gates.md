@@ -4,7 +4,7 @@ title: Drift-triggered retraining through the gates
 priority: P2
 phase: 3
 source: PDF P2 ML#3
-status: TODO
+status: DONE
 depends_on: [P1-09, P2-04]
 adr: none
 files:

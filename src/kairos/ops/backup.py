@@ -76,7 +76,12 @@ def _copy_sqlite(source: Path, target: Path) -> None:
 def _registry_files(registry: Path) -> list[Path]:
     # The champion pointer first: runs are immutable and exist before they are promoted.
     pointer = [registry / "champion.json"]
-    runs = sorted((registry / "runs").rglob("*")) if (registry / "runs").is_dir() else []
+    runs = [
+        path
+        for folder in ("runs", "snapshots")  # snapshots make a restored run reproducible
+        if (registry / folder).is_dir()
+        for path in sorted((registry / folder).rglob("*"))
+    ]
     return [p for p in [*pointer, *runs] if p.is_file() and ".tmp" not in "".join(p.parts[-2:])]
 
 

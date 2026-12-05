@@ -40,9 +40,9 @@ Skipped as of 2026-12-05: Kairos is a portfolio project. The table is kept for r
 
 Skipping these is a choice about risk, so do them first:
 
-- [ ] `make check` passes.
-- [ ] Service tests pass: `make services-up`, then `.venv/bin/pytest -m service -q`.
-- [ ] Cross-tenant leak tests (P0-15).
-- [ ] SQL guard and prompt-injection suites (E-04, P0-07).
-- [ ] A backup was restored successfully (P0-18).
+- [x] `make check` steps pass (2026-12-05).
+- [x] Service tests pass: `make services-up`, then `.venv/bin/pytest -m service -q`.
+- [x] Cross-tenant leak tests (P0-15): `tests/service/test_tenant_isolation_pg.py`.
+- [x] SQL guard and prompt-injection suites: deterministic cases only; E-04 property fuzzing stays deferred.
+- [x] A local backup was restored (P0-18). No Postgres point-in-time restore was run.
 - [ ] Optimiser or model defaults changed in the plan were benchmarked (P2-02, P3-04).

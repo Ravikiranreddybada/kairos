@@ -44,7 +44,7 @@ stateDiagram-v2
 | `what_if_promo` | "What if we run a promo?" | Days ≤ 14; date clamped to horizon |
 | `detect_anomalies` | "Anything unusual?" | 180-day window, top-k ≤ 20 |
 | `explain_forecast` | "Why is the forecast this?" Baseline + % effect per driver (LightGBM TreeSHAP) | Read-only; reports which model it explains vs serves |
-| `reorder_worklist` | "What do I reorder at S01?" All SKUs ranked by stockout risk | top-k ≤ 50; same policy math as `inventory_policy` |
+| `reorder_worklist` | "What do I reorder at S01?" All SKUs ranked by stockout risk | top-k ≤ 50; same policy math as `inventory_policy`; optional budget |
 | `run_sql` | Ad-hoc aggregates | AST guard + function allow-list + locked engine + timeout (ADR-0015) |
 | `search_docs` | Rules, targets, penalties | Sanitised, untrusted flag, citations |
 

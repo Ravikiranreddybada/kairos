@@ -94,10 +94,12 @@ def guard(sql: str, max_rows: int = MAX_ROWS) -> GuardedSQL:
     if limit is None:
         tree = tree.limit(max_rows)
     else:
-        try:
-            n = int(limit.expression.name)
-        except (AttributeError, ValueError):
-            n = max_rows + 1
+        # Only a plain integer is trusted: `10 + 100000` reports the name "10".
+        value = limit.args.get("expression")
+        options = limit.args.get("limit_options")
+        percent = bool(options and options.args.get("percent"))
+        plain = isinstance(value, exp.Literal) and value.is_int and not percent
+        n = int(value.name) if plain else max_rows + 1
         if n > max_rows:
             tree = tree.limit(max_rows)
     return GuardedSQL(tree.sql(dialect="duckdb"), frozenset(tables))

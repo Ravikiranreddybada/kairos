@@ -6,7 +6,7 @@ Change status with `python3 scripts/taskctl.py start|done|defer|block <ID>`.
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 0, IN_PROGRESS 0, BLOCKED 0, DONE 63, DEFERRED 3. Generated 2026-12-05T11:31:31+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 0, IN_PROGRESS 0, BLOCKED 0, DONE 63, DEFERRED 3. Generated 2026-12-05T11:36:43+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Tested | Title |
 |---|---|---|---|---|---|---|

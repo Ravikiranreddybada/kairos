@@ -2,6 +2,12 @@
 
 Each agent adds an entry at the TOP when it stops. The next agent reads it first. Template: [08-handoff-protocol.md](08-handoff-protocol.md).
 
+## 2026-12-05 Claude Code: remaining plan tasks and security tests
+Built: P2-03, 05, 06, 07, 08, 09, 11, 12 (63 done, 3 deferred). ADR-0038, migration 0008.
+Fixed: row cap bypass in the SQL guard (`LIMIT 10 + 100000`, `LIMIT 50%`); backups omitted data snapshots; CI ran service tests without services.
+Left: UI redesign; E-04, P1-14, P3-06; Render demo authentication (needs the owner's choice).
+NOT RUN: CI, `kubectl`, real LLM provider, deploys, optimiser benchmarks.
+
 ## 2026-12-05 Claude Code: verify Phase 1-4 build
 Fixed: lint and type errors; `app` shutdown with partial settings; cross-tenant access in `POST /v1/admin/tenants`, ingest dry-run and job status; stale and order-dependent service tests.
 Left: P2-03, 05, 06, 07, 08, 09, 11, 12; tenant-leak, SQL guard and injection tests; UI redesign (later). Cloud work skipped (portfolio project).

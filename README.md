@@ -49,7 +49,7 @@ Foundation model candidate: `pip install -e '.[foundation]'` then `KAIROS_FOUNDA
 Human sign-off: `POST /v1/decisions/proposals` (planner key) → `POST /v1/decisions/proposals/{id}/approve`
 (`X-API-Key: dev-approver-key`) → `GET /v1/decisions/audit/verify`.
 MCP: `claude mcp add kairos -- $(pwd)/.venv/bin/kairos mcp`.
-Your own data: `kairos ingest csv <dir>` (bad rows are quarantined). Operate: `make doctor`,
+Your own data: `kairos ingest csv <dir>` (bad rows are quarantined; stale or wrongly sized files are blocked). Operate: `make doctor`,
 `kairos ledger-verify`, `make restore-drill`.
 Full stack with Prometheus + Grafana: `make up`.
 

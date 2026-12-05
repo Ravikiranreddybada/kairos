@@ -17,7 +17,7 @@ IDs are referenced by tests and ADRs.
 ## Inventory & scenarios
 | ID | Requirement |
 |---|---|
-| F-INV-1 | For a store × SKU and service level, return safety stock, reorder point, inventory position, order decision and quantity. |
+| F-INV-1 | For a store × SKU and service level (default: its ABC/XYZ class), return safety stock, reorder point, inventory position, order decision and quantity. |
 | F-INV-2 | Safety stock must include supplier lead-time variability (policy doc v3.2). |
 | F-INV-3 | Return the cost of alternative service levels (90/95/98/99%). |
 | F-INV-4 | Simulate a promotion: baseline vs promo units, uplift, post-promo dip, net incremental. |

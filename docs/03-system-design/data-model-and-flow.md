@@ -13,6 +13,7 @@ erDiagram
   dim_sku ||--o{ fact_forecast : has
   dim_store { text store_id PK  text region  double size_factor }
   dim_sku { text sku_id PK  text category  text supplier_id FK  double base_price  double unit_cost  bool is_intermittent }
+  fact_receipts { text po_id  text supplier_id  date po_date  date receipt_date }
   dim_supplier { text supplier_id PK  double lead_time_mean_days  double lead_time_std_days  int moq_units  double on_time_rate }
   fact_sales { date date  text store_id  text sku_id  int units_sold  double price  bool on_promo  bool stockout }
   fact_inventory { text store_id  text sku_id  date as_of  int on_hand_units  int on_order_units }
@@ -86,3 +87,5 @@ Every training run records a SHA-256 fingerprint of the sales table, row
 count and date range in `manifest.json`. Two runs with the same fingerprint
 and code produce identical metrics (seeded). In production, swap the
 fingerprint for a table snapshot id (Snowflake time travel / Delta version).
+
+Every table and column: [data-dictionary.md](data-dictionary.md).

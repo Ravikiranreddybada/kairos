@@ -77,3 +77,10 @@ make down
 | 413 / 431 | Body over 64 KiB / headers over 16 KiB | `KAIROS_MAX_BODY_BYTES`, `KAIROS_MAX_HEADER_BYTES` |
 | 503 `... workers are busy` | A worker pool and its queue are full | Retry; raise `KAIROS_QUERY_WORKERS` or `KAIROS_AGENT_WORKERS` |
 | Browser CORS error | Origin not allowed | `KAIROS_CORS_ORIGINS` (dev default `http://localhost:5173`) |
+
+## Load gates, drift and reproduction
+
+A file that fails freshness or volume checks is blocked whole (`--force` for a deliberate backfill);
+rules live in `src/kairos/data/contract_specs/`. `kairos drift-check` retrains after repeated drift.
+`kairos reproduce <run_id>` retrains from the run's data snapshot. `make test` skips service tests;
+run them with `make services-up` and `pytest -m service` (see `.github/workflows/ci.yml` for the variables).

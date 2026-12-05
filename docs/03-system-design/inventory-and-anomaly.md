@@ -10,10 +10,10 @@ Inputs per store × SKU:
 |---|---|
 | d – mean daily demand over lead time | `fact_forecast.yhat` over the first L days |
 | σ_d – daily forecast error std | back-solved from the conformal interval: (hi − lo) / (2·z_{1−α/2}) |
-| L, σ_L – lead time mean / std | `dim_supplier` |
+| L, σ_L – lead time mean / std | `fact_receipts` when a supplier has 8+ receipts, else `dim_supplier` |
 | on hand, on order | `fact_inventory` |
 | unit cost, holding rate, MOQ | `dim_sku`, `dim_supplier` |
-| CSL – cycle service level | request, planner preference, or policy default |
+| CSL – cycle service level | request, planner preference, or the series' ABC/XYZ class (`service_level_matrix`, ADR-0038) |
 
 ```
 z   = Φ⁻¹(CSL)
@@ -40,6 +40,9 @@ showing it turns "the model says" into a business choice.
 7.0d lead time + SS 142 (z=1.64 for 95% CSL; lead-time std 2.0d contributes
 86% of variance). Position 180 ≤ ROP → order 698 (max of MOQ 100, EOQ 698,
 gap-to-target)."*
+
+Optional constraints (off by default): pack size per SKU, capacity per store, a worklist budget.
+Each one that changes a quantity is named in the rationale.
 
 Known simplifications (documented, on roadmap): Gaussian lead-time demand;
 cycle service level rather than fill rate; single echelon.

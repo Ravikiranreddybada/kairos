@@ -88,3 +88,7 @@ Decision: No. It only fills an empty data directory. The Postgres dump job needs
 ## Q-13 2026-11-29 Claude Code task E-14
 Question: Change an isolation level recorded in ADR-0025?
 Decision: Yes, with ADR-0031 superseding that part.
+
+## Q-15 2026-12-05 Claude Code task P2-03
+Question: Where is drift state kept? The task says `job_runs`, which does not exist.
+Decision: `drift_state.json` in the artifact store; no new table (ADR-0038).

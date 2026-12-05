@@ -48,7 +48,7 @@ kairos backup --out /backups/$(date -u +%Y%m%dT%H%M%SZ)
 ```
 
 Copies, for every tenant, the checkpointed warehouse, the ledger and memory (SQLite online backup
-API) and the model registry. `manifest.json` with sha256 per file is written last, so an
+API) and the model registry, including its data snapshots. `manifest.json` with sha256 per file is written last, so an
 interrupted backup cannot be restored. Postgres and S3 data are listed under `skipped`.
 
 ## Restore
@@ -81,7 +81,7 @@ pg_restore --exit-on-error --dbname=kairos_restored restore/kairos.dump
 
 ### Model registry
 
-Restore the previous object versions under `runs/` and then `champion.json` (and
+Restore the previous object versions under `runs/` and `snapshots/`, then `champion.json` (and
 `tenants/<id>/` for other tenants). `/readyz` stays 503 until the champion manifest is readable.
 
 ## Verify (every restore and drill)

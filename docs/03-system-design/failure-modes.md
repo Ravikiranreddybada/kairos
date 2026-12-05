@@ -23,7 +23,7 @@ the copilot never turns a dependency failure into a 500.
 | 16 | Daily LLM budget spent (or its store down) | Budget check before each call | Degraded answers | Next UTC day; restore the store |
 | 17 | Worker pool full | Slot count | 503 with Retry-After; health checks unaffected | Client retries |
 | 18 | Client retries a write | `Idempotency-Key` | First response replayed; 409 while running | Automatic |
-| 19 | Bad rows in an incoming file | Table contract | Rows quarantined, the rest loaded | Fix source; ingest again |
+| 19 | Bad rows in an incoming file | Table contract | Rows quarantined, the rest loaded; a stale or wrongly sized file is blocked whole (ADR-0038) | Fix source; ingest again |
 | 20 | Ledger row altered | `kairos ledger-verify`, audit-verify route | Exit 1 / `ok:false` | Incident playbook |
 | 21 | State lost | Backup job alerts | – | [Restore](../07-runbooks/backup-restore.md) |
 

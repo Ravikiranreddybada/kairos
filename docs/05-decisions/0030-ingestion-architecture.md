@@ -15,7 +15,7 @@ implement the same protocol. Everything else belongs to one pipeline:
 read -> map columns -> validate -> load good rows, quarantine bad ones -> record the run.
 
 **Contracts.** `data/contracts.TABLE_CONTRACTS` defines columns, types, ranges, id patterns,
-natural keys and references for the five planning tables. A file with missing required columns
+natural keys and references for the six planning tables. A file with missing required columns
 or that cannot be parsed is rejected as a whole. A bad row goes to `quarantine` with reason
 codes (`missing:`, `type:`, `range:`, `format:`, `future_date:`, `unknown_key:`,
 `duplicate_key`, `conflicting_key`, `superseded_snapshot`, `stale_snapshot`). `stockout` and

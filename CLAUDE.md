@@ -13,13 +13,15 @@ eval runs, reviews, human answers or phase gates block a task; do not write or r
 ## Commands
 
 ```bash
-make setup            # .venv + all extras (dev, mcp, llm)
+make setup            # .venv + all extras (dev, mcp, llm, prod, tune)
 make seed train       # data → var/warehouse.duckdb, then train + promote a champion
-make check            # ruff + mypy + pytest + eval gate  (exactly what CI runs)
+make check            # ruff + mypy + pytest (no service tests) + eval gate; CI also runs `pytest -m service`
 .venv/bin/pytest -m "not slow" -q   # fast unit tests only
 .venv/bin/kairos ask "Should we reorder SKU002 at S01?"
 .venv/bin/kairos eval --gate        # golden-set gate; exits 1 on regression
 .venv/bin/kairos ingest csv <dir>   # load real files; bad rows go to quarantine
+.venv/bin/kairos drift-check        # retrain after repeated drift (gates still decide)
+.venv/bin/kairos reproduce <run_id> # retrain from the run's data snapshot
 .venv/bin/kairos --tenant acme train # act for another tenant
 make doctor restore-drill           # check settings; backup -> restore -> verify
 .venv/bin/kairos ledger-verify      # exits 1 on a broken audit chain

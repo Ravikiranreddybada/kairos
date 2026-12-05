@@ -42,3 +42,4 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0035](0035-neural-candidates-and-stacking.md) | Neural candidates and out-of-fold stacking | Accepted |
 | [0036](0036-observational-promotion-uplift.md) | Observational promotion uplift estimates | Accepted |
 | [0037](0037-seeded-saa-multi-echelon-optimisation.md) | Seeded SAA multi-echelon optimiser | Accepted |
+| [0038](0038-planning-defaults-load-gates-and-retraining.md) | Planning defaults, load gates, snapshots, drift retraining | Accepted |

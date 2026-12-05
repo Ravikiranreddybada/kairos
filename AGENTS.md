@@ -11,11 +11,13 @@ Claude Code reads `CLAUDE.md`. Codex reads this file. The invariants below are t
 ```bash
 make setup                          # .venv + all extras
 make seed train                     # FIRST TIME ONLY: creates var/ (warehouse + champion). `make check` needs it
-make check                          # ruff + mypy + pytest + eval gate = exactly what CI runs
+make check                          # ruff + mypy + pytest (no service tests) + eval gate; CI also runs the service tests
 .venv/bin/pytest -m "not slow" -q   # fast tests
 .venv/bin/kairos eval --gate        # golden-set gate, exit 1 on regression
 python3 scripts/taskctl.py list     # plan tasks and their status
 .venv/bin/kairos ingest csv <dir>   # load real files; bad rows go to quarantine
+.venv/bin/kairos drift-check        # retrain after repeated drift (gates still decide)
+.venv/bin/kairos reproduce <run_id> # retrain from the run's data snapshot
 .venv/bin/kairos --tenant acme train # act for another tenant
 make doctor restore-drill           # check settings; backup -> restore -> verify
 ```

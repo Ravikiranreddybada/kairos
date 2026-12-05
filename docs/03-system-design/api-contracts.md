@@ -36,8 +36,8 @@ in the server; another ASGI server needs its own limit. Browser access is limite
 | GET | `/v1/model` | Model card: spec, metrics, gates, data fingerprint, feature importance | |
 | GET | `/v1/forecast/{store}/{sku}?horizon_days=1..28` | Daily forecast + interval + run_id | 404 unknown series |
 | GET | `/v1/forecast/{store}/{sku}/explain?horizon_days` | Baseline + % effect per driver (TreeSHAP) | 503 if champion has no usable GBM |
-| POST | `/v1/inventory/policy` | Reorder decision + service-level curve | 422 on invalid ids / CSL |
-| GET | `/v1/inventory/worklist/{store}?service_level&top_k` | All SKUs at a store ranked by stockout risk | 404 unknown store |
+| POST | `/v1/inventory/policy` | Reorder decision + service-level curve; omit `service_level` to use the ABC/XYZ class target | 422 on invalid ids / CSL |
+| GET | `/v1/inventory/worklist/{store}?service_level&top_k&budget` | All SKUs at a store ranked by stockout risk; `budget` funds only the most valuable orders | 404 unknown store |
 | POST | `/v1/whatif/promo` | Promotion scenario | |
 | POST | `/v1/inventory/stress-test` | Monte-Carlo policy stress test: as-is vs supplier delay / demand shock | Seeded, repeatable (ADR-0019) |
 | GET | `/v1/inventory/network/{sku}?service_level&dc_to_store_days` | Store-direct vs DC pooled safety stock, verdict | 404 if < 2 stores (ADR-0020) |

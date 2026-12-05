@@ -16,7 +16,7 @@ lock:             ## update the dependency lock with Python 3.12
 	uv lock --python 3.12
 
 setup:            ## create venv + install everything
-	python3 -m venv .venv && $(BIN)/pip install -U pip && $(BIN)/pip install -e ".[dev,mcp,llm]"
+	python3 -m venv .venv && $(BIN)/pip install -U pip && $(BIN)/pip install -e ".[dev,mcp,llm,prod,tune]"
 
 openapi:          ## refresh committed OpenAPI snapshot
 	$(PY) -c 'import json; from kairos.api.main import app; open("docs/03-system-design/openapi.json", "w").write(json.dumps(app.openapi(), indent=2, sort_keys=True) + "\\n")'
@@ -39,8 +39,8 @@ eval:             ## golden-set eval with CI gate
 mcp:              ## MCP server on stdio
 	$(BIN)/kairos mcp
 
-test:
-	$(BIN)/pytest -q
+test:              ## everything that needs no external service
+	$(BIN)/pytest -q -m "not service"
 
 lint:
 	$(BIN)/ruff check src tests

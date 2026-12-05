@@ -4,7 +4,7 @@ title: Documentation: runbooks, on-call guide, model cards, data dictionary
 priority: P2
 phase: 3
 source: PDF P2 Platform#3
-status: TODO
+status: DONE
 depends_on: [P1-05]
 adr: none
 files:

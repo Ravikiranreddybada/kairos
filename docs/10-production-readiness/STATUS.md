@@ -6,7 +6,7 @@ Change status with `python3 scripts/taskctl.py start|done|defer|block <ID>`.
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 1, IN_PROGRESS 0, BLOCKED 0, DONE 62, DEFERRED 3. Generated 2026-12-05T11:30:32+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 0, IN_PROGRESS 0, BLOCKED 0, DONE 63, DEFERRED 3. Generated 2026-12-05T11:31:31+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Tested | Title |
 |---|---|---|---|---|---|---|
@@ -67,7 +67,7 @@ Total **66** tasks. TODO 1, IN_PROGRESS 0, BLOCKED 0, DONE 62, DEFERRED 3. Gener
 | [P2-09](tasks/P2-09-order-constraints-pack-size-capacity-budget-moq-.md) | P2 | 3 | DONE | P2-08 | no | Order constraints: pack size, capacity, budget (MOQ exists) |
 | [P2-10](tasks/P2-10-proper-pii-detection-beyond-email-and-phone.md) | P2 | 3 | DONE | - | no | Proper PII detection beyond email and phone |
 | [P2-11](tasks/P2-11-data-contracts-at-ingest-schema-freshness-volume.md) | P2 | 3 | DONE | P0-16 | no | Data contracts at ingest: schema, freshness, volume checks that block bad loads |
-| [P2-12](tasks/P2-12-documentation-runbooks-on-call-guide-model-cards.md) | P2 | 3 | TODO | P1-05 | - | Documentation: runbooks, on-call guide, model cards, data dictionary |
+| [P2-12](tasks/P2-12-documentation-runbooks-on-call-guide-model-cards.md) | P2 | 3 | DONE | P1-05 | no | Documentation: runbooks, on-call guide, model cards, data dictionary |
 | [P3-01](tasks/P3-01-ensemble-and-neural-candidates-tft-n-hits-founda.md) | P3 | 4 | DONE | P2-01 | no | Ensemble and neural candidates (TFT, N-HiTS, foundation ensembles) |
 | [P3-02](tasks/P3-02-multivariate-anomaly-detection-across-demand-pri.md) | P3 | 4 | DONE | P2-04 | no | Multivariate anomaly detection across demand, price, promo and supply |
 | [P3-03](tasks/P3-03-causal-and-promotion-uplift-modelling.md) | P3 | 4 | DONE | P2-04 | no | Causal and promotion uplift modelling |

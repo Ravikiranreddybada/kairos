@@ -4,7 +4,7 @@ title: Environments: dev, staging, prod config that fails closed
 priority: P1
 phase: 2
 source: PDF P1#13
-status: TODO
+status: DONE
 depends_on: [P0-08]
 adr: none
 files:

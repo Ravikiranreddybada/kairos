@@ -4,7 +4,7 @@ title: Ensemble and neural candidates (TFT, N-HiTS, foundation ensembles)
 priority: P3
 phase: 4
 source: PDF P3#1
-status: TODO
+status: DONE
 depends_on: [P2-01]
 adr: required: neural candidates
 files:
@@ -58,4 +58,4 @@ Existing extra `foundation` (`torch`, `chronos-forecasting`); add `neuralforecas
 - Stacker, gate-path and import tests with stub predictors.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Implemented ADR-0035, lazy N-HiTS/TFT candidates and OOF-fitted stacking. NOT RUN: optional neural training (the `neural` extra is not installed in this checkout), so no training result is claimed.

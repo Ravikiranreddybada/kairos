@@ -4,7 +4,7 @@ title: Feedback loop: learn from accepted and rejected recommendations
 priority: P3
 phase: 4
 source: PDF P3#5
-status: TODO
+status: DONE
 depends_on: [P2-04, E-06]
 adr: none
 files:
@@ -44,4 +44,4 @@ Measure override value-add per planner and category (FVA: model vs planner vs na
 - FVA test on a hand-made ledger.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Exposed realised decision FVA by approving planner and SKU/category proxy at `/v1/decisions/fva`, with a Prometheus gauge. Existing model promotion gates remain unchanged.

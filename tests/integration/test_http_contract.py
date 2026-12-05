@@ -42,6 +42,12 @@ ROUTES = [
     ("POST", "/v1/agent/chat/stream", "/v1/agent/chat/stream", {"message": "forecast S01 SKU002"}, 200),
     ("POST", "/v1/admin/train", "/v1/admin/train", None, 403),
     ("POST", "/v1/admin/rollback", "/v1/admin/rollback", None, 403),
+    ("GET", "/v1/admin/jobs/{job_id}", "/v1/admin/jobs/missing", None, 403),
+    ("POST", "/v1/admin/tenants", "/v1/admin/tenants", {"tenant_id": "acme"}, 403),
+    ("POST", "/v1/admin/connectors", "/v1/admin/connectors", {}, 403),
+    ("POST", "/v1/admin/ingest/dry-run", "/v1/admin/ingest/dry-run", {}, 403),
+    ("GET", "/v1/decisions/fva", "/v1/decisions/fva", None, 200),
+    ("GET", "/v1/forecast/accuracy", "/v1/forecast/accuracy", None, 200),
 ]
 
 

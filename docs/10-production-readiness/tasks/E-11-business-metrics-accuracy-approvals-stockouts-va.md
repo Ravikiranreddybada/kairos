@@ -4,7 +4,7 @@ title: Business metrics: accuracy, approvals, stockouts, value
 priority: P2
 phase: 2
 source: MD §10 (extra)
-status: TODO
+status: DONE
 depends_on: [E-06]
 adr: none
 files:

@@ -4,6 +4,32 @@
 One image (`Dockerfile`) runs every role: API (`kairos serve`), training
 job (`kairos train`), MCP server (`kairos mcp`), eval (`kairos eval`).
 
+| Target | Contents | Used by |
+|---|---|---|
+| `runtime` (default) | Code, locked dependencies, migrations. No data | CI publish, compose, Kubernetes |
+| `demo` | `runtime` plus synthetic data and a trained champion | Render (`BUILD_TARGET=demo`), `make docker-demo` |
+
+A `runtime` container serves a champion only after it can reach one in the artifact store (S3, or
+the `/data` volume). Until then `/readyz` returns 503.
+
+## Configuration before the first production start
+
+1. Run `alembic upgrade head` with the Postgres owner role, then create the application and
+   backup roles ([tenancy.md](tenancy.md)).
+2. Set `KAIROS_PG_DSN` with `sslmode=verify-full`, and `KAIROS_S3_SSE`
+   ([encryption-at-rest.md](encryption-at-rest.md)). The process refuses to start otherwise.
+3. Prod ignores environment API keys: set `KAIROS_AUTH_BACKEND=database` (then
+   `kairos keys create`) or configure OIDC.
+4. Set `KAIROS_CORS_ORIGINS` to the web app's origin (default in prod: none).
+5. With more than one replica use Redis for the limiter and cache. Idempotency keys and LLM spend
+   then follow it. Without Redis, idempotency keys use Postgres when a DSN is set, while rate
+   limits and LLM spend are counted per replica.
+6. Set `KAIROS_LLM_DAILY_BUDGET_USD`.
+7. `kairos doctor` must exit 0. Apply the backup job ([backup-restore.md](backup-restore.md)).
+
+Known gap: `render.yaml` sets `KAIROS_ENV=prod` with environment API keys, which prod ignores, so
+authenticated routes on the Render demo return 401 until it uses database keys or OIDC.
+
 ## Release flow
 
 Pull requests run quality checks and build an image without pushing it. A push to
@@ -21,6 +47,17 @@ workflow waits for the API rollout; inspect the job and cluster on failure.
 Render auto-deploy is disabled; Render is a demo target and this workflow does
 not deploy to it. The manifest's digest placeholder must be replaced before any
 manual apply. Model promotion remains governed by the registry gates.
+
+## Scheduled checks
+
+| Check | Command | Alert |
+|---|---|---|
+| Ledger chains | `kairos ledger-verify` (exits 1 when broken) | immediately; also `kairos_ledger_chain_valid == 0` |
+| Configuration | `kairos doctor` | after every configuration change |
+| Backups | CronJob `kairos-pg-backup` | no success for 26 h |
+
+`kairos_ledger_chain_valid` is set inside the process that verifies. For Prometheus to see it,
+call `GET /v1/decisions/audit/verify` on the API on a schedule; it is `NaN` until the first check.
 
 ## Smoke test (staging and after every deploy)
 

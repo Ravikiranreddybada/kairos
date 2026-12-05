@@ -16,7 +16,7 @@ def test_baseline_upgrade_downgrade_upgrade(pg_dsn, monkeypatch):
     try:
         command.upgrade(cfg, "head")
         assert expected <= set(inspect(engine).get_table_names())
-        assert {"date", "store_id", "sku_id", "yhat", "lo", "hi", "model", "run_id"} == {
+        assert {"tenant_id", "date", "store_id", "sku_id", "yhat", "lo", "hi", "model", "run_id"} == {
             c["name"] for c in inspect(engine).get_columns("fact_forecast")}
         with engine.begin() as conn:
             conn.execute(text("INSERT INTO dim_store (store_id, region, size_factor) VALUES ('S99', 'test', 1.0)"))

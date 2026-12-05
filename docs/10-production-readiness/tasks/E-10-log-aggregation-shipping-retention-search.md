@@ -4,7 +4,7 @@ title: Log aggregation (shipping, retention, search)
 priority: P1
 phase: 2
 source: MD §7, §10 (extra)
-status: TODO
+status: DONE
 depends_on: []
 adr: none
 files:
@@ -48,4 +48,6 @@ Compose and K8s examples ship logs (Promtail+Loki or Fluent Bit) with a Grafana 
 - Running the log stack in a real cluster.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29 with Loki + Promtail, a Grafana datasource, and a Kubernetes
+DaemonSet example. Local retention is seven days; deployment-specific retention and
+access controls are documented in the logging runbook. Not run against a real cluster.

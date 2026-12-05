@@ -2,10 +2,15 @@
 
 API, MCP server, CLI and tests all build the system through ``build()`` so
 they cannot drift apart.
+
+Tenancy (ADR-0029): one ``System`` per tenant, each with its own warehouse,
+registry, ledger, memory and tool context. Only stateless or tenant-scoped
+parts (LLM client, document index, answer cache) are shared.
 """
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from typing import cast
 
@@ -23,8 +28,23 @@ from kairos.forecasting.service import ForecastService
 from kairos.llm.cache import CacheBackend, SemanticCache
 from kairos.llm.client import LLMClient, build_client
 from kairos.llm.embeddings import HashingEmbedder
+from kairos.observability import get_logger
 from kairos.rag.index import HybridIndex
 from kairos.rag.tree import DocTree
+from kairos.tenancy import DEFAULT_TENANT, validate_tenant_id
+
+log = get_logger(__name__)
+
+
+@dataclass
+class Shared:
+    """Components every tenant's system reuses. None of them holds tenant data unscoped."""
+
+    llm: LLMClient
+    embedder: HashingEmbedder
+    index: HybridIndex
+    tree: DocTree
+    cache: CacheBackend | None
 
 
 @dataclass
@@ -35,6 +55,7 @@ class System:
     index: HybridIndex
     ctx: ToolContext
     copilot: Copilot
+    shared: Shared | None = None
 
     @property
     def ledger(self) -> DecisionLedger:
@@ -42,44 +63,58 @@ class System:
         return self.ctx.ledger
 
 
-def _build_warehouse(settings: Settings) -> WarehouseProtocol:
-    if settings.warehouse_backend == "duckdb":
-        return Warehouse(settings.warehouse_path)
-    if not settings.pg_dsn:
-        raise ValueError("KAIROS_PG_DSN is required for the postgres warehouse backend")
-    from kairos.data.pg_warehouse import PgWarehouse
-
-    snapshot = Warehouse(settings.warehouse_path)
-    return PgWarehouse(settings.pg_dsn, snapshot=snapshot)
-
-
 def _require_pg_dsn(settings: Settings) -> str:
     if not settings.pg_dsn:
-        raise ValueError("KAIROS_PG_DSN is required for a postgres state backend")
+        raise ValueError("KAIROS_PG_DSN is required for a postgres backend")
     return settings.pg_dsn
 
 
-def _build_ledger(settings: Settings) -> LedgerStore:
+def _prepare_postgres(settings: Settings) -> str:
+    """The DSN, after checking that this role cannot ignore tenant isolation."""
+    dsn = _require_pg_dsn(settings)
+    from kairos.infra.pg import register_tenant, require_rls
+
+    require_rls(dsn, settings.tenant_id, settings.env)
+    if settings.tenant_id != DEFAULT_TENANT:
+        register_tenant(dsn, settings.tenant_id)
+    return dsn
+
+
+def build_warehouse(settings: Settings) -> WarehouseProtocol:
+    if settings.warehouse_backend == "duckdb":
+        return Warehouse(settings.warehouse_path)
+    dsn = _prepare_postgres(settings)
+    from kairos.data.pg_warehouse import PgWarehouse
+
+    snapshot = Warehouse(settings.warehouse_path)
+    return PgWarehouse(dsn, snapshot=snapshot, tenant_id=settings.tenant_id)
+
+
+def build_ledger(settings: Settings) -> LedgerStore:
     if settings.ledger_backend == "local":
         return DecisionLedger(settings.decisions_path if settings.env != "test" else ":memory:")
+    dsn = _prepare_postgres(settings)
     from kairos.decisions.pg_ledger import PgDecisionLedger
 
-    return PgDecisionLedger(_require_pg_dsn(settings))
+    return PgDecisionLedger(dsn, tenant_id=settings.tenant_id)
 
 
 def _build_memory(settings: Settings) -> MemoryStore:
     if settings.memory_backend == "local":
         return Memory(settings.memory_path if settings.env != "test" else ":memory:")
+    dsn = _prepare_postgres(settings)
     from kairos.agent.pg_memory import PgMemory
 
-    return PgMemory(_require_pg_dsn(settings))
+    return PgMemory(dsn, tenant_id=settings.tenant_id)
 
 
-def _build_registry(settings: Settings) -> Registry:
+def build_registry(settings: Settings) -> Registry:
+    """The model registry of ``settings.tenant_id``: one champion per tenant."""
     if settings.artifact_backend == "local":
         return Registry(LocalArtifactStore(settings.registry_dir))
     from kairos.forecasting.s3_store import S3ArtifactStore
 
+    tenant = settings.tenant_id
     return Registry(
         S3ArtifactStore(
             bucket=settings.s3_bucket,
@@ -87,6 +122,9 @@ def _build_registry(settings: Settings) -> Registry:
             access_key=settings.s3_access_key,
             secret_key=settings.s3_secret_key,
             region=settings.s3_region,
+            prefix="" if tenant == DEFAULT_TENANT else f"tenants/{tenant}/",
+            sse=settings.s3_sse,
+            kms_key_id=settings.s3_kms_key_id,
         )
     )
 
@@ -111,8 +149,24 @@ def _build_cache(settings: Settings, embedder: HashingEmbedder) -> CacheBackend:
     )
 
 
+def _build_shared(settings: Settings, llm: LLMClient | None, use_cache: bool) -> Shared:
+    embedder = HashingEmbedder()
+    if settings.index_backend == "postgres":
+        from kairos.rag.pg_index import PgIndex
+        index = cast(HybridIndex, PgIndex(_require_pg_dsn(settings), settings.tenant_id, embedder))
+    else:
+        index = HybridIndex.from_dir(embedder=embedder)
+    return Shared(
+        llm=llm or build_client(settings),
+        embedder=embedder,
+        index=index,
+        tree=DocTree.from_dir(),
+        cache=_build_cache(settings, embedder) if use_cache else None,
+    )
+
+
 def seed(settings: Settings, wh: WarehouseProtocol | None = None) -> WarehouseProtocol:
-    wh = wh or _build_warehouse(settings)
+    wh = wh or build_warehouse(settings)
     wh.load(generate(settings.n_stores, settings.n_skus, settings.history_days, seed=settings.seed))
     return wh
 
@@ -122,29 +176,61 @@ def build(
     llm: LLMClient | None = None,
     wh: WarehouseProtocol | None = None,
     use_cache: bool = True,
+    shared: Shared | None = None,
 ) -> System:
+    """Wire the system of ``settings.tenant_id``. Pass ``shared`` to add another tenant."""
     settings = settings or get_settings()
-    wh = wh or _build_warehouse(settings)
-    forecasts = ForecastService(cast(Warehouse, wh), settings, registry=_build_registry(settings))
-    embedder = HashingEmbedder()
-    index = HybridIndex.from_dir(embedder=embedder)
-    ledger = _build_ledger(settings)
+    shared = shared or _build_shared(settings, llm, use_cache)
+    wh = wh or build_warehouse(settings)
+    hydrate = getattr(wh, "hydrate_snapshot", None)
+    if hydrate is not None:
+        try:
+            hydrate()
+        except Exception:  # an unmigrated or briefly unavailable database must not stop startup
+            log.warning("could not load the SQL snapshot from postgres", exc_info=True)
+    forecasts = ForecastService(cast(Warehouse, wh), settings, registry=build_registry(settings))
+    ledger = build_ledger(settings)
     tool_wh = getattr(wh, "snapshot", None) or wh
     ctx = ToolContext(
         wh=cast(Warehouse, tool_wh),
         forecasts=forecasts,
-        index=index,
+        index=cast(HybridIndex, shared.index),
         sql_timeout_s=settings.sql_timeout_s,
         ledger=cast(DecisionLedger, ledger),
-        tree=DocTree.from_dir(),
+        tree=shared.tree,
     )
-    memory = _build_memory(settings)
-    cache = _build_cache(settings, embedder) if use_cache else None
+    for_tenant = getattr(shared.llm, "for_tenant", None)  # per-tenant LLM budget
     copilot = Copilot(
         ctx,
-        llm or build_client(settings),
+        for_tenant(settings.tenant_id) if for_tenant else shared.llm,
         settings,
-        memory=cast(Memory, memory),
-        cache=cast(SemanticCache, cache),
+        memory=cast(Memory, _build_memory(settings)),
+        cache=cast(SemanticCache, shared.cache),
     )
-    return System(settings, wh, forecasts, index, ctx, copilot)
+    return System(settings, wh, forecasts, shared.index, ctx, copilot, shared)
+
+
+class TooManyTenants(RuntimeError):
+    """This process already holds ``max_tenants`` tenant systems."""
+
+
+class TenantSystems:
+    """Lazily builds and keeps one ``System`` per tenant around a base system."""
+
+    def __init__(self, base: System) -> None:
+        self.base = base
+        self._others: dict[str, System] = {}
+        self._lock = threading.Lock()
+
+    def get(self, tenant_id: str) -> System:
+        if tenant_id == self.base.settings.tenant_id:
+            return self.base
+        validate_tenant_id(tenant_id)
+        with self._lock:
+            found = self._others.get(tenant_id)
+            if found is None:
+                if len(self._others) + 1 >= self.base.settings.max_tenants:
+                    raise TooManyTenants(f"tenant limit of {self.base.settings.max_tenants} reached")
+                found = build(self.base.settings.for_tenant(tenant_id), shared=self.base.shared)
+                self._others[tenant_id] = found
+            return found

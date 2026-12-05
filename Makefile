@@ -1,7 +1,7 @@
 PY ?= .venv/bin/python
 BIN = .venv/bin
 
-.PHONY: services-up services-down migrate lock setup seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean
+.PHONY: docker-demo backup restore-drill doctor services-up services-down migrate lock setup seed train serve ask eval test lint type check plan-audit plan-board docker up down mcp clean openapi
 
 services-up:       ## start isolated test services
 	docker compose -p kairos-test -f docker-compose.test.yml up -d --wait
@@ -17,6 +17,9 @@ lock:             ## update the dependency lock with Python 3.12
 
 setup:            ## create venv + install everything
 	python3 -m venv .venv && $(BIN)/pip install -U pip && $(BIN)/pip install -e ".[dev,mcp,llm]"
+
+openapi:          ## refresh committed OpenAPI snapshot
+	$(PY) -c 'import json; from kairos.api.main import app; open("docs/03-system-design/openapi.json", "w").write(json.dumps(app.openapi(), indent=2, sort_keys=True) + "\\n")'
 
 seed:             ## generate synthetic data into var/warehouse.duckdb
 	$(BIN)/kairos seed
@@ -53,8 +56,20 @@ plan-audit:       ## production-readiness plan: task files readable, links resol
 plan-board:       ## production-readiness plan: refresh docs/10-production-readiness/STATUS.md
 	python3 scripts/taskctl.py board
 
-docker:
-	docker build -t kairos:local .
+docker:            ## production image (no data baked in)
+	docker build --target runtime -t kairos:local .
+
+docker-demo:       ## demo image with synthetic data and a champion
+	docker build --target demo -t kairos:demo .
+
+backup:            ## make backup OUT=/path/to/empty/dir
+	$(BIN)/kairos backup --out "$(OUT)"
+
+restore-drill:     ## back up, restore into a temp dir, verify ledger chains
+	scripts/restore_drill.sh
+
+doctor:            ## check the configuration
+	$(BIN)/kairos doctor
 
 up:
 	cp -n .env.example .env 2>/dev/null || true; docker compose up --build

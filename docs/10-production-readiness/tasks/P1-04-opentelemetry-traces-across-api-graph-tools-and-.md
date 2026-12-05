@@ -4,7 +4,7 @@ title: OpenTelemetry traces across API, graph, tools and LLM calls
 priority: P1
 phase: 2
 source: PDF P1#4; MD §10
-status: TODO
+status: DONE
 depends_on: []
 adr: none
 files:

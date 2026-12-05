@@ -74,6 +74,7 @@ class ForecastService:
         self.registry = registry or Registry(settings.registry_dir)
         self._loaded: _Loaded | None = None
         self._lock = threading.Lock()
+        self._health_cache: dict[tuple[str, int], dict[str, Any]] = {}
 
     # -- model lifecycle -----------------------------------------------------
     def _current(self) -> _Loaded:
@@ -245,6 +246,8 @@ class ForecastService:
         post = (b.index > promo_days[-1]) & (b.index <= promo_days[-1] + pd.Timedelta(days=3))
         base_units, promo_units = float(b[window].sum()), float(p[window].sum())
         dip = float(p[post].sum() - b[post].sum())
+        from kairos.forecasting.uplift import estimate_uplift
+        uplift = estimate_uplift(series)
         return {
             "store_id": store_id,
             "sku_id": sku_id,
@@ -255,6 +258,7 @@ class ForecastService:
             "uplift_pct": round(100 * (promo_units / base_units - 1), 1) if base_units else None,
             "post_promo_dip_units": round(dip, 1),
             "net_incremental_units": round(promo_units - base_units + dip, 1),
+            "uplift_estimate": uplift,
             "run_id": cur.run_id,
         }
 
@@ -439,8 +443,13 @@ class ForecastService:
 
     def model_health(self, top_k: int = 5) -> dict[str, Any]:
         cur = self._current()
+        key = (cur.run_id, top_k)
+        if key in self._health_cache:
+            return self._health_cache[key]
         fc = self.wh.query("SELECT store_id, sku_id, yhat FROM fact_forecast")
-        return assess(self.wh.sales(), fc, {**cur.manifest, "run_id": cur.run_id}, top_k=top_k)
+        result = assess(self.wh.sales(), fc, {**cur.manifest, "run_id": cur.run_id}, top_k=top_k)
+        self._health_cache = {key: result}
+        return result
 
     def stores_skus(self) -> pd.DataFrame:
         return self.wh.query("SELECT DISTINCT store_id, sku_id FROM fact_forecast ORDER BY 1, 2")[

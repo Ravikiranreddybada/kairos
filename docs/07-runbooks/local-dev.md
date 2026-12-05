@@ -17,6 +17,28 @@ make check                 # ruff + mypy + pytest + eval gate  (what CI runs)
 pytest -m "not slow" -q    # unit tests only, seconds
 ```
 
+## Load real files
+
+```bash
+.venv/bin/kairos ingest csv data/incoming/                # sales.csv, skus.csv, ... or .parquet
+.venv/bin/kairos ingest csv exports/pos.csv --table sales --mapping map.json
+.venv/bin/kairos ingest s3 s3://bucket/prefix
+```
+
+`map.json` is `{"fact_sales": {"qty": "units_sold"}}` (source column to canonical column). Columns
+and rules: `TABLE_CONTRACTS` in `src/kairos/data/contracts.py`. Rejected rows are in the
+`quarantine` table with reason codes, runs in `ingest_runs`. The same content is not loaded twice
+(`--force` reloads). Stop the API first (DuckDB single writer).
+
+## Operate
+
+```bash
+make doctor                      # check settings
+.venv/bin/kairos ledger-verify   # every tenant's audit chain
+make restore-drill               # backup -> restore into a temp dir -> verify (stop the API first)
+.venv/bin/kairos --tenant acme train      # another tenant (see tenancy.md)
+```
+
 ## Use the real model
 
 ```bash
@@ -51,4 +73,7 @@ make down
 | `/readyz` 503 | No champion | `make train` |
 | `lightgbm` import error on macOS | missing OpenMP | `brew install libomp` |
 | `IO Error: Could not set lock` | Another process holds the DuckDB file | Stop the API before `kairos train`, or use `/v1/admin/train` |
-| Agent answers `degraded` | LLM unavailable / bad key | Check key; logs show `llm.call` with `degraded` |
+| Agent answers `degraded` | LLM unavailable, bad key, open circuit breaker or spent daily budget | Check key; `/readyz` shows `llm.breakers` and spend; logs show `llm.call` |
+| 413 / 431 | Body over 64 KiB / headers over 16 KiB | `KAIROS_MAX_BODY_BYTES`, `KAIROS_MAX_HEADER_BYTES` |
+| 503 `... workers are busy` | A worker pool and its queue are full | Retry; raise `KAIROS_QUERY_WORKERS` or `KAIROS_AGENT_WORKERS` |
+| Browser CORS error | Origin not allowed | `KAIROS_CORS_ORIGINS` (dev default `http://localhost:5173`) |

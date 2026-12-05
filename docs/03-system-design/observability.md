@@ -29,6 +29,11 @@ only this module.
 | `kairos_llm_call_seconds` | histogram | model | p95 > 15 s |
 | `kairos_agent_tool_calls_total` | counter | tool, status | error ratio > 5% |
 | `kairos_semantic_cache_total` | counter | result | hit rate drop after deploy |
+| `kairos_llm_breaker_state` | gauge | tier | 2 (open) for > 5 m |
+| `kairos_llm_budget_spent_usd` | gauge | – | > 80% of `llm_daily_budget_usd` |
+| `kairos_ledger_chain_valid` | gauge | – | 0 (NaN until a check has run) |
+
+No metric has a tenant label: `/metrics` is unauthenticated. Logs carry the tenant.
 
 ## ML-specific monitoring
 

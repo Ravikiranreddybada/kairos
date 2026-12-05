@@ -13,6 +13,7 @@ dependencies = [
   "numpy>=2.0",
   "pandas>=2.2",
   "scikit-learn>=1.5",
+  "scipy>=1.11",
   "statsmodels>=0.14",
   "lightgbm>=4.3",
   "duckdb>=1.1",
@@ -28,11 +29,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-prod = ["alembic>=1.13", "sqlalchemy>=2.0", "psycopg[binary,pool]>=3.2", "boto3>=1.35", "redis>=5.0", "pyjwt[crypto]>=2.9"]
+prod = ["alembic>=1.13", "sqlalchemy>=2.0", "psycopg[binary,pool]>=3.2", "boto3>=1.35", "redis>=5.0", "pyjwt[crypto]>=2.9", "pyarrow>=17"]
 llm = ["anthropic>=0.40"]
 mcp = ["mcp>=2.0"]
 tracking = ["mlflow>=2.14"]
+otel = ["opentelemetry-sdk>=1.28", "opentelemetry-exporter-otlp>=1.28"]
+kubernetes = ["kubernetes>=31"]
 foundation = ["chronos-forecasting>=2.0", "torch>=2.4"]
+neural = ["neuralforecast>=3.0", "torch>=2.4"]
+tune = ["optuna>=4.0"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6", "mypy>=1.10"]
 
 [project.scripts]

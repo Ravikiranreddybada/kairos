@@ -4,7 +4,7 @@ title: Kubernetes hardening (PDB, anti-affinity, NetworkPolicy, digests, read-on
 priority: P1
 phase: 2
 source: PDF P1#7
-status: TODO
+status: DONE
 depends_on: [P0-08, P0-10]
 adr: none
 files:

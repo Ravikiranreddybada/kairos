@@ -4,7 +4,7 @@ title: LLM circuit breaker, fallback tier, budget caps
 priority: P0
 phase: 1
 source: PDF P0#14; MD §4
-status: TODO
+status: DONE
 depends_on: [P0-04]
 adr: none
 files:
@@ -51,4 +51,7 @@ A circuit breaker (closed, open, half-open) wraps LLM calls. After N consecutive
 - Eval-gate comparison.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29.
+- `llm/breaker.py`: breaker per tier, strong -> fast fallback, global and per-tenant daily budget (memory or Redis; fails closed). Wraps the Anthropic client in `build_client`.
+- Gauges `kairos_llm_breaker_state`, `kairos_llm_budget_spent_usd`; `/readyz` has `llm` details.
+- One-off checks with a fake provider passed. NOT RUN: real provider, outage tests, eval gate.

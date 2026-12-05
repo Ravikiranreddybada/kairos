@@ -46,6 +46,26 @@ flowchart LR
   idx --> serve
 ```
 
+## Ingestion (ADR-0030)
+
+```mermaid
+flowchart LR
+  files[CSV / Parquet<br/>directory or S3 prefix] --> con[Connector] --> map[Column mapping] --> chk{Table contract}
+  chk -- good rows --> up[(upsert by natural key)]
+  chk -- bad rows --> q[(quarantine + reason codes)]
+  up & q --> run[(ingest_runs: content hash)]
+```
+
+One transaction per file, dimensions first. Natural keys: `supplier_id`, `store_id`, `sku_id`,
+(date, store, SKU) for sales and (store, SKU) for inventory, which keeps the newest `as_of`.
+Store ids look like `S01`, SKU ids like `SKU001`.
+
+## Tenancy (ADR-0029)
+
+In Postgres every table above, plus the ledger, memory, idempotency and ingestion tables, carries
+`tenant_id` under row-level security. Local backends use one directory per tenant
+(`var/tenants/<id>/`; `default` stays in `var/`).
+
 ## Synthetic data: what each pathology tests
 
 | Pathology in generator | Breaks naïve systems by… | Handled in |

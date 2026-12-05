@@ -1,0 +1,27 @@
+# Example cluster-wide log shipping. Apply after creating the loki endpoint/service.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: promtail, namespace: kairos}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: promtail, namespace: kairos, labels: {app: promtail}}
+spec:
+  selector: {matchLabels: {app: promtail}}
+  template:
+    metadata: {labels: {app: promtail}}
+    spec:
+      serviceAccountName: promtail
+      containers:
+        - name: promtail
+          image: grafana/promtail:3.1.1
+          args: [-config.file=/etc/promtail/promtail.yaml]
+          volumeMounts:
+            - {name: config, mountPath: /etc/promtail}
+            - {name: varlog, mountPath: /var/log, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: promtail-config}
+        - name: varlog
+          hostPath: {path: /var/log}
+# Create promtail-config from infra/promtail.yml, changing the Loki URL to the in-cluster service.

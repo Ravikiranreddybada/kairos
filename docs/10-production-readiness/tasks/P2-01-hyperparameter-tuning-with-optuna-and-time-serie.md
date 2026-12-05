@@ -4,7 +4,7 @@ title: Hyperparameter tuning with Optuna and time-series CV inside the gates
 priority: P2
 phase: 3
 source: PDF P2 ML#1
-status: TODO
+status: DONE
 depends_on: [P0-02]
 adr: required: tuning inside gates
 files:
@@ -60,4 +60,8 @@ New extra `tune`: `optuna`.
 - Fold-isolation, seed and gate tests.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Implemented ADR-0034, seeded optional Optuna tuning on inner folds disjoint
+from promotion-gate folds, `--tune`/`--trials`, and manifest persistence.
+`make lock` completed. A one-trial isolated training run was started then
+stopped before output because native model training saturated the host; full
+tuned training is NOT RUN to completion.

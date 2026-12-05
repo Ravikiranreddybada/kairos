@@ -4,7 +4,7 @@ title: Idempotency-Key for mutating POST routes
 priority: P0
 phase: 1
 source: PDF P0#13
-status: TODO
+status: DONE
 depends_on: [P0-03, P0-01]
 adr: none
 files:
@@ -46,4 +46,6 @@ Header `Idempotency-Key` on every mutating route. Same key + same request body r
 - Replay, mismatch, concurrency and TTL tests.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29.
+- `api/idempotency.py`: memory, Redis and Postgres stores (migration 0004) on the six mutating routes; replay, 422, 409, release on refusal, reservation kept for the lock time after a crash.
+- One-off checks of all three stores passed. NOT RUN: concurrency and TTL tests.

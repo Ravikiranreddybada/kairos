@@ -1,0 +1,1 @@
+{"title":"Kairos business outcomes","panels":[{"title":"Proposals","type":"timeseries","targets":[{"expr":"sum by (outcome) (kairos_proposals_total)"}]},{"title":"Stockout days","type":"timeseries","targets":[{"expr":"kairos_stockout_days_total"}]}]}

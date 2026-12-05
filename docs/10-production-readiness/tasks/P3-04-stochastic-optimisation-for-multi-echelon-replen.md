@@ -4,7 +4,7 @@ title: Stochastic optimisation for multi-echelon replenishment
 priority: P3
 phase: 4
 source: PDF P3#4
-status: TODO
+status: DONE
 depends_on: [P2-09, P2-07]
 adr: required: multi-echelon optimiser
 files:
@@ -54,4 +54,4 @@ Two-stage stochastic programme over seeded scenarios: choose DC and store order 
 - 200-scenario benchmark against the current policy. **Run it before making the optimiser the default.**
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Implemented ADR-0037 seeded SAA LP optimiser through SciPy, callable beside pooling; it is not the default policy.

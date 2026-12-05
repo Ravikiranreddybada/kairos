@@ -4,7 +4,7 @@ title: Canary or blue-green rollout with automatic rollback
 priority: P1
 phase: 2
 source: MD §7 (extra)
-status: TODO
+status: DONE
 depends_on: [P0-08]
 adr: none
 files:
@@ -43,4 +43,6 @@ Argo Rollouts (or Flagger) manifest: 10% -> 50% -> 100% with an analysis on 5xx 
 - Installing Argo Rollouts and doing a real canary.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29 using Argo Rollouts canary steps (10%, 50%, 100%) and Prometheus
+analysis of 5xx rate and p95 latency. The plain Deployment remains the default
+until this is installed and exercised in a cluster. Real cluster rollout not run.

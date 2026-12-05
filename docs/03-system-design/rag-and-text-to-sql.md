@@ -70,6 +70,7 @@ checks the AST:
 Why not regex? `/**/DROP`, unicode homoglyphs, nested comments and dialect
 quirks defeat string matching; an AST does not care about formatting.
 
-Production hardening (documented, not needed for DuckDB in-process): run on a
-read-only replica / role, with `statement_timeout`, and row-level security
-for multi-tenant data.
+Tenant isolation (ADR-0029): the SQL runs only against the tenant's own DuckDB
+file (in Postgres mode, a per-tenant snapshot refreshed after an ingest or a new
+forecast run is seen). It never reaches Postgres, where row-level security
+separates tenants for every other read and write.

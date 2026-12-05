@@ -4,7 +4,7 @@ title: Forecast accuracy in production (log served forecasts, realised WAPE)
 priority: P2
 phase: 3
 source: PDF P2 ML#4
-status: TODO
+status: DONE
 depends_on: [P0-01, P0-15]
 adr: none
 files:
@@ -50,4 +50,4 @@ Before each publish, append the previous forecast snapshot to `fact_forecast_his
 - Hand-computed WAPE and coverage tests.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built DuckDB history capture in the sole forecast publisher, realised WAPE/bias/coverage refresh, CLI and read-only API route, plus the production table migration. NOT RUN: PostgreSQL migration and end-to-end refresh.

@@ -14,6 +14,8 @@ import hashlib
 import importlib.util
 import io
 import json
+import platform
+import subprocess
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -40,6 +42,7 @@ from kairos.forecasting.reconcile import reconcile_frame
 from kairos.forecasting.registry import Registry, evaluate_gates
 from kairos.forecasting.segmentation import classify_demand, model_segment
 from kairos.forecasting.significance import compare_forecasts
+from kairos.forecasting.stacking import apply_stacking, stacked_predictions
 from kairos.observability import get_logger, span
 
 log = get_logger(__name__)
@@ -72,13 +75,15 @@ def _segment(df: pd.DataFrame, segs: Segments) -> np.ndarray:
     )
 
 
-def _models(settings: Settings) -> dict[str, Forecaster]:
+def _models(settings: Settings, tuned_params: dict[str, Any] | None = None) -> dict[str, Forecaster]:
     models: dict[str, Forecaster] = {
         "seasonal_naive": SeasonalNaive(),
         "ets": ETSLocal(),
         "croston_tsb": CrostonTSB(),
         "lightgbm": LightGBMGlobal(settings.horizon_days, seed=settings.seed),
     }
+    if tuned_params:
+        models["lightgbm_tuned"] = LightGBMGlobal(settings.horizon_days, seed=settings.seed, **tuned_params)
     if settings.foundation_model != "none":
         # A pretrained model is one more candidate: it ships only if it wins the backtest and gates (ADR-0018).
         if importlib.util.find_spec("chronos") is None:
@@ -90,6 +95,13 @@ def _models(settings: Settings) -> dict[str, Forecaster]:
             models[settings.foundation_model] = FoundationForecaster(
                 settings.foundation_model, settings.foundation_model_id
             )
+    if settings.neural_models:
+        if importlib.util.find_spec("neuralforecast") is None:
+            log.warning("neural models requested but not installed; pip install -e '.[neural]'")
+        else:
+            from kairos.forecasting.neural import NeuralForecastCandidate
+            for name in settings.neural_models:
+                models[name] = NeuralForecastCandidate(name.upper() if name == "tft" else "NHITS", settings.horizon_days, settings.seed)
     return models
 
 
@@ -100,6 +112,9 @@ def _with_ensemble(preds: dict[str, pd.DataFrame], cols: list[str]) -> dict[str,
         ens = a[cols].merge(b[[*cols[:3], "yhat"]], on=cols[:3], suffixes=("_ets", "_gbm"))
         ens["yhat"] = 0.5 * ens["yhat_ets"] + 0.5 * ens["yhat_gbm"]
         preds["ensemble"] = ens.drop(columns=["yhat_ets", "yhat_gbm"])
+    stacked = stacked_predictions(preds, cols) if "y" in cols else None
+    if stacked is not None:
+        preds["stacked"] = stacked
     return preds
 
 
@@ -129,6 +144,8 @@ def train(
     settings: Settings,
     promote: bool = True,
     registry: Registry | None = None,
+    tune: bool = False,
+    trials: int = 20,
 ) -> TrainResult:
     registry = registry or Registry(settings.registry_dir)
     sales, skus = wh.sales(), wh.table("dim_sku")
@@ -144,7 +161,13 @@ def train(
     segs: Segments = {
         (r.store_id, r.sku_id): model_segment(r.pattern) for r in patterns.itertuples()
     }
-    models = _models(settings)
+    tuning: dict[str, Any] | None = None
+    if tune:
+        from kairos.forecasting.tuning import tune_lightgbm
+
+        tuning = tune_lightgbm(sales, skus, H, settings.backtest_folds, trials, settings.seed)
+        log.info("tuning finished", fields=tuning)
+    models = _models(settings, tuning["params"] if tuning else None)
 
     with span("pipeline.backtest", models=list(models)):
         oof = {
@@ -153,6 +176,7 @@ def train(
         oof = _with_ensemble(
             oof, ["date", "store_id", "sku_id", "h", "fold", "y", "stockout", "yhat"]
         )
+    stack_weights = oof.get("stacked", pd.DataFrame()).attrs.get("weights", {})
 
     leaderboard = []
     for name, df in oof.items():
@@ -196,21 +220,31 @@ def train(
         future = future_frame(sales, H)
         fit_names: set[str] = set()
         for name in spec.values():
-            fit_names |= {"ets", "lightgbm"} if name == "ensemble" else {name}
+            fit_names |= {"ets", "lightgbm"} if name == "ensemble" else set(models) if name == "stacked" else {name}
         preds: dict[str, pd.DataFrame] = {}
         gbm: LightGBMGlobal | None = None
         for name in fit_names:
-            model = _models(settings)[name]
+            model = _models(settings, tuning["params"] if tuning else None)[name]
             model.fit(sales, skus)
             preds[name] = model.predict(sales, future)
             if isinstance(model, LightGBMGlobal):
                 gbm = model
         preds = _with_ensemble(preds, ["date", "store_id", "sku_id", "yhat"])
+        if "stacked" in spec.values() and stack_weights:
+            preds["stacked"] = apply_stacking(preds, ["date", "store_id", "sku_id", "yhat"], stack_weights)
         bottom = compose(preds, spec, segs)
 
     with span("pipeline.reconcile"):
         upper = _upper_level_forecasts(sales, H)
-        coherent = reconcile_frame(bottom[["date", "store_id", "sku_id", "yhat"]], upper)
+        # Backtest residuals are the only observations used for MinT covariance.
+        selected_oof = compose(oof, spec, segs)
+        residuals = selected_oof.loc[~selected_oof["stockout"].astype(bool), ["date", "store_id", "sku_id", "y", "yhat"]].copy()
+        residuals["residual"] = residuals["y"] - residuals["yhat"]
+        coherent = reconcile_frame(
+            bottom[["date", "store_id", "sku_id", "yhat"]], upper,
+            method=settings.reconciliation_method,
+            residuals=residuals[["date", "store_id", "sku_id", "residual"]],
+        )
         bottom_rec = coherent[coherent.node.str.contains("|", regex=False)].copy()
         bottom_rec[["store_id", "sku_id"]] = bottom_rec["node"].str.split("|", expand=True)
         bottom = bottom.drop(columns="yhat").merge(
@@ -236,8 +270,10 @@ def train(
             "start": str(sales.date.min().date()),
             "end": str(sales.date.max().date()),
         },
+        "lineage": {"parent_champion": champion_id, "config_sha256": hashlib.sha256(settings.model_dump_json().encode()).hexdigest(), "code_git_sha": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip() or "unknown", "seed": settings.seed, "libraries": {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__}},
         "feature_importance": importance,
         "demand_patterns": patterns.to_dict(orient="records"),
+        "tuning": tuning,
     }
     files: dict[str, str | bytes] = {
         "calibrator.json": json.dumps(

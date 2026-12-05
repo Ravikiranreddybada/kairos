@@ -1,12 +1,37 @@
 # API contracts
 
 OpenAPI is served at `/docs` and `/openapi.json`. All `/v1/*` routes need
-`X-API-Key`. Every response carries `x-trace-id` (send your own to correlate).
+`X-API-Key` or an OIDC bearer token; the credential decides the tenant (ADR-0029) and every
+answer is limited to that tenant's data. Every response carries `x-trace-id` (send your own to
+correlate: 1-64 of `A-Z a-z 0-9 _ -`, otherwise it is replaced).
+
+## Idempotency
+
+The six mutating routes (create, approve, reject, outcome, train, rollback) accept
+`Idempotency-Key` (1-255 characters), scoped to the tenant and principal.
+
+| Case | Result |
+|---|---|
+| Same key, same request, first one succeeded | Stored status and body, with `Idempotency-Replayed: true` (24 h) |
+| Same key, different method, path or body | 422 |
+| Same key while the first is running | 409 `request in progress` |
+| First one was refused (4xx, ledger conflict, not ready) | Key released; the retry runs |
+| First one crashed unexpectedly | Key stays reserved for 300 s, then the retry runs |
+| Key store unavailable | 503; nothing is executed |
+
+Without the header the route behaves as before.
+
+## Limits and browsers
+
+Request body at most 64 KiB (413), headers at most 16 KiB (431). `kairos serve` also caps headers
+in the server; another ASGI server needs its own limit. Browser access is limited to
+`KAIROS_CORS_ORIGINS`, methods GET and POST, headers `Authorization`, `Content-Type`,
+`Idempotency-Key`, `X-API-Key`, `X-Trace-Id`, without cookies.
 
 | Method | Path | Purpose | Notes |
 |---|---|---|---|
 | GET | `/healthz` | Liveness | No auth, no dependencies |
-| GET | `/readyz` | Readiness: a champion exists | 503 until first promotion |
+| GET | `/readyz` | Readiness: the champion and its manifest are reachable | 503 until then; `llm` (breaker state, spend) is informational |
 | GET | `/metrics` | Prometheus exposition | Scrape-only; restrict at ingress |
 | GET | `/v1/model` | Model card: spec, metrics, gates, data fingerprint, feature importance | |
 | GET | `/v1/forecast/{store}/{sku}?horizon_days=1..28` | Daily forecast + interval + run_id | 404 unknown series |
@@ -27,7 +52,7 @@ OpenAPI is served at `/docs` and `/openapi.json`. All `/v1/*` routes need
 | GET | `/v1/decisions/audit/verify` | Recompute the SHA-256 hash chain | `ok:false` + `broken_at_seq` on tampering |
 | GET | `/v1/anomalies?store_id&sku_id&limit&threshold` | Scored anomalies with explanations | |
 | POST | `/v1/agent/chat` | Copilot turn | Rate-limit weight 5 |
-| POST | `/v1/agent/chat/stream` | SSE: `node` events then `result` | `X-Accel-Buffering: no` for nginx |
+| POST | `/v1/agent/chat/stream` | SSE: `node` events then `result` (or `error`) | Same concurrency limit as chat (429); `X-Accel-Buffering: no` for nginx |
 | POST | `/v1/admin/train` | Start training in background (**admin key**) | 202; 403 planner key; 409 if already running |
 | POST | `/v1/admin/rollback` | Previous champion + re-serve its forecasts (**admin key**) | 403 planner key; 409 no history / training running |
 
@@ -63,12 +88,17 @@ should show a subtle badge for `degraded` and `cached`.
 
 | Code | When |
 |---|---|
-| 401 | Missing/invalid API key |
-| 404 | Unknown store/SKU |
-| 409 | Training already running |
-| 422 | Validation (pydantic) – body lists every bad field |
-| 429 | Rate limited – `Retry-After` header |
-| 503 | No champion model yet |
+| 400 | Malformed `Content-Length` |
+| 401 | Missing/invalid credentials |
+| 403 | Scope missing, or the credential's tenant id is invalid |
+| 404 | Unknown store/SKU/proposal |
+| 409 | Training already running; ledger conflict; idempotent request in progress |
+| 413 | Body too large |
+| 422 | Validation (pydantic) – body lists every bad field; idempotency key reused for another request |
+| 429 | Rate limit (key or tenant) or chat concurrency limit – `Retry-After` header |
+| 431 | Headers too large |
+| 503 | No champion yet; worker pool full (`Retry-After`); idempotency store down; tenant limit reached |
+| 504 | Chat deadline exceeded |
 | 500 | Unhandled – body has `trace_id`; never a stack trace |
 
 ## Versioning

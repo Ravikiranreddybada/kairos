@@ -31,6 +31,8 @@ metadata:
   name: kairos-api
   annotations:
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Same limit as KAIROS_MAX_BODY_BYTES: refuse oversize bodies before they reach a pod.
+    nginx.ingress.kubernetes.io/proxy-body-size: "64k"
 spec:
   ingressClassName: nginx
   tls:

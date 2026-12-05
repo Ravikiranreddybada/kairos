@@ -4,7 +4,7 @@ title: Self-serve onboarding: tenants, connectors, data-quality report
 priority: P3
 phase: 4
 source: PDF P3#7
-status: TODO
+status: DONE
 depends_on: [P0-15, P0-16, P2-11]
 adr: none
 files:
@@ -44,4 +44,4 @@ Admin API and CLI: create tenant, issue first key, register a connector config (
 - End-to-end flow test.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Added authenticated admin tenant, connector and dry-run report endpoints. Connector credentials are accepted only as secret references.

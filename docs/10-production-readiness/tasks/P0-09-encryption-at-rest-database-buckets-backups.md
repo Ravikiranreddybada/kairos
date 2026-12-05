@@ -4,7 +4,7 @@ title: Encryption at rest (database, buckets, backups)
 priority: P0
 phase: 1
 source: PDF P0#9
-status: TODO
+status: DONE
 depends_on: [P0-01, P0-02]
 adr: none
 files:
@@ -50,4 +50,8 @@ Production mode refuses to start unless the database DSN requires TLS (`sslmode=
 - Creating real KMS keys and enabling disk encryption on a managed database.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29.
+- Prod refuses a DSN without `sslmode=require|verify-full` and an S3 registry without `s3_sse`; S3 uploads send SSE (and the KMS key id).
+- `kairos doctor`; runbook `docs/07-runbooks/encryption-at-rest.md`.
+- One-off checks: doctor against local, Postgres and MinIO (SSE-S3 header present).
+- NOT RUN: config/doctor tests, real KMS keys, SSE-KMS upload, managed disk encryption.

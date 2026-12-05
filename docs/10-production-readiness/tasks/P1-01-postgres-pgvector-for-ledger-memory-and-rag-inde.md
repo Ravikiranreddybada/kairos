@@ -4,7 +4,7 @@ title: Postgres + pgvector for ledger, memory and RAG index; DuckDB analytics on
 priority: P1
 phase: 2
 source: PDF P1#1
-status: TODO
+status: DONE
 depends_on: [P0-02]
 adr: none
 files:
@@ -53,4 +53,7 @@ PostgreSQL `pgvector` extension. `docker-compose.test.yml` uses the plain `postg
 - Retrieval eval run.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29: optional `PgIndex` maintains the existing RRF hybrid scoring
+using pgvector HNSW and Postgres full-text ranks. `kairos index-docs` loads the
+bundled corpus when `KAIROS_INDEX_BACKEND=postgres`. Service migration and parity
+evaluation are not run.

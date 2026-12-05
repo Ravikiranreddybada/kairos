@@ -25,6 +25,8 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
+from kairos.inventory.optimise import EchelonInput, optimise
+
 
 @dataclass(frozen=True)
 class NodeDemand:
@@ -98,3 +100,10 @@ def pooling(nodes: list[NodeDemand], corr: np.ndarray, lead_time_mean: float, le
         "verdict": verdict,
         "lead_time_days": L, "dc_to_store_days": leg,
     }
+
+
+def optimise_replenishment(nodes: list[NodeDemand], unit_cost: float, capacity: float, budget: float,
+                           scenarios: int = 64, seed: int = 7) -> dict[str, object]:
+    """Optional stochastic order plan beside (not replacing) pooling policy."""
+    return optimise(EchelonInput(tuple(n.store_id for n in nodes), tuple(n.daily_mean for n in nodes),
+                                 tuple(n.daily_sigma for n in nodes), tuple(unit_cost for _ in nodes), capacity, budget), scenarios, seed)

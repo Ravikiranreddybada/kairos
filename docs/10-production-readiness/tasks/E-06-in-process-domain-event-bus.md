@@ -4,7 +4,7 @@ title: In-process domain event bus
 priority: P2
 phase: 2
 source: MD §8 (extra)
-status: TODO
+status: DONE
 depends_on: []
 adr: required: domain events
 files:

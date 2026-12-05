@@ -4,7 +4,7 @@ title: Performance: remove N+1 in worklist and full-table loads in model health
 priority: P1
 phase: 2
 source: PDF P1#12
-status: TODO
+status: DONE
 depends_on: [P0-01]
 adr: none
 files:

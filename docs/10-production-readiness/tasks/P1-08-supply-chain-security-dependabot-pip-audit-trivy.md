@@ -4,7 +4,7 @@ title: Supply-chain security: Dependabot, pip-audit, Trivy, SBOM, signing
 priority: P1
 phase: 2
 source: PDF P1#8; MD §9
-status: TODO
+status: DONE
 depends_on: [E-09, P0-08]
 adr: none
 files:

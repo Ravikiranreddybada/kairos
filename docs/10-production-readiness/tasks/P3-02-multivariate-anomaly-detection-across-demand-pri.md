@@ -4,7 +4,7 @@ title: Multivariate anomaly detection across demand, price, promo and supply
 priority: P3
 phase: 4
 source: PDF P3#2
-status: TODO
+status: DONE
 depends_on: [P2-04]
 adr: none
 files:
@@ -46,4 +46,4 @@ A joint detector (robust Mahalanobis on standardised residuals of demand, price,
 - Golden cases for the new tool.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Implemented robust Mahalanobis joint scoring with signed contributors and mirrored read-only agent/MCP tools.

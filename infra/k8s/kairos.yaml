@@ -1,7 +1,8 @@
 # Reference Kubernetes deployment (see docs/03-system-design/scaling.md).
 # API is stateless -> HPA on CPU. Training runs as a CronJob, not inside the API.
-# Shared state lives outside pods: warehouse + registry on a RWX volume here;
-# in a real cloud this is Postgres/Snowflake + S3/GCS (ADR-0003, ADR-0008).
+# Shared state lives outside pods: warehouse + registry on a RWX volume here.
+# Production should switch to Postgres plus S3/GCS before making `/data` read-only;
+# retain the mounted PVC only for the local/default DuckDB backend (ADR-0003, ADR-0008).
 apiVersion: v1
 kind: ConfigMap
 metadata: { name: kairos-config }
@@ -14,6 +15,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: { name: kairos-api, labels: { app: kairos-api } }
 spec:
+  terminationGracePeriodSeconds: 40
   replicas: 2
   selector: { matchLabels: { app: kairos-api } }
   template:
@@ -21,11 +23,29 @@ spec:
       labels: { app: kairos-api }
       annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000" }
     spec:
-      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: kairos-api } }
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector: { matchLabels: { app: kairos-api } }
       containers:
         - name: api
           image: ghcr.io/your-org/kairos@sha256:REPLACED_BY_PIPELINE
           ports: [{ containerPort: 8000 }]
+          lifecycle:
+            preStop: { exec: { command: ["/bin/sh", "-c", "sleep 5"] } }
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
           envFrom:
             - configMapRef: { name: kairos-config }
             - secretRef: { name: kairos-secrets }   # KAIROS_ANTHROPIC_API_KEY, KAIROS_API_KEYS, KAIROS_ADMIN_API_KEYS
@@ -34,10 +54,21 @@ spec:
             limits: { cpu: "2", memory: 2Gi }
           readinessProbe: { httpGet: { path: /readyz, port: 8000 }, periodSeconds: 10 }
           livenessProbe: { httpGet: { path: /healthz, port: 8000 }, periodSeconds: 20 }
-          volumeMounts: [{ name: data, mountPath: /data }]
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
       volumes:
         - name: data
           persistentVolumeClaim: { claimName: kairos-data }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: kairos-api }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: kairos-api } }
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
@@ -62,16 +93,30 @@ spec:
       template:
         spec:
           restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile: { type: RuntimeDefault }
           containers:
             - name: train
               image: ghcr.io/your-org/kairos@sha256:REPLACED_BY_PIPELINE
               command: ["kairos", "train"]
               envFrom: [{ configMapRef: { name: kairos-config } }]
-              resources: { requests: { cpu: "2", memory: 4Gi } }
-              volumeMounts: [{ name: data, mountPath: /data }]
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: "2", memory: 4Gi }
+                limits: { cpu: "4", memory: 8Gi }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+                - { name: tmp, mountPath: /tmp }
           volumes:
             - name: data
               persistentVolumeClaim: { claimName: kairos-data }
+            - name: tmp
+              emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

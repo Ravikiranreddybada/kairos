@@ -73,6 +73,39 @@ def detect(sales: pd.DataFrame, cfg: DetectorConfig | None = None) -> pd.DataFra
     return cand[cols].sort_values("score", key=np.abs, ascending=False).reset_index(drop=True)
 
 
+def detect_joint(sales: pd.DataFrame, cfg: DetectorConfig | None = None) -> pd.DataFrame:
+    """Robust joint anomaly score for demand, price, promotion and stock availability.
+
+    Uses median/MAD-standardised features and a ridge-stabilised covariance,
+    reporting the signed contributors instead of an opaque anomaly label.
+    """
+    cfg = cfg or DetectorConfig()
+    rows: list[pd.DataFrame] = []
+    for _, group in sales.sort_values("date").groupby(KEYS, sort=False):
+        demand = score(group, cfg)
+        frame = demand[["date", "store_id", "sku_id", "units_sold", "baseline"]].copy()
+        price = group.get("unit_price", group.get("price", pd.Series(1.0, index=group.index))).astype(float).to_numpy()
+        promo = group.get("on_promo", pd.Series(False, index=group.index)).astype(float).to_numpy()
+        on_hand = group.get("on_hand_units", pd.Series(np.nan, index=group.index)).astype(float).to_numpy()
+        features = pd.DataFrame({"demand": demand["score"].fillna(0).to_numpy(), "price": price, "promo": promo, "on_hand_ratio": on_hand / max(float(np.nanmedian(on_hand)) if np.isfinite(on_hand).any() else 1.0, 1.0)})
+        center = features.median().fillna(0)
+        scale = (features - center).abs().median().replace(0, 1).fillna(1) * 1.4826
+        z = ((features - center) / scale).fillna(0)
+        cov = np.cov(z.to_numpy(float), rowvar=False) + np.eye(len(z.columns)) * 0.05
+        inv = np.linalg.pinv(cov)
+        frame["joint_score"] = np.sqrt(np.einsum("ij,jk,ik->i", z.to_numpy(float), inv, z.to_numpy(float)))
+        frame["contributors"] = [
+            [{"variable": c, "z": round(float(r[c]), 2)} for c in z.columns[np.argsort(np.abs(r.to_numpy()))[::-1][:3]]]
+            for _, r in z.iterrows()
+        ]
+        rows.append(frame)
+    out = pd.concat(rows, ignore_index=True)
+    out = out[out.joint_score >= cfg.threshold].copy()
+    out["kind"] = "joint_shift"
+    out["explanation"] = out.apply(lambda r: f"joint anomaly score {r.joint_score:.1f}; top contributors " + ", ".join(f"{x['variable']} {x['z']:+.1f}z" for x in r.contributors), axis=1)
+    return out.sort_values("joint_score", ascending=False).reset_index(drop=True)
+
+
 def evaluate(flags: pd.DataFrame, truth: pd.DataFrame) -> dict[str, float]:
     """Precision/recall of *unexplained* flags against injected ground truth."""
     f = flags[flags["explained_by"] == ""]

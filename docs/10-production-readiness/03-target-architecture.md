@@ -8,7 +8,7 @@ So the default run, CI and a laptop need no service (ADR-0003, CLAUDE.md testing
 | Seam (Protocol) | Default (offline) | Production backend | Task |
 |---|---|---|---|
 | `Warehouse` (`data/protocol.py`) | DuckDB file | PostgreSQL (pooled). Text-to-SQL keeps a read-only DuckDB snapshot | P0-01 |
-| `LedgerStore` | SQLite | PostgreSQL, SERIALIZABLE chain append | P0-02, E-14 |
+| `LedgerStore` | SQLite | PostgreSQL, chain append under an advisory lock (ADR-0031) | P0-02, E-14 |
 | `MemoryStore` | SQLite | PostgreSQL (Redis for hot session state if needed) | P0-02 |
 | `ArtifactStore` (model registry) | Local folder | S3-compatible, write-once runs | P0-02, P1-03 |
 | `CacheBackend` (semantic cache) | In-memory list | Redis with TTL and versioned keys | P0-03 |

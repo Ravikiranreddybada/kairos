@@ -19,6 +19,10 @@ make check            # ruff + mypy + pytest + eval gate  (exactly what CI runs)
 .venv/bin/pytest -m "not slow" -q   # fast unit tests only
 .venv/bin/kairos ask "Should we reorder SKU002 at S01?"
 .venv/bin/kairos eval --gate        # golden-set gate; exits 1 on regression
+.venv/bin/kairos ingest csv <dir>   # load real files; bad rows go to quarantine
+.venv/bin/kairos --tenant acme train # act for another tenant
+make doctor restore-drill           # check settings; backup -> restore -> verify
+.venv/bin/kairos ledger-verify      # exits 1 on a broken audit chain
 ```
 
 `KAIROS_DATA_DIR` picks the state dir (default `var/`). Use a temp dir for experiments so you never clobber `var/`.
@@ -27,9 +31,11 @@ make check            # ruff + mypy + pytest + eval gate  (exactly what CI runs)
 
 ```
 src/kairos/
-  api/ mcp_server/ cli.py      delivery – thin; no business logic
+  api/ mcp_server/ cli.py      delivery – thin; no business logic (api: executors, idempotency, middleware)
+  ingest/ ops/                 connectors -> contracts -> upsert/quarantine; ledger verify, backup, doctor
+  tenancy.py                   tenant id rules; bootstrap.TenantSystems builds one System per tenant
   agent/                       graph.py (LangGraph), tools.py (THE tool registry), sql_guard.py, memory.py
-  llm/ rag/                    client.py (Claude + FakeLLM), guardrails, cache, embeddings; hybrid retrieval + corpus/
+  llm/ rag/                    client.py (Claude + FakeLLM), breaker.py (circuit breaker, budgets), guardrails, cache, embeddings; hybrid retrieval + corpus/
   decisions/                   ledger.py: proposals, four-eyes sign-off, hash-chained audit, lessons (humans write via API only)
   forecasting/ inventory/ anomaly/   models, foundation, features, backtest, conformal, reconcile, registry, pipeline, service, monitor; policy, simulate (Monte-Carlo), network (DC pooling)
   data/                        synthetic generator, contracts, DuckDB warehouse
@@ -81,3 +87,6 @@ runs the existing suite and eval gate on push.
 - Simulation is seeded (`settings.seed`): keep it that way, the cache and the eval rely on repeatable numbers.
 - Foundation models are optional (`.[foundation]`, torch). Never import `chronos`/`torch` at module top level; tests inject a stub predictor.
 - Logs go to stderr; CLI JSON results go to stdout.
+- Every Postgres statement runs in `infra.pg.tenant_transaction`; a new tenant table needs `tenant_id` and forced RLS in its migration, and an entry in `ops/doctor.RLS_TABLES`.
+- A new `/v1` route takes its `System` from `read_system`/`approver_system`/`admin_system`; a new mutating route also takes an `IdempotentCall`. Blocking work goes to a pool in `api/executors.py`.
+- Postgres roles: superuser/BYPASSRLS is refused in prod and for non-default tenants. Backups use a separate BYPASSRLS role (`docs/07-runbooks/`).

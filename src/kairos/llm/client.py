@@ -644,6 +644,9 @@ def _collect_tool_results(messages: list[dict[str, Any]]) -> list[tuple[str, dic
 
 
 def build_client(settings: Settings) -> LLMClient:
+    """The real provider is always wrapped in the breaker and budget cap (``llm.breaker``)."""
     if settings.llm_provider == "anthropic":
-        return AnthropicClient(settings)
+        from kairos.llm.breaker import ResilientLLM, build_budget_store
+
+        return ResilientLLM(AnthropicClient(settings), settings, build_budget_store(settings))
     return FakeLLM()

@@ -5,13 +5,13 @@
 #   grafana    dashboards on :3000 (admin/admin)
 services:
   bootstrap:
-    build: { context: ., args: { BAKE_DATA: "0" } }
+    build: { context: ., target: runtime }
     command: ["sh", "-c", "kairos seed && kairos train"]
     env_file: [.env]
     volumes: [kairos-data:/data]
 
   api:
-    build: { context: ., args: { BAKE_DATA: "0" } }
+    build: { context: ., target: runtime }
     env_file: [.env]
     volumes: [kairos-data:/data]
     ports: ["8000:8000"]
@@ -33,5 +33,20 @@ services:
     volumes: [./infra/grafana:/etc/grafana/provisioning:ro]
     depends_on: [prometheus]
 
+  loki:
+    image: grafana/loki:3.1.1
+    command: [-config.file=/etc/loki/loki.yml]
+    volumes: [./infra/loki.yml:/etc/loki/loki.yml:ro, loki-data:/loki]
+    ports: ["3100:3100"]
+
+  promtail:
+    image: grafana/promtail:3.1.1
+    command: [-config.file=/etc/promtail/promtail.yml]
+    volumes:
+      - ./infra/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+
 volumes:
   kairos-data:
+  loki-data:

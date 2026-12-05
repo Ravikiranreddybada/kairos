@@ -4,7 +4,7 @@ title: Model registry on object storage (or MLflow) with immutable versions and 
 priority: P1
 phase: 2
 source: PDF P1#3
-status: TODO
+status: DONE
 depends_on: [P0-02]
 adr: none
 files:
@@ -47,4 +47,5 @@ Run folders are write-once (S3 object lock or a refusal to overwrite). The manif
 - Overwrite-refusal and lineage tests.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29: runs are write-once and training records code, configuration,
+data, library, seed and parent-champion lineage, shown with `kairos lineage RUN_ID`.

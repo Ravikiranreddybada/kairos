@@ -28,10 +28,17 @@ store, or use bottom-up + MinT-shrink per subtree.
 ## API tier
 
 * Stateless pods behind a load balancer; HPA on CPU (manifest in `infra/k8s`).
+* Each pod bounds its own work: chat concurrency (`llm_max_concurrency`, 429), a query pool of
+  `query_workers` plus `query_queue` waiting (503), one training worker. Health checks stay on the
+  event loop.
+* Each active tenant costs memory (its own system, DuckDB snapshot and model); `max_tenants`
+  bounds it. Postgres pools are shared per DSN.
 * State that must be shared across replicas moves out of process:
   * rate-limit buckets → Redis (Lua token bucket);
   * session memory → Redis/Postgres (interface already isolated in `Memory`);
   * semantic cache → Redis with vector search or pgvector;
+  * idempotency keys and LLM spend → Redis or Postgres (spend: Redis);
+  * still per process: circuit-breaker state and the training lock (E-02);
   * DuckDB → Postgres read replica.
 * Model hot-reload: `ForecastService` checks the champion pointer per request
   and reloads the GBM when it changes – no restart on promotion.
@@ -45,10 +52,10 @@ LLM latency, not CPU, bounds throughput. Levers in order of impact:
 2. **Cheaper calls** – route lookups to the fast tier; prompt-cache the
    frozen system prompt + tools; compact tool payloads.
 3. **Fewer calls** – parallel tool use in one turn; step budget.
-4. **Concurrency** – the graph runs in a thread pool; move to the async
+4. **Concurrency** – the graph runs on a dedicated agent pool; move to the async
    Anthropic client + `ainvoke` when concurrency per pod > ~50.
-5. **Back-pressure** – weighted rate limits (agent calls cost 5 units) and a
-   provider-level concurrency semaphore to stay under the org rate limit.
+5. **Back-pressure** – weighted rate limits (agent calls cost 5 units), a
+   per-pod concurrency limit, a circuit breaker and daily spend caps.
 
 Capacity sketch: 2,000 planners × 15 questions/day ≈ 30k questions/day ≈
 1 question/s peak-hour. At ~1.5 LLM calls/question, 4 s each, that is ~6

@@ -15,7 +15,14 @@ make check                          # ruff + mypy + pytest + eval gate = exactly
 .venv/bin/pytest -m "not slow" -q   # fast tests
 .venv/bin/kairos eval --gate        # golden-set gate, exit 1 on regression
 python3 scripts/taskctl.py list     # plan tasks and their status
+.venv/bin/kairos ingest csv <dir>   # load real files; bad rows go to quarantine
+.venv/bin/kairos --tenant acme train # act for another tenant
+make doctor restore-drill           # check settings; backup -> restore -> verify
 ```
+
+Tenancy rules: every Postgres statement runs in `infra.pg.tenant_transaction`; a new tenant table needs `tenant_id`,
+forced RLS and an entry in `ops/doctor.RLS_TABLES`. A new `/v1` route takes its `System` from an auth dependency, a
+mutating route also takes an `IdempotentCall`, and blocking work goes to a pool in `api/executors.py`.
 
 Baseline on 2026-11-22: `make check` is green. ruff clean, mypy clean (52 files), 105 tests pass, eval gate passes.
 If you break it, you must fix it. "It was already failing" is false unless you show the failing run from before your change.

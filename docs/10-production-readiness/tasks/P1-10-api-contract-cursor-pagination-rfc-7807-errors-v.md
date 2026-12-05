@@ -4,7 +4,7 @@ title: API contract: cursor pagination, RFC 7807 errors, versioned OpenAPI, cont
 priority: P1
 phase: 2
 source: PDF P1#10
-status: TODO
+status: DONE
 depends_on: [E-05]
 adr: none
 files:

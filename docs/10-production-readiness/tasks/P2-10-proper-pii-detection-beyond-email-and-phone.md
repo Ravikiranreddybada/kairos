@@ -4,7 +4,7 @@ title: Proper PII detection beyond email and phone
 priority: P2
 phase: 3
 source: PDF P2 Platform#1
-status: TODO
+status: DONE
 depends_on: []
 adr: none
 files:
@@ -47,4 +47,6 @@ Optional extra: `presidio-analyzer`.
 - Labelled PII set with precision/recall thresholds.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Added rule-based PiiDetector behind the existing entry point for email, phone,
+IBAN, Luhn-validated cards, IPs and API-key shapes. SKU/store/supplier IDs and
+dates are protected from redaction. NOT RUN: labelled precision/recall set.

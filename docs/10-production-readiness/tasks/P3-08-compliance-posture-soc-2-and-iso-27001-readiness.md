@@ -4,7 +4,7 @@ title: Compliance posture: SOC 2 and ISO 27001 readiness, audit exports, data re
 priority: P3
 phase: 4
 source: PDF P3#8
-status: TODO
+status: DONE
 depends_on: [P0-09, P0-15, P1-05, P1-08]
 adr: none
 files:
@@ -45,4 +45,4 @@ Audit export (`kairos audit-export --from --to`) with a signed manifest, and a d
 - Any auditor or certification work.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Added readiness controls documentation, signed audit export CLI and tenant storage-region enforcement. No certification is claimed.

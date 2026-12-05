@@ -29,7 +29,16 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0022](0022-drift-and-doc-tree.md) | Calibrated drift monitoring and a navigable document tree | Accepted |
 | [0023](0023-optional-production-backends.md) | Optional production backends and versioned migrations | Accepted |
 | [0024](0024-postgres-serving-warehouse.md) | PostgreSQL serving warehouse behind the warehouse protocol | Accepted |
-| [0025](0025-shared-state-stores.md) | Shared state stores behind local-compatible seams | Accepted |
+| [0025](0025-shared-state-stores.md) | Shared state stores behind local-compatible seams | Accepted; ledger isolation superseded by 0031 |
 | [0026](0026-async-chat-boundary.md) | Async chat boundary with bounded synchronous graph execution | Accepted |
 | [0027](0027-database-keys-and-oidc-identities.md) | Database API keys and OIDC identities | Accepted |
 | [0028](0028-layered-prompt-injection-defence.md) | Layered prompt-injection defence | Accepted |
+| [0029](0029-tenancy-model.md) | Tenancy: tenant from the principal, one `System` per tenant, forced row-level security | Accepted |
+| [0030](0030-ingestion-architecture.md) | Ingestion: read-only connectors, row contracts, quarantine, idempotent upsert | Accepted |
+| [0031](0031-ledger-append-isolation.md) | Ledger appends at READ COMMITTED under the advisory lock | Accepted |
+| [0032](0032-training-jobs.md) | Training runs as an observable job | Accepted |
+| [0033](0033-domain-events.md) | Failure-isolated domain event hooks | Accepted |
+| [0034](0034-tuning-inside-promotion-gates.md) | Tune only before promotion-gate folds | Accepted |
+| [0035](0035-neural-candidates-and-stacking.md) | Neural candidates and out-of-fold stacking | Accepted |
+| [0036](0036-observational-promotion-uplift.md) | Observational promotion uplift estimates | Accepted |
+| [0037](0037-seeded-saa-multi-echelon-optimisation.md) | Seeded SAA multi-echelon optimiser | Accepted |

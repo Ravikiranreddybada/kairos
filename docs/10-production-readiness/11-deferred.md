@@ -21,6 +21,8 @@ cd docs/10-production-readiness/tasks && grep -A6 '^## Deferred' *.md
 
 ## Human and cloud work
 
+Skipped as of 2026-12-05: Kairos is a portfolio project. The table is kept for reference.
+
 | Item | Task |
 |---|---|
 | KMS keys and managed-database disk encryption | P0-09 |

@@ -1,0 +1,95 @@
+# Logical Postgres backup to object storage (docs/07-runbooks/backup-restore.md).
+# This is the second line of defence. The 15-minute ledger RPO comes from WAL
+# archiving / managed point-in-time recovery, not from this daily dump.
+# Replace every placeholder. Credentials live in Secrets, never in this file:
+#   kairos-backup-db  PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD
+#                     (a read-only role with BYPASSRLS, used by this job only)
+#   kairos-backup-s3  AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#                     (write-only on the backup prefix; drop it with workload identity)
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: kairos-backup-config }
+data:
+  BACKUP_BUCKET: REPLACE_ME_BACKUP_BUCKET
+  BACKUP_KMS_KEY_ID: REPLACE_ME_KMS_KEY_ID
+  AWS_DEFAULT_REGION: REPLACE_ME_REGION
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: kairos-pg-backup }
+spec:
+  schedule: "30 1 * * *"          # daily 01:30, before the weekly training job
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 3600
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+          initContainers:
+            - name: dump
+              image: postgres:16@sha256:f1c3376c26f2609ab9f29f71f824103fe2fcd8ee0346485cb6122a4f93df6f94
+              command: ["/bin/bash", "-euo", "pipefail", "-c"]
+              # pg_dump refuses to run if row-level security would hide rows, so a
+              # wrong role fails the job instead of writing a partial dump.
+              args:
+                - |
+                  pg_dump --format=custom --no-password --file=/work/kairos.dump
+                  pg_restore --list /work/kairos.dump > /dev/null
+                  cd /work && sha256sum kairos.dump > kairos.dump.sha256
+              env:
+                - { name: PGSSLMODE, value: require }
+              envFrom:
+                - secretRef: { name: kairos-backup-db }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 250m, memory: 256Mi }
+                limits: { cpu: "1", memory: 1Gi }
+              volumeMounts:
+                - { name: work, mountPath: /work }
+                - { name: tmp, mountPath: /tmp }
+          containers:
+            - name: upload
+              image: amazon/aws-cli@sha256:4e569d37c0b93893f660946f9b00a442b1172b1c4ba86338a3a1af3937ed62b5
+              command: ["/bin/bash", "-euo", "pipefail", "-c"]
+              args:
+                - |
+                  prefix="s3://${BACKUP_BUCKET}/postgres/$(date -u +%Y/%m/%d/%H%M%SZ)"
+                  for file in kairos.dump kairos.dump.sha256; do
+                    aws s3 cp "/work/${file}" "${prefix}/${file}" \
+                      --sse aws:kms --sse-kms-key-id "${BACKUP_KMS_KEY_ID}" --only-show-errors
+                  done
+                  echo "backup uploaded to ${prefix}"
+              env:
+                - { name: HOME, value: /tmp }
+              envFrom:
+                - configMapRef: { name: kairos-backup-config }
+                - secretRef: { name: kairos-backup-s3 }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 100m, memory: 256Mi }
+                limits: { cpu: 500m, memory: 512Mi }
+              volumeMounts:
+                - { name: work, mountPath: /work, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: work
+              emptyDir: { sizeLimit: 20Gi }
+            - name: tmp
+              emptyDir: {}

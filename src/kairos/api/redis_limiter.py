@@ -47,12 +47,16 @@ class RedisTokenBucket:
         self.fail_closed = fail_closed
         self._script = client.register_script(_ALLOW)
 
-    def allow(self, key: str, cost: float = 1.0) -> tuple[bool, float]:
+    def allow(
+        self, key: str, cost: float = 1.0, rate_per_min: int | None = None
+    ) -> tuple[bool, float]:
+        capacity = self.capacity if rate_per_min is None else float(rate_per_min)
+        refill = self.refill_per_s if rate_per_min is None else rate_per_min / 60.0
         try:
-            ttl = max(1, math.ceil(2 * self.capacity / self.refill_per_s))
+            ttl = max(1, math.ceil(2 * capacity / refill))
             result = self._script(
-                keys=[f"kairos:limiter:v1:{key}"],
-                args=[self.capacity, self.refill_per_s, cost, ttl],
+                keys=[f"kairos:global:limiter:v1:{key}"],
+                args=[capacity, refill, cost, ttl],
             )
             return bool(int(result[0])), float(result[1])
         except Exception as exc:

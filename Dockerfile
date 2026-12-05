@@ -1,14 +1,20 @@
 # syntax=docker/dockerfile:1.7
+# Targets:
+#   runtime  production: no data baked in; the champion comes from the artifact store (default)
+#   demo     runtime + synthetic data and a trained champion, for hosts with no persistent disk
+# Pick with `--target`, or with BUILD_TARGET where `--target` is unavailable (Render passes
+# service environment variables to the build as build args).
+ARG BUILD_TARGET=runtime
 # ---- build: compile wheels once, keep the runtime image small ------------------
 FROM python:3.12-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 WORKDIR /src
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
-RUN uv sync --frozen --no-dev --extra llm --extra mcp --no-editable
+RUN uv sync --frozen --no-dev --extra llm --extra mcp --extra prod --no-editable
 
-# ---- runtime ----------------------------------------------------------------
-FROM python:3.12-slim AS runtime
+# ---- base: everything but data ----------------------------------------------
+FROM python:3.12-slim AS base
 # libgomp1: OpenMP runtime required by LightGBM
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 curl \
     && rm -rf /var/lib/apt/lists/*
@@ -20,10 +26,20 @@ ENV PATH="/src/.venv/bin:$PATH"
 RUN useradd --uid 10001 --create-home kairos && mkdir -p /data && chown kairos /data
 USER kairos
 WORKDIR /home/kairos
-# Bake warehouse + a promoted champion into the image: free hosts have no persistent disk
-# and too little RAM to train at boot. Set BAKE_DATA=0 to skip (compose trains in a job).
-ARG BAKE_DATA=1
-RUN if [ "$BAKE_DATA" = "1" ]; then kairos seed && kairos train; fi
+# `alembic upgrade head` runs from here when a Postgres backend is selected.
+COPY alembic.ini ./
+COPY migrations ./migrations
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s CMD curl -fsS localhost:${PORT:-8000}/healthz || exit 1
 CMD ["sh", "-c", "exec kairos serve --host 0.0.0.0 --port ${PORT:-8000}"]
+
+# ---- runtime: the production image ------------------------------------------
+FROM base AS runtime
+
+# ---- demo: warehouse and a promoted champion baked in ------------------------
+# Free hosts have no persistent disk and too little RAM to train at boot.
+FROM base AS demo
+RUN kairos seed && kairos train
+
+# ---- default target ---------------------------------------------------------
+FROM ${BUILD_TARGET} AS final

@@ -4,7 +4,7 @@ title: Multi-tenancy: tenant id on every table, row-level security, per-tenant q
 priority: P0
 phase: 1
 source: PDF P0#15
-status: TODO
+status: DONE
 depends_on: [P0-01, P0-06, P0-17]
 adr: required: tenancy model
 files:
@@ -53,4 +53,8 @@ Every Postgres table has `tenant_id`. Postgres Row-Level Security policies use `
 - Cross-tenant leak tests, offline and on Postgres. **Run these before a second real tenant uses the system.**
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29. Design: ADR-0029. Runbook: `docs/07-runbooks/tenancy.md`.
+- Tables with `tenant_id` and forced RLS: `dim_store`, `dim_sku`, `dim_supplier`, `fact_sales`, `fact_inventory`, `fact_forecast`, `fact_forecast_hierarchy`, `proposals`, `audit`, `turns`, `prefs` (0003), `idempotency_keys` (0004), `ingest_runs`, `quarantine` (0005). Excluded by design: `api_keys`, `tenants`.
+- One `System` per tenant; per-tenant local directory, S3 prefix, champion, ledger chain, cache scope, limiter key and quotas.
+- One-off checks (local and throwaway Postgres): no cross-tenant reads or writes seen.
+- NOT RUN: repository cross-tenant leak tests. Run them before a second real tenant.

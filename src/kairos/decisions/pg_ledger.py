@@ -1,4 +1,13 @@
-"""PostgreSQL decision ledger with a transactionally serialized hash chain."""
+"""PostgreSQL decision ledger with a transactionally serialized hash chain.
+
+Concurrent writers: every write transaction takes one advisory lock **before its
+first read** and runs at READ COMMITTED, so the "last hash" it reads is the one
+the previous writer committed. (SERIALIZABLE was wrong here: its snapshot is
+taken by the first statement, which is older than the lock wait; ADR-0031.)
+
+Tenancy: each tenant has its own chain; row-level security limits every read and
+write to the bound tenant (ADR-0029).
+"""
 
 from __future__ import annotations
 
@@ -10,27 +19,30 @@ from typing import Any, cast
 
 from psycopg import Connection, errors
 from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
 
 from kairos.decisions.ledger import GENESIS, LedgerError, _canon, _confidence, _hindsight
+from kairos.infra.pg import acquire_pool, release_pool, tenant_transaction
 from kairos.infra.retry import retry
+from kairos.tenancy import DEFAULT_TENANT
 
-
-def _dsn(value: str) -> str:
-    return value.replace("postgresql+psycopg://", "postgresql://", 1)
+_CHAIN_LOCK = 0x4B4149524F53
 
 
 class PgDecisionLedger:
-    def __init__(self, dsn: str) -> None:
-        self._pool = ConnectionPool(
-            _dsn(dsn), min_size=1, max_size=8, kwargs={"row_factory": dict_row}
+    def __init__(self, dsn: str, tenant_id: str = DEFAULT_TENANT) -> None:
+        self.tenant_id = tenant_id
+        self._pool = acquire_pool(dsn)
+
+    def _tx(self, isolation: str | None = None) -> Any:
+        return tenant_transaction(
+            self._pool, self.tenant_id, row_factory=dict_row, isolation=isolation
         )
 
     @staticmethod
     def _append(
         conn: Connection[Any], proposal_id: str, action: str, actor: str, data: dict[str, Any]
     ) -> None:
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", [0x4B4149524F53])
+        """Caller already holds the chain lock (``_write``)."""
         row = conn.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
         prev = row["hash"] if row else GENESIS
         ts = time.time()
@@ -50,8 +62,8 @@ class PgDecisionLedger:
 
     def _write(self, operation: Any) -> Any:
         def run() -> Any:
-            with self._pool.connection() as conn, conn.transaction():
-                conn.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+            with self._tx(isolation="read committed") as conn:
+                conn.execute("SELECT pg_advisory_xact_lock(%s)", [_CHAIN_LOCK])
                 return operation(conn)
 
         return retry(run, transient=(errors.SerializationFailure, errors.DeadlockDetected))
@@ -155,6 +167,7 @@ class PgDecisionLedger:
     @staticmethod
     def _public(row: dict[str, Any]) -> dict[str, Any]:
         out = dict(row)
+        out.pop("tenant_id", None)
         snapshot = json.loads(out.pop("snapshot"))
         decision = snapshot["decision"]
         out["recommendation"] = {
@@ -172,7 +185,7 @@ class PgDecisionLedger:
         return out
 
     def get(self, proposal_id: str) -> dict[str, Any]:
-        with self._pool.connection() as conn:
+        with self._tx() as conn:
             return self._public(self._row(conn, proposal_id))
 
     def find(
@@ -189,7 +202,7 @@ class PgDecisionLedger:
                 where.append(f"{column}=%s")
                 params.append(value)
         clause = f"WHERE {' AND '.join(where)}" if where else ""
-        with self._pool.connection() as conn:
+        with self._tx() as conn:
             rows = conn.execute(
                 f"SELECT * FROM proposals {clause} ORDER BY created_at DESC LIMIT %s",
                 [*params, limit],
@@ -244,19 +257,30 @@ class PgDecisionLedger:
             )
         return result
 
+    def fva(self) -> list[dict[str, Any]]:
+        from kairos.decisions.fva import aggregate
+        return aggregate(self.find(status="approved", limit=100_000))
+
     def verify_chain(self) -> dict[str, Any]:
-        with self._pool.connection() as conn:
+        with self._tx() as conn:
             rows = cast(
-                list[dict[str, Any]], conn.execute("SELECT * FROM audit ORDER BY seq").fetchall()
+                list[dict[str, Any]],
+                conn.execute(
+                    "SELECT * FROM audit WHERE tenant_id=%s ORDER BY seq", [self.tenant_id]
+                ).fetchall(),
             )
         previous = GENESIS
         for row in rows:
+            try:
+                data = json.loads(row["data"])
+            except (TypeError, json.JSONDecodeError):
+                return {"ok": False, "entries": len(rows), "broken_at_seq": row["seq"]}
             event = {
                 "ts": row["ts"],
                 "proposal_id": row["proposal_id"],
                 "action": row["action"],
                 "actor": row["actor"],
-                "data": json.loads(row["data"]),
+                "data": data,
             }
             expected = hashlib.sha256((previous + _canon(event)).encode()).hexdigest()
             if row["prev_hash"] != previous or row["hash"] != expected:
@@ -265,7 +289,7 @@ class PgDecisionLedger:
         return {"ok": True, "entries": len(rows), "head": previous}
 
     def audit_log(self, proposal_id: str) -> list[dict[str, Any]]:
-        with self._pool.connection() as conn:
+        with self._tx() as conn:
             rows = cast(
                 list[dict[str, Any]],
                 conn.execute(
@@ -277,8 +301,10 @@ class PgDecisionLedger:
         return [{**dict(row), "data": json.loads(row["data"])} for row in rows]
 
     def clear(self) -> None:
-        with self._pool.connection() as conn:
-            conn.execute("TRUNCATE audit, proposals RESTART IDENTITY")
+        """Test helper: remove this tenant's rows only."""
+        with self._tx() as conn:
+            conn.execute("DELETE FROM audit WHERE tenant_id=%s", [self.tenant_id])
+            conn.execute("DELETE FROM proposals WHERE tenant_id=%s", [self.tenant_id])
 
     def close(self) -> None:
-        self._pool.close()
+        release_pool(self._pool)

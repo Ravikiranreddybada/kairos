@@ -4,7 +4,7 @@ title: Real data ingestion connectors with contracts and quarantine
 priority: P0
 phase: 1
 source: PDF P0#16
-status: TODO
+status: DONE
 depends_on: [P0-01, P0-17]
 adr: required: ingestion architecture
 files:
@@ -63,4 +63,7 @@ A `Connector` Protocol with CSV and S3-prefix (Parquet/CSV) connectors first; ER
 - ERP/WMS adapters against a real source.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29. Design: ADR-0030.
+- `ingest/` (CSV and S3 connectors, pipeline), table contracts, `load_frames` on both backends, migration 0005, `kairos ingest`.
+- One-off checks: local, Postgres and S3 (MinIO) loads, quarantine reasons, repeat skipped, forced reload, stale snapshot, missing columns.
+- NOT RUN: ingestion tests and fixtures, ERP/WMS adapters.

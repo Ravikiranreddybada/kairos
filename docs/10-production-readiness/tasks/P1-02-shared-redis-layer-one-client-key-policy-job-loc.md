@@ -4,7 +4,7 @@ title: Shared Redis layer: one client, key policy, job locks
 priority: P1
 phase: 2
 source: PDF P1#2
-status: TODO
+status: DONE
 depends_on: [P0-05, P0-13]
 adr: none
 files:
@@ -45,4 +45,6 @@ Single key builder (`kairos:{tenant}:{area}:{version}:...`), shared pool with ti
 - Key and lock tests.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29: namespaced key builder, ownership-safe Redis job lock, and
+informational Redis readiness state. Redis remains optional; readiness stays
+available when the backend is disabled or down.

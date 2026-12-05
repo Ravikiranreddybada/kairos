@@ -4,7 +4,7 @@ title: Feature flags for models, tools and agent behaviour
 priority: P2
 phase: 2
 source: MD §8 (extra)
-status: TODO
+status: DONE
 depends_on: []
 adr: none
 files:

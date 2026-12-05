@@ -86,8 +86,12 @@ class DecisionLedger:
             rows = self._con.execute("SELECT * FROM audit ORDER BY seq").fetchall()
         prev = GENESIS
         for r in rows:
+            try:
+                data = json.loads(r["data"])
+            except (TypeError, json.JSONDecodeError):
+                return {"ok": False, "entries": len(rows), "broken_at_seq": r["seq"]}
             event = {"ts": r["ts"], "proposal_id": r["proposal_id"], "action": r["action"], "actor": r["actor"],
-                     "data": json.loads(r["data"])}
+                     "data": data}
             expect = hashlib.sha256((prev + _canon(event)).encode()).hexdigest()
             if r["prev_hash"] != prev or r["hash"] != expect:
                 return {"ok": False, "entries": len(rows), "broken_at_seq": r["seq"]}
@@ -213,6 +217,11 @@ class DecisionLedger:
                 "evidence": [p["id"] for p in ps][:10], "observation": text + ".",
             })
         return out
+
+    def fva(self) -> list[dict[str, Any]]:
+        """Forecast value-add by approving planner and SKU (category proxy when absent)."""
+        from kairos.decisions.fva import aggregate
+        return aggregate(self.find(status="approved", limit=100_000))
 
     def close(self) -> None:
         self._con.close()

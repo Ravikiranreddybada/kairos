@@ -4,7 +4,7 @@ title: API versioning and deprecation policy
 priority: P2
 phase: 2
 source: MD §8 (extra)
-status: TODO
+status: DONE
 depends_on: [P1-10]
 adr: none
 files:

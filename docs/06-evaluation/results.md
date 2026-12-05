@@ -4,6 +4,14 @@ Default dataset: 4 stores × 12 SKUs × 730 days (seed 7), horizon 28, 3
 backtest folds. Reproduce: `make seed train eval`. Numbers are identical on
 macOS (Python 3.14) and in the Linux Docker image (Python 3.12).
 
+## Tuning
+
+`kairos train --tune --trials N` is available with the `tune` extra. It uses
+seeded Optuna trials on inner folds ending before the promotion-gate folds, and
+stores the selected parameters and inner score in the run manifest. A full
+tuned run was started on 2026-11-29 but stopped before completion after the
+native training runtime saturated the host; no tuning metric is reported here.
+
 ## Forecast leaderboard (backtest, stockout days excluded)
 
 | Model | WAPE reg. | WAPE interm. | MASE reg. | MASE interm. | Bias reg. | Bias interm. |

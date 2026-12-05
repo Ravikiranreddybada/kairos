@@ -1,0 +1,2 @@
+# One vulnerability ID per line. Every entry must include its issue/ADR and expiry date.
+# Example: PYSEC-0000 # ISSUE-123; expires 2027-01-31

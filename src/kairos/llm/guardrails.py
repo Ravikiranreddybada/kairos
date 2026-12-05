@@ -38,7 +38,8 @@ def looks_like_injection(text: str) -> bool:
 
 
 def redact_pii(text: str) -> str:
-    return _PHONE.sub("[PHONE]", _EMAIL.sub("[EMAIL]", text))
+    from kairos.llm.pii import PiiDetector
+    return PiiDetector().redact(text)
 
 
 def _numbers(text: str) -> list[float]:

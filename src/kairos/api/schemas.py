@@ -36,13 +36,14 @@ class PolicyRequest(BaseModel):
 class WhatIfRequest(BaseModel):
     store_id: str = Field(..., pattern=r"^S\d{2}$")
     sku_id: str = Field(..., pattern=r"^SKU\d{3}$")
-    start_date: str | None = None
+    start_date: str | None = Field(None, max_length=32)
     days: int = Field(7, ge=1, le=14)
 
 
 class TrainResponse(BaseModel):
     accepted: bool
     detail: str
+    job_id: str | None = None
 
 
 class StressRequest(BaseModel):
@@ -67,3 +68,19 @@ class DecideRequest(BaseModel):
 class OutcomeRequest(BaseModel):
     actual_demand: float = Field(..., ge=0, le=10_000_000,
                                  description="Realised demand over the decision's lead time + review period")
+
+
+class TenantCreateRequest(BaseModel):
+    tenant_id: str = Field(..., pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
+    region: str | None = Field(None, pattern=r"^[a-z0-9-]+$")
+
+
+class ConnectorCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    kind: str = Field(..., pattern=r"^(csv|s3)$")
+    location: str = Field(..., min_length=1, max_length=1000)
+    secret_ref: str | None = Field(None, pattern=r"^[A-Za-z0-9_./:-]+$")
+
+
+class DryRunRequest(BaseModel):
+    tenant_id: str | None = Field(None, pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")

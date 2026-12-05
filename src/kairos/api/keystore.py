@@ -12,6 +12,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from kairos.tenancy import validate_tenant_id
+
 
 @dataclass(frozen=True)
 class Principal:
@@ -71,6 +73,7 @@ class KeyStore:
         scopes: set[str] | frozenset[str],
         expires_at: datetime | None = None,
     ) -> CreatedKey:
+        validate_tenant_id(tenant_id)
         secret = "krs_" + secrets.token_urlsafe(32)
         key_id = uuid.uuid4().hex
         prefix = secret[:12]

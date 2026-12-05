@@ -4,7 +4,7 @@ title: Dedicated bounded executors; async SSE streaming
 priority: P1
 phase: 1
 source: MD §3 (extra)
-status: TODO
+status: DONE
 depends_on: [P0-04]
 adr: none
 files:
@@ -44,4 +44,9 @@ Separate bounded `ThreadPoolExecutor`s for agent work, DuckDB/Postgres queries a
 - Saturation test (health stays fast, documented status codes).
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29 (built, not tested by the repo suite).
+- `api/executors.py`: bounded agent, query and training (one worker) pools; a full pool raises `Saturated` -> 503. A slot is held until its thread really ends.
+- Chat and stream share the LLM concurrency limit (429); the SSE bridge uses an `asyncio.Queue`; stream failures emit an `error` event.
+- Idempotency store calls on train/rollback still use Starlette's default pool (small, I/O only).
+- Settings: `agent_workers`, `query_workers`, `query_queue`, `training_queue`.
+- One-off smoke check: pool saturation and slot release passed. NOT RUN: load/saturation test.

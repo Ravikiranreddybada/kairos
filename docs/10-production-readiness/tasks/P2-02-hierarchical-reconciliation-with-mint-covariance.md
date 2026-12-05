@@ -4,7 +4,7 @@ title: Hierarchical reconciliation with MinT (covariance-based)
 priority: P2
 phase: 3
 source: PDF P2 ML#2
-status: TODO
+status: DONE
 depends_on: []
 adr: none
 files:
@@ -45,4 +45,8 @@ Add `method='mint_shrink'`: W is the shrunk covariance of in-sample one-step res
 - Coherence, identity-W and shrinkage tests.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Added selectable `mint_shrink`, a robust shrunk covariance estimator and
+backtest-residual plumbing. Existing structural WLS remains the default until
+a complete comparison run establishes that MinT should replace it. NOT RUN:
+full reconciliation comparison (the prior tuned training run saturated the
+host before completion).

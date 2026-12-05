@@ -4,7 +4,7 @@ title: Backups, PITR, tested restore, RPO and RTO
 priority: P0
 phase: 1
 source: PDF P0#18; MD §7
-status: TODO
+status: DONE
 depends_on: [P0-01, P0-02]
 adr: none
 files:
@@ -51,4 +51,7 @@ Define RPO 15 min and RTO 1 h for the ledger (Postgres WAL archiving / managed P
 - Restore drill on real infrastructure.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29.
+- `kairos backup` / `restore` with sha256 manifest, empty-target and path checks, ledger verification; `scripts/restore_drill.sh`; `infra/k8s/backup-cronjob.yaml`; runbook `docs/07-runbooks/backup-restore.md` (RPO/RTO).
+- One-off checks: local drill passed; tampered and non-empty restores refused; on throwaway Postgres a `BYPASSRLS` dump restored with valid chains and the app role's dump failed as intended.
+- NOT RUN: CronJob on a cluster, upload step, PITR restore on real infrastructure.

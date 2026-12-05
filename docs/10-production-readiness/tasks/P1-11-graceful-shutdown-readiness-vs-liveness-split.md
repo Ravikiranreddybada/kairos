@@ -4,7 +4,7 @@ title: Graceful shutdown; readiness vs liveness split
 priority: P1
 phase: 2
 source: PDF P1#11
-status: TODO
+status: DONE
 depends_on: [P0-04]
 adr: none
 files:

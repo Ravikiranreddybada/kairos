@@ -4,7 +4,7 @@ title: Causal and promotion uplift modelling
 priority: P3
 phase: 4
 source: PDF P3#3
-status: TODO
+status: DONE
 depends_on: [P2-04]
 adr: required: causal uplift
 files:
@@ -51,4 +51,4 @@ Separate baseline from uplift: elasticity estimates (log-log with controls, or d
 - Validation on held-out promo events.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Implemented ADR-0036 observational log-log uplift estimate with HC3 confidence interval in promo what-if responses.

@@ -4,7 +4,7 @@ title: Explicit CORS allow-list
 priority: P0
 phase: 1
 source: PDF P0#11; MD §5
-status: TODO
+status: DONE
 depends_on: [E-05]
 adr: none
 files:
@@ -45,4 +45,6 @@ If the code differs from this, the code wins. Adapt and carry on.
 - Preflight and origin tests.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29.
+- `cors_origins`: dev default `http://localhost:5173`, otherwise empty; `*` rejected in prod. GET/POST, five headers, no credentials. `web/` not edited.
+- One-off preflight check passed (allowed and refused origin). NOT RUN: repository tests.

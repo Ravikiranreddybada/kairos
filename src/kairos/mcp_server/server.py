@@ -19,6 +19,7 @@ from mcp.server.mcpserver import MCPServer
 
 from kairos.agent.tools import TOOLS, execute
 from kairos.bootstrap import System, build
+from kairos.config import get_settings
 from kairos.data.warehouse import SCHEMA_DOC
 
 mcp = MCPServer(
@@ -33,9 +34,19 @@ mcp = MCPServer(
 )
 
 
+_tenant: str | None = None  # set once by ``kairos --tenant X mcp``, before serving
+
+
+def use_tenant(tenant_id: str) -> None:
+    """Serve another tenant than ``KAIROS_TENANT_ID``. Never chosen by a tool argument."""
+    global _tenant
+    _tenant = tenant_id
+
+
 @cache
 def _system() -> System:
-    return build(use_cache=False)
+    settings = get_settings()
+    return build(settings.for_tenant(_tenant) if _tenant else settings, use_cache=False)
 
 
 def _call(name: str, args: dict[str, Any]) -> str:
@@ -73,6 +84,12 @@ def reorder_worklist(store_id: str, service_level: float | None = None, top_k: i
 def detect_anomalies(store_id: str | None = None, sku_id: str | None = None, top_k: int = 5,
                      include_explained: bool = False) -> str:
     return _call("detect_anomalies", locals())
+
+
+@mcp.tool(description=TOOLS["detect_joint_anomalies"].description)
+def detect_joint_anomalies(store_id: str | None = None, sku_id: str | None = None, top_k: int = 5,
+                           include_explained: bool = False) -> str:
+    return _call("detect_joint_anomalies", locals())
 
 
 @mcp.tool(description=TOOLS["run_sql"].description)

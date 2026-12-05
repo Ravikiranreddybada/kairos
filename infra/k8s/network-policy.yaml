@@ -1,0 +1,34 @@
+# Default-deny is namespace-scoped. The namespace must label its ingress controller
+# pods and supply the concrete egress CIDRs/service selectors for managed services.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: kairos-default-deny }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: kairos-api-allow }
+spec:
+  podSelector: { matchLabels: { app: kairos-api } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+          podSelector: { matchLabels: { app.kubernetes.io/component: controller } }
+      ports: [{ protocol: TCP, port: 8000 }]
+  egress:
+    # Cluster DNS.
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+    # Postgres and Redis service pods must carry these labels.
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: postgres } } }]
+      ports: [{ protocol: TCP, port: 5432 }]
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: redis } } }]
+      ports: [{ protocol: TCP, port: 6379 }]
+    # Object storage and LLM APIs use HTTPS. Replace the CIDR with the approved egress gateway range.
+    - to: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+      ports: [{ protocol: TCP, port: 443 }]

@@ -4,7 +4,7 @@ title: Request size limits (body, question, headers)
 priority: P0
 phase: 1
 source: PDF P0#12; MD §5
-status: TODO
+status: DONE
 depends_on: [E-05]
 adr: none
 files:
@@ -44,4 +44,6 @@ A middleware rejects bodies larger than `Settings.max_body_bytes` (default 64 Ki
 - Boundary tests.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29.
+- `api/middleware.py` (pure ASGI): 431 headers, 400 bad Content-Length, 413 declared and streamed. `kairos serve` also caps headers in h11. Path, query and body fields have length limits.
+- One-off check of 413 (both ways) and 431 passed. NOT RUN: boundary tests.

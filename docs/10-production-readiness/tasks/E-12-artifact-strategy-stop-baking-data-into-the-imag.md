@@ -4,7 +4,7 @@ title: Artifact strategy: stop baking data into the image
 priority: P1
 phase: 1
 source: MD §7 (extra)
-status: TODO
+status: DONE
 depends_on: [P0-02, P0-08]
 adr: none
 files:
@@ -47,4 +47,8 @@ Production images build with `BAKE_DATA=0` by default. The demo image is a separ
 - Deploying the new targets to a real host.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29.
+- Dockerfile stages `runtime` (no data, default) and `demo`; `ARG BUILD_TARGET` selects the default stage because Render has no target field (QUESTIONS.md). `BAKE_DATA` removed. `--extra prod`, migrations in the image.
+- compose and CI use `target: runtime`; render.yaml sets `BUILD_TARGET=demo`.
+- Local `docker build` of both targets passed; the demo build seeded and promoted a champion.
+- NOT RUN: CI publish, Render deploy.

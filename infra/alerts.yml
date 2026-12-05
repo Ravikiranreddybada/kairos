@@ -1,0 +1,28 @@
+groups:
+  - name: kairos-slo
+    rules:
+      - alert: KairosAvailabilityBurnRate
+        expr: sum(rate(kairos_http_request_seconds_count{status=~"5.."}[5m])) / sum(rate(kairos_http_request_seconds_count[5m])) > 0.14 and sum(rate(kairos_http_request_seconds_count{status=~"5.."}[1h])) / sum(rate(kairos_http_request_seconds_count[1h])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations: { runbook_url: "docs/07-runbooks/incident-playbook.md#availability-burn" }
+      - alert: KairosLatencyBurnRate
+        expr: histogram_quantile(0.95, sum(rate(kairos_http_request_seconds_bucket[5m])) by (le)) > 2
+        for: 15m
+        labels: { severity: page }
+        annotations: { runbook_url: "docs/07-runbooks/incident-playbook.md#latency-burn" }
+      - alert: KairosLlmBreakerOpen
+        expr: kairos_llm_breaker_state == 2
+        for: 5m
+        labels: { severity: ticket }
+        annotations: { runbook_url: "docs/07-runbooks/incident-playbook.md#llm-breaker" }
+      - alert: KairosLedgerChainBroken
+        expr: kairos_ledger_chain_valid == 0
+        for: 1m
+        labels: { severity: page }
+        annotations: { runbook_url: "docs/07-runbooks/incident-playbook.md#ledger-chain" }
+      - alert: KairosQueueSaturated
+        expr: kairos_executor_queue_depth / kairos_executor_queue_capacity > .9
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { runbook_url: "docs/07-runbooks/incident-playbook.md#queue-saturation" }

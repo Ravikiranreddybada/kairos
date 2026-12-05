@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import pandas as pd
 
@@ -20,6 +20,22 @@ class WarehouseProtocol(Protocol):
     def table(self, name: str) -> pd.DataFrame: ...
 
     def load(self, ds: SyntheticDataset) -> None: ...
+
+    def load_frames(
+        self,
+        frames: dict[str, pd.DataFrame],
+        run: dict[str, Any] | None = None,
+        quarantine: pd.DataFrame | None = None,
+        supersede: bool = False,
+    ) -> None: ...
+
+    def has_table(self, name: str) -> bool: ...
+
+    def distinct(self, table: str, column: str) -> set[str]: ...
+
+    def ingest_run_exists(self, table: str, file_hash: str) -> bool: ...
+
+    def data_revision(self) -> str: ...
 
     def publish_forecasts(self, bottom: pd.DataFrame, coherent: pd.DataFrame) -> None: ...
 

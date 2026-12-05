@@ -4,7 +4,7 @@ title: Job orchestration: K8s Jobs with retries, timeouts, backfills
 priority: P1
 phase: 2
 source: PDF P1#9; MD §3
-status: TODO
+status: DONE
 depends_on: [E-02]
 adr: required: training as a job
 files:

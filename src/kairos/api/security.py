@@ -1,8 +1,7 @@
-"""API-key auth and per-key token-bucket rate limiting.
+"""API-key auth and token-bucket rate limiting per principal and per tenant.
 
 In-process buckets are correct for one replica. With N replicas behind a
-load balancer, move the bucket to Redis (``INCR`` + ``EXPIRE`` or a Lua
-token bucket) so the limit is global – documented in scaling.md.
+load balancer, set ``KAIROS_LIMITER_BACKEND=redis`` so the limit is global.
 """
 
 from __future__ import annotations
@@ -16,11 +15,16 @@ from typing import Protocol, runtime_checkable
 from fastapi import Header, HTTPException, Request, status
 
 from kairos.api.keystore import Principal
+from kairos.tenancy import DEFAULT_TENANT, InvalidTenant, validate_tenant_id
 
 
 @runtime_checkable
 class Limiter(Protocol):
-    def allow(self, key: str, cost: float = 1.0) -> tuple[bool, float]: ...
+    def allow(
+        self, key: str, cost: float = 1.0, rate_per_min: int | None = None
+    ) -> tuple[bool, float]:
+        """``rate_per_min`` overrides the default rate for this key (tenant quotas)."""
+        ...
 
 
 class TokenBucket:
@@ -30,16 +34,20 @@ class TokenBucket:
         self._state: dict[str, tuple[float, float]] = {}
         self._lock = threading.Lock()
 
-    def allow(self, key: str, cost: float = 1.0) -> tuple[bool, float]:
+    def allow(
+        self, key: str, cost: float = 1.0, rate_per_min: int | None = None
+    ) -> tuple[bool, float]:
+        capacity = self.capacity if rate_per_min is None else float(rate_per_min)
+        refill = self.refill_per_s if rate_per_min is None else rate_per_min / 60.0
         now = time.monotonic()
         with self._lock:
-            tokens, last = self._state.get(key, (self.capacity, now))
-            tokens = min(self.capacity, tokens + (now - last) * self.refill_per_s)
+            tokens, last = self._state.get(key, (capacity, now))
+            tokens = min(capacity, tokens + (now - last) * refill)
             if tokens >= cost:
                 self._state[key] = (tokens - cost, now)
                 return True, 0.0
             self._state[key] = (tokens, now)
-            return False, (cost - tokens) / self.refill_per_s
+            return False, (cost - tokens) / refill
 
 
 def key_id(api_key: str) -> str:
@@ -62,7 +70,8 @@ def _env_principal(request: Request, secret: str) -> Principal | None:
     if not scopes:
         return None
     identity = key_id(secret)
-    return Principal(identity, "default", frozenset(scopes), identity)
+    tenant = getattr(settings, "tenant_id", DEFAULT_TENANT)
+    return Principal(identity, tenant, frozenset(scopes), identity)
 
 
 def _authenticate(
@@ -90,16 +99,32 @@ def _authenticate(
     if required_scope not in principal.scopes:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"{required_scope} scope required")
 
+    try:
+        validate_tenant_id(principal.tenant_id)
+    except InvalidTenant as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "invalid tenant") from exc
+
     # Agent calls cost more than lookups: weight the bucket by route.
     cost = 5.0 if request.url.path.startswith("/v1/agent") else 1.0
-    ok, retry = request.app.state.limiter.allow(principal.id, cost)
+    limiter = request.app.state.limiter
+    ok, retry = limiter.allow(f"{principal.tenant_id}:{principal.id}", cost)
     if not ok:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "rate limit exceeded",
-            headers={"Retry-After": str(int(retry) + 1)},
+        raise _too_many("rate limit exceeded", retry)
+    quotas = getattr(request.app.state.system.settings, "tenant_quotas", {})
+    quota = quotas.get(principal.tenant_id)
+    if quota is not None and quota.rate_limit_per_min is not None:
+        ok, retry = limiter.allow(
+            f"tenant:{principal.tenant_id}", cost, rate_per_min=quota.rate_limit_per_min
         )
+        if not ok:
+            raise _too_many("tenant rate limit exceeded", retry)
     return principal
+
+
+def _too_many(detail: str, retry: float) -> HTTPException:
+    return HTTPException(
+        status.HTTP_429_TOO_MANY_REQUESTS, detail, headers={"Retry-After": str(int(retry) + 1)}
+    )
 
 
 def require_api_key(

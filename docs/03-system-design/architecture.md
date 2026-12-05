@@ -59,6 +59,7 @@ layout (`kairos/__init__.py` documents it).
 
 ```
 delivery      api · mcp_server · cli
+operations    ingest · ops
 orchestration agent
 language      llm · rag
 decision      forecasting · inventory · anomaly
@@ -68,6 +69,17 @@ cross-cutting config · observability · bootstrap (composition root)
 
 `bootstrap.build()` is the **composition root**: the only place that picks
 concrete classes. API, MCP, CLI and tests all call it, so they cannot drift.
+
+## Tenants, workers and data in (ADR-0029, ADR-0030)
+
+* One `System` per tenant (`bootstrap.TenantSystems`): own warehouse, registry, ledger, memory and
+  tool context; shared LLM client, document index and tenant-scoped cache. Auth chooses it.
+* Blocking work leaves the event loop through three bounded pools (`api/executors.py`): agent,
+  query, and a single training worker. A full pool answers 503; it never queues without limit.
+* LLM calls pass a circuit breaker per tier, a strong-to-fast fallback and daily spend caps
+  (`llm/breaker.py`).
+* Data enters through `ingest/` (connector -> contracts -> upsert or quarantine). `ops/` holds
+  ledger verification, backup/restore and the configuration doctor.
 
 ## Key architectural decisions (summary)
 

@@ -22,13 +22,18 @@ flowchart LR
 
 | Threat | Vector | Control (built) | Gap / prod plan |
 |---|---|---|---|
-| **Spoofing** | Stolen/guessed API key | Constant-time compare; keys logged as SHA-256 prefix only | OIDC/JWT via gateway; per-tenant keys |
+| **Spoofing** | Stolen/guessed API key | Hashed, scoped, expiring database keys and OIDC in prod (ADR-0027); constant-time compare | Secrets manager and rotation policy (P1-06) |
 | **Tampering** | Model artefacts modified | Registry atomic rename; manifest has data fingerprint | Sign artefacts; S3 object lock |
-| **Repudiation** | "The bot told me to order 5,000" | Every answer logs trace id, tools, inputs, run_id | Immutable audit log store |
-| **Information disclosure** | SQL exfiltration of other tables/files | AST guard: allow-list, no file/env functions, LIMIT | Read-only DB role, row-level security per tenant |
+| **Repudiation** | "The bot told me to order 5,000" | Every answer logs trace id, tools, inputs, run_id; hash-chained ledger verified by `kairos ledger-verify` | Immutable audit log store |
+| **Information disclosure** | SQL exfiltration of other tables/files | AST guard: allow-list, no file/env functions, LIMIT; SQL runs only on the tenant's own DuckDB file | Fuzzing the guard (E-04) |
+| | One tenant reads another's data | Tenant from the principal; one system per tenant; forced Postgres row-level security; non-superuser role enforced (ADR-0029) | Cross-tenant leak tests |
+| | Data at rest or in transit | Prod requires Postgres TLS and S3 server-side encryption; [runbook](../07-runbooks/encryption-at-rest.md) | Managed disk encryption and KMS keys are set up outside the app |
+| | Browser from another origin | CORS allow-list; no cookies; `*` rejected in prod | |
 | | PII in logs/cache | `redact_pii` before logging/memory; docs redacted at index | DLP scan on log sink |
 | | System prompt extraction | Input guard; refusal | Prompt contains no secrets by design |
-| **DoS** | Expensive agent loops | Step + token budgets; weighted rate limits; request size limits | Global (Redis) limiter; provider semaphore |
+| **DoS** | Expensive agent loops | Step + token budgets; weighted per-key and per-tenant limits (Redis optional); body and header limits; chat concurrency limit; bounded pools; circuit breaker; daily spend cap | Distributed training lock (E-02) |
+| | Retried writes | `Idempotency-Key` on every mutating route | Chat is not covered |
+| **Loss** | Disk or account failure | PITR, daily encrypted dump, sha256-verified local backup ([runbook](../07-runbooks/backup-restore.md)) | Restore drill on real infrastructure |
 | **Elevation of privilege** | Prompt injection → actions | **All tools are read-only**; no write path exists | Write actions only via human-approved workflow (roadmap) |
 | **Direct prompt injection** | "Ignore previous instructions…" | Regex guard before any token is spent; eval cases | Add a classifier (fast-tier LLM) as second screen |
 | **Indirect prompt injection** | Poisoned vendor document | Sentence stripping, `untrusted` flag, "tool output is data" in system prompt | Provenance tags per document; quarantine queue |
@@ -37,9 +42,10 @@ flowchart LR
 
 ## Secrets
 
-Only via env (`KAIROS_ANTHROPIC_API_KEY`, `KAIROS_API_KEYS`), from a K8s
+Only via env (`KAIROS_ANTHROPIC_API_KEY`, `KAIROS_PG_DSN`, S3 keys), from a K8s
 Secret in production; `.env` is git-ignored; nothing secret is in the
-system prompt, tool descriptions or logs.
+system prompt, tool descriptions or logs. Rejected configuration is reported without
+the values, and `kairos doctor` prints no secrets.
 
 ## Data sent to the LLM provider
 

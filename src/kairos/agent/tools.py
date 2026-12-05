@@ -24,7 +24,7 @@ import pandas as pd
 from pydantic import BaseModel, Field, ValidationError
 
 from kairos.agent.sql_guard import UnsafeSQL, guard
-from kairos.anomaly.detector import DetectorConfig, detect
+from kairos.anomaly.detector import DetectorConfig, detect, detect_joint
 from kairos.data.warehouse import SCHEMA_DOC, QueryTimeout, Warehouse
 from kairos.decisions.ledger import DecisionLedger
 from kairos.forecasting.service import ForecastService, NotFound, NotReady
@@ -63,6 +63,10 @@ class AnomalyIn(BaseModel):
     sku_id: str | None = Field(None, pattern=r"^SKU\d{3}$")
     top_k: int = Field(5, ge=1, le=20)
     include_explained: bool = Field(False, description="Also return spikes explained by promo/festival/stockout")
+
+
+class JointAnomalyIn(AnomalyIn):
+    pass
 
 
 class ExplainIn(BaseModel):
@@ -176,6 +180,13 @@ def _anomalies(ctx: ToolContext, a: AnomalyIn) -> dict[str, Any]:
             .round(2).to_dict(orient="records")}
 
 
+def _joint_anomalies(ctx: ToolContext, a: JointAnomalyIn) -> dict[str, Any]:
+    sales = ctx.wh.sales(a.store_id, a.sku_id)
+    flags = detect_joint(sales[sales["date"] >= sales["date"].max() - pd.Timedelta(days=180)]).head(a.top_k)
+    flags = flags.assign(date=lambda d: d["date"].dt.date.astype(str))
+    return {"window_days": 180, "count": len(flags), "anomalies": flags[["date", "store_id", "sku_id", "joint_score", "contributors", "explanation"]].to_dict(orient="records")}
+
+
 def _explain(ctx: ToolContext, a: ExplainIn) -> dict[str, Any]:
     return ctx.forecasts.explain(a.store_id, a.sku_id, a.horizon_days)
 
@@ -256,6 +267,7 @@ TOOLS: dict[str, Tool] = {
         Tool("detect_anomalies",
              "Unexplained demand anomalies in the last 180 days with robust scores and explanations.",
              AnomalyIn, _anomalies),
+        Tool("detect_joint_anomalies", "Joint demand, price, promotion and on-hand anomalies with signed contributing z-scores.", JointAnomalyIn, _joint_anomalies),
         Tool("run_sql",
              "Run ONE read-only DuckDB SELECT for aggregate questions about sales, stock, suppliers or "
              f"forecasts. Results capped at 200 rows. Schema:\n{SCHEMA_DOC}\n"

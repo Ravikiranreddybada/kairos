@@ -4,7 +4,7 @@ title: Alert rules, SLOs, burn-rate paging, on-call runbooks
 priority: P1
 phase: 2
 source: PDF P1#5; MD §7
-status: TODO
+status: DONE
 depends_on: [P1-04, E-10]
 adr: none
 files:

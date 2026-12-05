@@ -49,6 +49,8 @@ Foundation model candidate: `pip install -e '.[foundation]'` then `KAIROS_FOUNDA
 Human sign-off: `POST /v1/decisions/proposals` (planner key) → `POST /v1/decisions/proposals/{id}/approve`
 (`X-API-Key: dev-approver-key`) → `GET /v1/decisions/audit/verify`.
 MCP: `claude mcp add kairos -- $(pwd)/.venv/bin/kairos mcp`.
+Your own data: `kairos ingest csv <dir>` (bad rows are quarantined). Operate: `make doctor`,
+`kairos ledger-verify`, `make restore-drill`.
 Full stack with Prometheus + Grafana: `make up`.
 
 ## What's inside
@@ -60,15 +62,16 @@ Full stack with Prometheus + Grafana: `make up`.
 | Decisions | Store reorder worklist ranked by stockout risk · safety stock with demand **and** lead-time variance · ROP · EOQ/MOQ · stockout probability · service-level cost curve · promo what-if with post-promo dip · explainable anomaly detection with cause attribution |
 | MLOps | Data contracts · registry with atomic runs · champion/challenger gates on identical folds + Diebold–Mariano significance test · feature schema saved with the model (train/serve skew guard) · rollback that re-serves the old run's forecasts · MLflow mirror · batch-train/read-serve split |
 | Copilot | LangGraph state machine · Claude (Opus 5.5 strong / Haiku 5.5 fast) with prompt caching, effort control, refusal fallback · hybrid BM25+dense RAG with RRF · text-to-SQL sandbox (AST guard + function allow-list + locked engine + query timeout) · numeric grounding verifier · semantic cache keyed on model version, planner preferences and exact entities · per-session memory + preferences (never shared across planners) · degraded mode · SSE streaming |
-| Safety | Direct + indirect prompt-injection defence (poisoned doc in corpus) · PII redaction · read-only tools · weighted rate limits · admin-only retrain/rollback keys |
+| Safety | Direct + indirect prompt-injection defence (poisoned doc in corpus) · PII redaction · read-only tools · weighted per-key and per-tenant limits · admin-only retrain/rollback keys · request size limits · CORS allow-list · idempotent writes · TLS and at-rest encryption required in prod |
+| Tenancy and data | One isolated system per tenant, Postgres row-level security · CSV/Parquet and S3 ingestion with contracts and quarantine · verified backup/restore |
 | Evals | 28-case golden set with live-SQL ground truth · CI gate · nightly real-model run · RAGAS export |
-| Ops | FastAPI · MCP server · Prometheus metrics · JSON traces · Docker (non-root) · compose · K8s (HPA + training CronJob) · GitHub Actions |
+| Ops | FastAPI · MCP server · Prometheus metrics · JSON traces · LLM circuit breaker and spend caps · bounded worker pools · Docker (non-root, `runtime` and `demo` targets) · compose · K8s (HPA, training and backup CronJobs) · GitHub Actions |
 
 ## Docs
 
 Start at [docs/README.md](docs/README.md): plan, requirements, system design
 (architecture, forecasting, inventory, agent, RAG, API, scaling, security,
-observability, failure modes), tech stack, 22 ADRs, evaluation, runbooks,
+observability, failure modes), tech stack, ADRs, evaluation, runbooks,
 step-by-step build guide, and interview notes. Contributor/agent rules:
 [CLAUDE.md](CLAUDE.md).
 

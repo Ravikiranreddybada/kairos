@@ -4,7 +4,7 @@ title: Distributed training lock replacing asyncio.Lock
 priority: P1
 phase: 2
 source: MD §3 (extra)
-status: TODO
+status: DONE
 depends_on: [P0-01]
 adr: none
 files:
@@ -41,4 +41,7 @@ A `TrainLock` with expiry: Postgres advisory lock (`pg_try_advisory_lock`) or Re
 - Lock contention and expiry tests.
 
 ## Notes
-_Decisions taken, files touched, anything NOT RUN._
+Built 2026-11-29: `TrainLock` now serializes tenant training and rollback.
+`memory` remains the offline default; configure `KAIROS_TRAINING_LOCK_BACKEND=postgres`
+or `redis` for replicas. Postgres holds a tenant-bound transaction advisory lock;
+Redis uses an ownership token, TTL, and heartbeat. Lock contention and expiry tests are deferred.

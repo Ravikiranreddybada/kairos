@@ -41,6 +41,7 @@ from kairos.llm.client import FakeLLM, LLMClient, LLMUnavailable, Tier, Usage
 from kairos.llm.guardrails import numeric_grounding, redact_pii
 from kairos.llm.injection import isolate_untrusted, score
 from kairos.observability import current_trace_id, get_logger, new_trace_id, span, trace
+from kairos.tenancy import DEFAULT_TENANT
 
 log = get_logger(__name__)
 
@@ -70,9 +71,11 @@ _COMPLEX = re.compile(
 )
 
 
-def _scope(prefs: dict[str, str]) -> str:
-    """Cache partition: answers are only shared between sessions with identical preferences."""
-    return json.dumps(prefs, sort_keys=True)
+def _scope(prefs: dict[str, str], tenant_id: str = DEFAULT_TENANT) -> str:
+    """Cache partition: answers are only shared inside one tenant, between sessions with
+    identical preferences."""
+    scope = json.dumps(prefs, sort_keys=True)
+    return scope if tenant_id == DEFAULT_TENANT else f"tenant={tenant_id};{scope}"
 
 
 def route_tier(question: str) -> Tier:
@@ -100,6 +103,7 @@ class AgentState(TypedDict, total=False):
     pending_calls: list[dict[str, Any]]
     revise: bool
     cached_payload: dict[str, Any] | None
+    cache_version: str | None
     prefs: dict[str, str]
 
 
@@ -146,11 +150,27 @@ class Copilot:
             return {"answer": REFUSAL_INJECTION, "status": "blocked"}
         return {}
 
+    def _cache_version(self) -> str | None:
+        """Champion run plus input-data revision. ``None`` (unknown) disables caching."""
+        version = self.ctx.forecasts.data_version
+        revision = getattr(getattr(self.ctx.forecasts, "wh", None), "data_revision", None)
+        if revision is None:
+            return version
+        try:
+            current = revision()
+        except Exception:
+            log.warning("data revision unavailable; skipping the answer cache", exc_info=True)
+            return None
+        return f"{version}+{current}" if current else version
+
     def _cache_lookup(self, s: AgentState) -> AgentState:
         if self.cache is None:
             return {"cached_payload": None}
+        version = self._cache_version()  # read once: the answer is stored under what it saw
+        if version is None:
+            return {"cached_payload": None, "cache_version": None}
         hit = self.cache.get(
-            s["question"], self.ctx.forecasts.data_version, scope=_scope(s.get("prefs", {}))
+            s["question"], version, scope=_scope(s.get("prefs", {}), self.settings.tenant_id)
         )
         if hit:
             return {
@@ -160,8 +180,9 @@ class Copilot:
                 "tool_log": hit.get("tool_calls", []),
                 "grounding": hit.get("grounding", {}),
                 "status": "cached",
+                "cache_version": version,
             }
-        return {"cached_payload": None}
+        return {"cached_payload": None, "cache_version": version}
 
     def _route(self, s: AgentState) -> AgentState:
         prefs = self.memory.prefs(s["session_id"])
@@ -450,26 +471,29 @@ class Copilot:
         result = self._result(state, start, tid)
         if result.status in ("ok", "degraded"):
             self.memory.append(session_id, redact_pii(question), result.answer)
+        version = state.get("cache_version")
         if (
             self.cache is not None
+            and version is not None
             and result.status == "ok"
             and result.grounding.get("passed", True)
             and not any(t["is_error"] for t in result.tool_calls)
         ):
             self.cache.put(
                 question,
-                result.data_version,
+                version,
                 {
                     "answer": result.answer,
                     "citations": result.citations,
                     "tool_calls": result.tool_calls,
                     "grounding": result.grounding,
                 },
-                scope=_scope(state.get("prefs", {})),
+                scope=_scope(state.get("prefs", {}), self.settings.tenant_id),
             )
         log.info(
             "agent answered",
             fields={
+                "tenant": self.settings.tenant_id,
                 "status": result.status,
                 "tier": result.tier,
                 "tools": [t["name"] for t in result.tool_calls],

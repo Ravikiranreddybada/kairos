@@ -1,0 +1,51 @@
+"""Conservative rule-based PII detector; business identifiers are explicitly spared."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from functools import partial
+
+_SKIP = re.compile(r"\b(?:S\d{2}|SKU\d{3}|SUP\d{2}|20\d{2}-\d{2}-\d{2})\b", re.I)
+_RULES = (
+    ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),
+    ("PHONE", re.compile(r"(?<!\d)(?:\+?\d[ -]?)?(?:\d[ -]?){9,13}\d(?!\d)")),
+    ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9 ]{11,30}\b")),
+    ("IP", re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")),
+    ("API_KEY", re.compile(r"\b(?:sk|pk|api)[_-][A-Za-z0-9_-]{16,}\b", re.I)),
+    ("CARD", re.compile(r"\b(?:\d[ -]?){13,19}\b")),
+)
+
+
+def _luhn(value: str) -> bool:
+    digits = [int(c) for c in value if c.isdigit()]
+    if not 13 <= len(digits) <= 19:
+        return False
+    return (
+        sum(
+            d if i % 2 == len(digits) % 2 else (d * 2 - 9 if d > 4 else d * 2)
+            for i, d in enumerate(digits)
+        )
+        % 10
+        == 0
+    )
+
+
+def _replace(label: str, match: re.Match[str]) -> str:
+    if label == "CARD":  # digit runs that fail the checksum are ids, not cards
+        return "[CARD]" if _luhn(match.group()) else match.group()
+    return f"[{label}]"
+
+
+@dataclass(frozen=True)
+class PiiDetector:
+    def redact(self, text: str) -> str:
+        protected: list[str] = []
+        def protect(match: re.Match[str]) -> str:
+            protected.append(match.group())
+            return f"__ID{len(protected) - 1}__"
+
+        text = _SKIP.sub(protect, text)
+        for label, rule in _RULES:
+            text = rule.sub(partial(_replace, label), text)
+        return re.sub(r"__ID(\d+)__", lambda m: protected[int(m.group(1))], text)

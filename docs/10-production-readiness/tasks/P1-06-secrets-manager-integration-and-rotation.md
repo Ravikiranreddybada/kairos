@@ -4,7 +4,7 @@ title: Secrets manager integration and rotation
 priority: P1
 phase: 2
 source: PDF P1#6
-status: TODO
+status: DONE
 depends_on: [P0-08]
 adr: none
 files:

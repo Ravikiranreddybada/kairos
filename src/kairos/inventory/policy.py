@@ -41,6 +41,12 @@ class PolicyInput:
     moq: float = 0.0
     service_level: float = 0.95
     review_days: float = 7.0
+    pack_size: int = 1
+    capacity_units: float | None = None  # ceiling on the inventory position
+    unit_margin: float = 0.0  # ranks lines when a budget cannot cover every order
+    abc_xyz: str | None = None
+    service_level_source: str = "caller"
+    lead_time_source: str = "master_data"
 
 
 @dataclass(frozen=True)
@@ -58,6 +64,10 @@ class PolicyDecision:
     eoq: float
     annual_holding_cost_of_ss: float
     rationale: str
+    abc_xyz: str | None = None
+    service_level_source: str = "caller"
+    lead_time_source: str = "master_data"
+    constraints: tuple[str, ...] = ()  # constraints that changed the quantity
 
     def to_dict(self) -> dict[str, object]:
         return {k: (round(v, 2) if isinstance(v, float) else v) for k, v in asdict(self).items()}
@@ -67,6 +77,42 @@ def sigma_from_interval(lo: float, hi: float, alpha: float) -> float:
     """Back out a Gaussian-equivalent std from a (1-alpha) interval."""
     z = norm.ppf(1 - alpha / 2)
     return max((hi - lo) / (2 * z), 1e-6)
+
+
+def _constrain(qty: float, p: PolicyInput, position: float) -> tuple[float, list[str]]:
+    """Round up to whole packs, then fit under capacity without breaking MOQ."""
+    notes: list[str] = []
+    pack = max(p.pack_size, 1)
+    packed = float(math.ceil(qty / pack) * pack)
+    if packed != qty:
+        notes.append(f"pack size {pack} raised {qty:.0f} to {packed:.0f}")
+    qty = packed
+    if p.capacity_units is not None:
+        room = max(p.capacity_units - position, 0.0)
+        if qty > room:
+            fitted = float(math.floor(room / pack) * pack)
+            if fitted < p.moq:
+                fitted = 0.0
+            notes.append(f"capacity {p.capacity_units:.0f} cut {qty:.0f} to {fitted:.0f}")
+            qty = fitted
+    return qty, notes
+
+
+def allocate(lines: list[dict[str, float]], budget: float) -> set[int]:
+    """Greedy: fund the lines with most stockout cost avoided per currency, until money runs out.
+
+    Each line needs ``cost`` (order value) and ``benefit``. Whole lines only.
+    """
+    order = sorted(
+        range(len(lines)), key=lambda i: (-lines[i]["benefit"] / max(lines[i]["cost"], 1e-9), i)
+    )
+    funded: set[int] = set()
+    left = budget
+    for i in order:
+        if lines[i]["cost"] <= left:
+            funded.add(i)
+            left -= lines[i]["cost"]
+    return funded
 
 
 def decide(p: PolicyInput) -> PolicyDecision:
@@ -93,6 +139,9 @@ def decide(p: PolicyInput) -> PolicyDecision:
         target = rop + d * p.review_days
         qty = max(p.moq, eoq, target - ip)
         qty = float(math.ceil(qty))
+    constraints: list[str] = []
+    if qty > 0:
+        qty, constraints = _constrain(qty, p, ip)
 
     cover = p.on_hand / d if d > 0 else None
     reason = (
@@ -103,11 +152,19 @@ def decide(p: PolicyInput) -> PolicyDecision:
         + (f" -> order {qty:.0f} (max of MOQ {p.moq:.0f}, EOQ {eoq:.0f}, gap-to-target)." if should_order else
            " -> no order needed.")
     )
+    if p.service_level_source == "abc_xyz_class":
+        reason += f" Class {p.abc_xyz} sets the {p.service_level:.0%} service level."
+    if p.lead_time_source == "estimated":
+        reason += " Lead time is estimated from receipts."
+    if constraints:
+        reason += f" Constraints applied: {'; '.join(constraints)}."
     return PolicyDecision(
         store_id=p.store_id, sku_id=p.sku_id, service_level=p.service_level,
         safety_stock=ss, reorder_point=rop, inventory_position=ip, days_of_cover=cover,
         stockout_probability=p_stockout, should_order=should_order, order_qty=qty, eoq=eoq,
         annual_holding_cost_of_ss=ss * holding_unit, rationale=reason,
+        abc_xyz=p.abc_xyz, service_level_source=p.service_level_source,
+        lead_time_source=p.lead_time_source, constraints=tuple(constraints),
     )
 
 

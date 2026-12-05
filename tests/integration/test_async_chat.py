@@ -44,12 +44,12 @@ class _SlowCopilot:
 
 
 @pytest.mark.asyncio
-async def test_chat_concurrency_is_bounded_and_health_stays_fast(system):
+async def test_chat_concurrency_is_bounded_and_health_stays_fast(system, monkeypatch):
     original = system.copilot
     slow = _SlowCopilot(0.15)
     system.copilot = slow
-    system.settings.llm_max_concurrency = 2
-    system.settings.request_timeout_s = 1
+    monkeypatch.setattr(system.settings, "llm_max_concurrency", 2)
+    monkeypatch.setattr(system.settings, "request_timeout_s", 1)
     app.state.system = system
     app.state.limiter = TokenBucket(1000)
     app.state.llm_semaphore = asyncio.Semaphore(2)
@@ -87,11 +87,11 @@ async def test_chat_concurrency_is_bounded_and_health_stays_fast(system):
 
 
 @pytest.mark.asyncio
-async def test_chat_deadline_returns_problem_detail(system):
+async def test_chat_deadline_returns_problem_detail(system, monkeypatch):
     original = system.copilot
     system.copilot = _SlowCopilot(0.2)
-    system.settings.llm_max_concurrency = 1
-    system.settings.request_timeout_s = 0.02
+    monkeypatch.setattr(system.settings, "llm_max_concurrency", 1)
+    monkeypatch.setattr(system.settings, "request_timeout_s", 0.02)
     app.state.system = system
     app.state.limiter = TokenBucket(1000)
     app.state.llm_semaphore = asyncio.Semaphore(1)

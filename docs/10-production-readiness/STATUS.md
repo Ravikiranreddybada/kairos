@@ -6,7 +6,7 @@ Change status with `python3 scripts/taskctl.py start|done|defer|block <ID>`.
 ## Board
 
 <!-- BOARD:START -->
-Total **66** tasks. TODO 8, IN_PROGRESS 0, BLOCKED 0, DONE 55, DEFERRED 3. Generated 2026-11-29T08:07:37+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
+Total **66** tasks. TODO 5, IN_PROGRESS 0, BLOCKED 0, DONE 58, DEFERRED 3. Generated 2026-12-05T11:27:24+00:00 by `scripts/taskctl.py board`. Do not edit by hand.
 
 | ID | Pri | Ph | Status | Deps | Tested | Title |
 |---|---|---|---|---|---|---|
@@ -62,9 +62,9 @@ Total **66** tasks. TODO 8, IN_PROGRESS 0, BLOCKED 0, DONE 55, DEFERRED 3. Gener
 | [P2-04](tasks/P2-04-forecast-accuracy-in-production-log-served-forec.md) | P2 | 3 | DONE | P0-01, P0-15 | no | Forecast accuracy in production (log served forecasts, realised WAPE) |
 | [P2-05](tasks/P2-05-data-versioning-dvc-or-lakefs-so-any-model-is-re.md) | P2 | 3 | TODO | P1-03 | - | Data versioning (DVC or lakeFS) so any model is reproducible |
 | [P2-06](tasks/P2-06-feature-store-discipline-one-definition-skew-tes.md) | P2 | 3 | TODO | - | - | Feature store discipline: one definition, skew test |
-| [P2-07](tasks/P2-07-lead-time-variability-from-data-used-in-policy-a.md) | P2 | 3 | TODO | P0-16 | - | Lead-time variability from data, used in policy and worklist |
-| [P2-08](tasks/P2-08-service-level-differentiation-by-abc-xyz-class.md) | P2 | 3 | TODO | - | - | Service-level differentiation by ABC/XYZ class |
-| [P2-09](tasks/P2-09-order-constraints-pack-size-capacity-budget-moq-.md) | P2 | 3 | TODO | P2-08 | - | Order constraints: pack size, capacity, budget (MOQ exists) |
+| [P2-07](tasks/P2-07-lead-time-variability-from-data-used-in-policy-a.md) | P2 | 3 | DONE | P0-16 | no | Lead-time variability from data, used in policy and worklist |
+| [P2-08](tasks/P2-08-service-level-differentiation-by-abc-xyz-class.md) | P2 | 3 | DONE | - | no | Service-level differentiation by ABC/XYZ class |
+| [P2-09](tasks/P2-09-order-constraints-pack-size-capacity-budget-moq-.md) | P2 | 3 | DONE | P2-08 | no | Order constraints: pack size, capacity, budget (MOQ exists) |
 | [P2-10](tasks/P2-10-proper-pii-detection-beyond-email-and-phone.md) | P2 | 3 | DONE | - | no | Proper PII detection beyond email and phone |
 | [P2-11](tasks/P2-11-data-contracts-at-ingest-schema-freshness-volume.md) | P2 | 3 | TODO | P0-16 | - | Data contracts at ingest: schema, freshness, volume checks that block bad loads |
 | [P2-12](tasks/P2-12-documentation-runbooks-on-call-guide-model-cards.md) | P2 | 3 | TODO | P1-05 | - | Documentation: runbooks, on-call guide, model cards, data dictionary |

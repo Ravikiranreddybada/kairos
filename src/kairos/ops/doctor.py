@@ -20,7 +20,7 @@ Status = Literal["pass", "warn", "fail"]
 RLS_TABLES = (
     "dim_store", "dim_sku", "dim_supplier", "fact_sales", "fact_inventory", "fact_forecast",
     "fact_forecast_hierarchy", "proposals", "audit", "turns", "prefs", "idempotency_keys",
-    "ingest_runs", "quarantine",
+    "ingest_runs", "quarantine", "fact_receipts",
 )
 
 

@@ -4,7 +4,7 @@ title: Order constraints: pack size, capacity, budget (MOQ exists)
 priority: P2
 phase: 3
 source: PDF P2 Inventory#3
-status: TODO
+status: DONE
 depends_on: [P2-08]
 adr: none
 files:

@@ -64,3 +64,31 @@ def model_segment(pattern: str) -> str:
 def segment_map(sales: pd.DataFrame) -> dict[tuple[str, str], str]:
     seg = classify_demand(sales)
     return {(r.store_id, r.sku_id): model_segment(r.pattern) for r in seg.itertuples()}
+
+
+ABC_CUTS = (0.80, 0.95)  # cumulative revenue share closing class A, then B
+XYZ_CUTS = (0.5, 1.0)  # coefficient of variation of daily demand closing X, then Y
+
+
+def abc_xyz(sales: pd.DataFrame, window_days: int = 365) -> pd.DataFrame:
+    """One row per series: store_id, sku_id, abc (revenue), xyz (variability)."""
+    recent = sales[sales["date"] > sales["date"].max() - pd.Timedelta(days=window_days)]
+    revenue = (
+        (recent["units_sold"] * recent["price"])
+        .groupby([recent["store_id"], recent["sku_id"]])
+        .sum()
+        .sort_values(ascending=False, kind="stable")
+    )
+    # Share of everything ranked *above* a series, so the largest one is always A.
+    before = (revenue.cumsum() - revenue) / max(float(revenue.sum()), 1e-9)
+    observed = recent[~recent["stockout"].astype(bool)]
+    stats = observed.groupby(KEYS)["units_sold"].agg(["mean", "std"])
+    rows = []
+    for (store, sku), share in before.items():
+        abc = "A" if share < ABC_CUTS[0] else "B" if share < ABC_CUTS[1] else "C"
+        mean = float(stats["mean"].get((store, sku), 0.0))
+        std = float(np.nan_to_num(stats["std"].get((store, sku), 0.0)))
+        cv = std / mean if mean > 0 else float("inf")
+        xyz = "X" if cv < XYZ_CUTS[0] else "Y" if cv < XYZ_CUTS[1] else "Z"
+        rows.append({"store_id": store, "sku_id": sku, "abc": abc, "xyz": xyz})
+    return pd.DataFrame(rows, columns=[*KEYS, "abc", "xyz"])

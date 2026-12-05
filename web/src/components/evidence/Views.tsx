@@ -114,7 +114,7 @@ function WorklistView({ w }: { w: Worklist }) {
     <div>
       <p className="mb-2 text-[13px] text-type">
         <span className="num text-ink">{w.to_order}</span> of <span className="num text-ink">{w.skus_checked}</span> SKUs at{" "}
-        {w.store_id} need an order at {pct(w.service_level)} service.
+        {w.store_id} need an order at {w.service_level === null ? "class-based" : pct(w.service_level)} service.
       </p>
       <Table
         head={["SKU", "Stockout risk", "", "Order", "Position", "ROP"]}

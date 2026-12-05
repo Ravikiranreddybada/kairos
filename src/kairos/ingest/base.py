@@ -22,6 +22,7 @@ TABLE_ALIASES = {
     "skus": "dim_sku",
     "sales": "fact_sales",
     "inventory": "fact_inventory",
+    "receipts": "fact_receipts",
 }
 
 

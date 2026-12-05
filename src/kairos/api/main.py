@@ -507,12 +507,13 @@ async def explain(
 async def worklist(
     request: Request,
     store_id: StoreId,
-    service_level: float = Query(0.95, ge=0.5, lt=1.0),
+    service_level: float | None = Query(None, ge=0.5, lt=1.0),
     top_k: int = Query(10, ge=1, le=50),
     s: System = Depends(read_system),
+    budget: float | None = Query(None, gt=0),
 ) -> dict[str, Any]:
     return await on_query_pool(
-        request, s.forecasts.reorder_worklist, store_id.upper(), service_level, top_k
+        request, s.forecasts.reorder_worklist, store_id.upper(), service_level, top_k, budget
     )
 
 
@@ -558,7 +559,7 @@ async def stress_test(
 async def network(
     request: Request,
     sku_id: SkuId,
-    service_level: float = Query(0.95, ge=0.5, lt=1.0),
+    service_level: float | None = Query(None, ge=0.5, lt=1.0),
     dc_to_store_days: float | None = Query(None, gt=0, le=14),
     s: System = Depends(read_system),
 ) -> dict[str, Any]:

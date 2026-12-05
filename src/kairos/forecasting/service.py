@@ -23,8 +23,16 @@ from kairos.forecasting.features import KEYS, build_frame, feature_columns, futu
 from kairos.forecasting.models import LightGBMGlobal
 from kairos.forecasting.monitor import assess
 from kairos.forecasting.registry import Registry
+from kairos.forecasting.segmentation import abc_xyz
+from kairos.inventory.leadtime import LeadTime, estimate_lead_time
 from kairos.inventory.network import NodeDemand, demand_correlation, pooling
-from kairos.inventory.policy import PolicyInput, decide, service_level_tradeoff, sigma_from_interval
+from kairos.inventory.policy import (
+    PolicyInput,
+    allocate,
+    decide,
+    service_level_tradeoff,
+    sigma_from_interval,
+)
 from kairos.inventory.simulate import SimInput, simulate
 from kairos.observability import get_logger
 
@@ -161,13 +169,37 @@ class ForecastService:
             ],
         }
 
+    def _classes(self) -> dict[tuple[str, str], str]:
+        """ABC/XYZ class per series, recomputed when ingested data or the champion changes."""
+        key = (self.wh.data_revision(), self.data_version)
+        cached = getattr(self, "_class_cache", None)
+        if cached is None or cached[0] != key:
+            frame = abc_xyz(self.wh.sales())
+            cached = (key, {(r.store_id, r.sku_id): r.abc + r.xyz for r in frame.itertuples()})
+            self._class_cache = cached
+        return cached[1]
+
+    def _lead_time(self, supplier_id: str, master_mean: float, master_std: float) -> LeadTime:
+        if not self.wh.has_table("fact_receipts"):
+            return LeadTime(master_mean, master_std, "master_data")
+        receipts = self.wh.query(
+            "SELECT po_date, receipt_date FROM fact_receipts WHERE supplier_id = ?", [supplier_id]
+        )
+        return estimate_lead_time(
+            receipts, master_mean, master_std, self.settings.lead_time_min_samples
+        )
+
     def _policy_input(
-        self, store_id: str, sku_id: str, service_level: float, lead_time_override: float | None
+        self,
+        store_id: str,
+        sku_id: str,
+        service_level: float | None,
+        lead_time_override: float | None,
     ) -> PolicyInput:
         row = self.wh.query(
             """
-            SELECT k.unit_cost, k.holding_cost_rate_annual, s.lead_time_mean_days, s.lead_time_std_days,
-                   s.moq_units, i.on_hand_units, i.on_order_units
+            SELECT k.unit_cost, k.base_price, k.supplier_id, k.holding_cost_rate_annual,
+                   s.lead_time_mean_days, s.lead_time_std_days, s.moq_units, i.on_hand_units, i.on_order_units
             FROM dim_sku k JOIN dim_supplier s USING (supplier_id)
             JOIN fact_inventory i ON i.sku_id = k.sku_id AND i.store_id = ?
             WHERE k.sku_id = ?
@@ -178,7 +210,16 @@ class ForecastService:
             raise NotFound(f"unknown store/sku {store_id}/{sku_id}")
         r = row.iloc[0]
         fc = self.forecast(store_id, sku_id, self.settings.horizon_days)
-        L = float(lead_time_override or r.lead_time_mean_days)
+        lead = self._lead_time(
+            str(r.supplier_id), float(r.lead_time_mean_days), float(r.lead_time_std_days)
+        )
+        L = float(lead_time_override or lead.mean)
+        cls = self._classes().get((store_id, sku_id))
+        source = "caller"
+        if service_level is None:
+            matrix = self.settings.service_level_matrix
+            service_level = matrix.get(cls or "", 0.95)
+            source = "abc_xyz_class" if cls in matrix else "default"
         window = fc["daily"][: max(1, round(L))]
         d = sum(x["yhat"] for x in window) / len(window)
         sig = sum(
@@ -190,20 +231,26 @@ class ForecastService:
             daily_mean=d,
             daily_sigma=sig,
             lead_time_mean=L,
-            lead_time_std=float(r.lead_time_std_days),
+            lead_time_std=lead.std,
             on_hand=float(r.on_hand_units),
             on_order=float(r.on_order_units),
             unit_cost=float(r.unit_cost),
             holding_rate_annual=float(r.holding_cost_rate_annual),
             moq=float(r.moq_units),
             service_level=service_level,
+            pack_size=self.settings.sku_pack_sizes.get(sku_id, 1),
+            capacity_units=self.settings.store_capacity_units.get(store_id),
+            unit_margin=max(float(r.base_price) - float(r.unit_cost), 0.0),
+            abc_xyz=cls,
+            service_level_source=source,
+            lead_time_source="override" if lead_time_override else lead.source,
         )
 
     def inventory_policy(
         self,
         store_id: str,
         sku_id: str,
-        service_level: float = 0.95,
+        service_level: float | None = None,
         lead_time_override: float | None = None,
     ) -> dict[str, Any]:
         p = self._policy_input(store_id, sku_id, service_level, lead_time_override)
@@ -215,6 +262,9 @@ class ForecastService:
                 "daily_sigma": round(p.daily_sigma, 2),
                 "lead_time_mean": p.lead_time_mean,
                 "lead_time_std": p.lead_time_std,
+                "lead_time_source": p.lead_time_source,
+                "abc_xyz": p.abc_xyz,
+                "service_level_source": p.service_level_source,
             },
             "run_id": self.data_version,
         }
@@ -310,7 +360,11 @@ class ForecastService:
         }
 
     def reorder_worklist(
-        self, store_id: str, service_level: float = 0.95, top_k: int = 10
+        self,
+        store_id: str,
+        service_level: float | None = None,
+        top_k: int = 10,
+        budget: float | None = None,
     ) -> dict[str, Any]:
         """Every SKU at a store, ranked by stockout risk: the Monday-morning list."""
         skus = self.wh.query(
@@ -318,9 +372,17 @@ class ForecastService:
         ).sku_id.tolist()
         if not skus:
             raise NotFound(f"no forecasts for store {store_id}")
-        items = []
+        items: list[dict[str, Any]] = []
+        lines: list[dict[str, float]] = []
         for sku in skus:
-            d = decide(self._policy_input(store_id, sku, service_level, None))
+            p = self._policy_input(store_id, sku, service_level, None)
+            d = decide(p)
+            lines.append(
+                {
+                    "cost": d.order_qty * p.unit_cost,
+                    "benefit": d.stockout_probability * d.order_qty * p.unit_margin,
+                }
+            )
             items.append(
                 {
                     "sku_id": sku,
@@ -330,13 +392,30 @@ class ForecastService:
                     "inventory_position": round(d.inventory_position, 1),
                     "reorder_point": round(d.reorder_point, 1),
                     "days_of_cover": None if d.days_of_cover is None else round(d.days_of_cover, 1),
+                    "service_level": d.service_level,
+                    "abc_xyz": d.abc_xyz,
+                    "lead_time_source": d.lead_time_source,
+                    "constraints": list(d.constraints),
+                    "order_value": round(lines[-1]["cost"], 2),
                 }
             )
+        if budget is not None:
+            wanted = [i for i, item in enumerate(items) if item["order_qty"] > 0]
+            funded = allocate([lines[i] for i in wanted], budget)
+            for position, i in enumerate(wanted):
+                if position not in funded:
+                    items[i]["constraints"].append(
+                        f"budget {budget:.0f} cut {items[i]['order_qty']:.0f} to 0"
+                    )
+                    items[i].update(should_order=False, order_qty=0.0, order_value=0.0)
         items.sort(key=lambda r: (-r["stockout_probability"], r["sku_id"]))
         top = items[:top_k]
         return {
             "store_id": store_id,
             "service_level": service_level,
+            "service_level_source": "caller" if service_level else "abc_xyz_class",
+            "budget": budget,
+            "budget_used": round(sum(i["order_value"] for i in items), 2),
             "skus_checked": len(items),
             "to_order": sum(r["should_order"] for r in top),
             "items": top,
@@ -347,13 +426,14 @@ class ForecastService:
         self,
         store_id: str,
         sku_id: str,
-        service_level: float = 0.95,
+        service_level: float | None = None,
         lead_time_delay_days: float = 0.0,
         demand_shock_pct: float = 0.0,
         n_paths: int | None = None,
     ) -> dict[str, Any]:
         """Monte-Carlo the current (s, S) policy, as-is and under a supply/demand disruption."""
         p = self._policy_input(store_id, sku_id, service_level, None)
+        service_level = p.service_level
         dec = decide(p)
         fc = self.forecast(store_id, sku_id, self.settings.horizon_days)["daily"]
         mean = np.array([x["yhat"] for x in fc])
@@ -418,7 +498,7 @@ class ForecastService:
         }
 
     def network_pooling(
-        self, sku_id: str, service_level: float = 0.95, dc_to_store_days: float | None = None
+        self, sku_id: str, service_level: float | None = None, dc_to_store_days: float | None = None
     ) -> dict[str, Any]:
         """Safety stock if every store buys direct vs a DC holding one pooled buffer."""
         stores = self.wh.query(
@@ -429,12 +509,14 @@ class ForecastService:
         inputs = [self._policy_input(s, sku_id, service_level, None) for s in stores]
         corr = demand_correlation(self.wh.sales(sku_id=sku_id), stores)
         first = inputs[0]
+        # One buffer serves every store, so it is held to the most demanding of their targets.
+        level = service_level or max(p.service_level for p in inputs)
         out = pooling(
             [NodeDemand(p.store_id, p.daily_mean, p.daily_sigma) for p in inputs],
             corr,
             first.lead_time_mean,
             first.lead_time_std,
-            service_level,
+            level,
             dc_to_store_days or self.settings.dc_to_store_days,
             first.unit_cost,
             first.holding_rate_annual,

@@ -76,7 +76,8 @@ def explain_forecast(store_id: str, sku_id: str, horizon_days: int = 28) -> str:
 
 
 @mcp.tool(description=TOOLS["reorder_worklist"].description)
-def reorder_worklist(store_id: str, service_level: float | None = None, top_k: int = 10) -> str:
+def reorder_worklist(store_id: str, service_level: float | None = None, top_k: int = 10,
+                     budget: float | None = None) -> str:
     return _call("reorder_worklist", locals())
 
 

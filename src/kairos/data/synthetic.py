@@ -43,6 +43,7 @@ class SyntheticDataset:
     sales: pd.DataFrame
     inventory: pd.DataFrame
     anomalies: pd.DataFrame  # ground truth for evaluating the detector
+    receipts: pd.DataFrame  # purchase orders and the day each one arrived
 
 
 def festival_flag(dates: pd.DatetimeIndex, window: int = 5) -> np.ndarray:
@@ -52,6 +53,26 @@ def festival_flag(dates: pd.DatetimeIndex, window: int = 5) -> np.ndarray:
         dist = np.abs((dates - center).days.to_numpy())
         flag = np.maximum(flag, np.clip(1 - dist / window, 0, 1))
     return flag
+
+
+def _receipts(suppliers: pd.DataFrame, end: pd.Timestamp, seed: int) -> pd.DataFrame:
+    """Gamma lead times around each supplier's master data, from a separate random stream."""
+    rng = np.random.default_rng([seed, 101])
+    rows = []
+    for supplier in suppliers.itertuples():
+        mean, std = supplier.lead_time_mean_days, supplier.lead_time_std_days
+        for n in range(40):
+            days = max(1, round(float(rng.gamma((mean / std) ** 2, std**2 / mean))))
+            ordered = end - pd.Timedelta(days=int(rng.integers(45, 360)))
+            rows.append(
+                {
+                    "po_id": f"PO-{supplier.supplier_id}-{n:03d}",
+                    "supplier_id": supplier.supplier_id,
+                    "po_date": ordered,
+                    "receipt_date": ordered + pd.Timedelta(days=days),
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def generate(
@@ -198,6 +219,7 @@ def generate(
 
     sales = pd.concat(frames, ignore_index=True)
     return SyntheticDataset(
+        receipts=_receipts(suppliers, dates[-1], seed),
         stores=stores,
         skus=skus,
         suppliers=suppliers,

@@ -238,11 +238,17 @@
             "title": "Lead Time Override Days"
           },
           "service_level": {
-            "default": 0.95,
-            "exclusiveMaximum": 1.0,
-            "minimum": 0.5,
-            "title": "Service Level",
-            "type": "number"
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Level"
           },
           "sku_id": {
             "pattern": "^SKU\\d{3}$",
@@ -265,11 +271,17 @@
       "ProposalRequest": {
         "properties": {
           "service_level": {
-            "default": 0.95,
-            "exclusiveMaximum": 1.0,
-            "minimum": 0.5,
-            "title": "Service Level",
-            "type": "number"
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Level"
           },
           "sku_id": {
             "pattern": "^SKU\\d{3}$",
@@ -306,11 +318,17 @@
             "type": "number"
           },
           "service_level": {
-            "default": 0.95,
-            "exclusiveMaximum": 1.0,
-            "minimum": 0.5,
-            "title": "Service Level",
-            "type": "number"
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Level"
           },
           "sku_id": {
             "pattern": "^SKU\\d{3}$",
@@ -2444,11 +2462,17 @@
             "name": "service_level",
             "required": false,
             "schema": {
-              "default": 0.95,
-              "exclusiveMaximum": 1.0,
-              "minimum": 0.5,
-              "title": "Service Level",
-              "type": "number"
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 1.0,
+                  "minimum": 0.5,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service Level"
             }
           },
           {
@@ -2705,11 +2729,17 @@
             "name": "service_level",
             "required": false,
             "schema": {
-              "default": 0.95,
-              "exclusiveMaximum": 1.0,
-              "minimum": 0.5,
-              "title": "Service Level",
-              "type": "number"
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 1.0,
+                  "minimum": 0.5,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service Level"
             }
           },
           {
@@ -2722,6 +2752,23 @@
               "minimum": 1,
               "title": "Top K",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "budget",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Budget"
             }
           },
           {

@@ -76,6 +76,7 @@ class PgWarehouse:
             "dim_supplier": ds.suppliers,
             "fact_sales": ds.sales,
             "fact_inventory": ds.inventory,
+            "fact_receipts": ds.receipts,
         }
         with self._tx() as connection:
             for name, frame in frames.items():

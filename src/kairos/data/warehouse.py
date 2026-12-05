@@ -42,7 +42,7 @@ class DuplicateIngest(RuntimeError):
     """This file content was already loaded successfully into this table."""
 
 
-TABLES = ("dim_store", "dim_sku", "dim_supplier", "fact_sales", "fact_inventory")
+TABLES = ("dim_store", "dim_sku", "dim_supplier", "fact_sales", "fact_inventory", "fact_receipts")
 FORECAST_COLS = ["date", "store_id", "sku_id", "yhat", "lo", "hi", "model", "run_id"]
 HIERARCHY_COLS = ["date", "node", "yhat", "run_id"]
 INGEST_RUN_COLS = (
@@ -98,6 +98,7 @@ class Warehouse:
             "dim_supplier": ds.suppliers,
             "fact_sales": ds.sales,
             "fact_inventory": ds.inventory,
+            "fact_receipts": ds.receipts,
         }
         with self.cursor() as cur:
             for name, df in frames.items():

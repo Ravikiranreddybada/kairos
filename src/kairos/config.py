@@ -115,6 +115,19 @@ class Settings(BaseSettings):
     simulation_paths: int = Field(
         2000, ge=200, le=20000, description="Monte-Carlo paths per stress test"
     )
+    service_level_matrix: dict[str, float] = Field(
+        default_factory=lambda: {
+            "AX": 0.98, "AY": 0.97, "AZ": 0.95,
+            "BX": 0.97, "BY": 0.95, "BZ": 0.92,
+            "CX": 0.95, "CY": 0.92, "CZ": 0.90,
+        },
+        description="target cycle service level by ABC/XYZ class, used when the caller gives none",
+    )
+    lead_time_min_samples: int = Field(8, ge=2, description="receipts needed to estimate lead time")
+    sku_pack_sizes: dict[str, int] = Field(default_factory=dict, description="order multiple per SKU")
+    store_capacity_units: dict[str, float] = Field(
+        default_factory=dict, description="max inventory position of one SKU line, per store"
+    )
     dc_to_store_days: float = Field(2.0, gt=0, le=14, description="DC -> store transfer lead time")
 
     # --- LLM ----------------------------------------------------------------

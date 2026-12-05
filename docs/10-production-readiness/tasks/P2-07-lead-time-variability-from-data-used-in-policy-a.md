@@ -4,7 +4,7 @@ title: Lead-time variability from data, used in policy and worklist
 priority: P2
 phase: 3
 source: PDF P2 Inventory#1
-status: TODO
+status: DONE
 depends_on: [P0-16]
 adr: none
 files:

@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("sku_id")
     st.add_argument("--delay", type=float, default=0.0, help="supplier delay in days")
     st.add_argument("--shock", type=float, default=0.0, help="demand shock in percent")
-    st.add_argument("--service-level", type=float, default=0.95)
+    st.add_argument("--service-level", type=float, default=None)
     ing = sub.add_parser("ingest")
     ing.add_argument("connector", choices=("csv", "s3"))
     ing.add_argument("path", help="file or directory, or s3://bucket/prefix")

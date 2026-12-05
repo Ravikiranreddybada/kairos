@@ -10,7 +10,10 @@ def test_service_level_preference_stays_in_its_session(system):
     a = system.copilot.ask("Should we reorder SKU002 at S01?", "planner-a")
     b = system.copilot.ask("Should we reorder SKU002 at S01?", "planner-b")
     assert "0.99 service level" in a.answer
-    assert "0.95 service level" in b.answer
+    # Without a preference the SKU's ABC/XYZ class decides, never another session's choice.
+    assert "0.99 service level" not in b.answer
+    default = system.forecasts.inventory_policy("S01", "SKU002")["decision"]["service_level"]
+    assert f"{default} service level" in b.answer
 
 
 def test_streamed_turn_is_remembered_like_a_normal_turn(system):

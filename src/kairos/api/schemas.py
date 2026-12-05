@@ -29,7 +29,7 @@ class ChatResponse(BaseModel):
 class PolicyRequest(BaseModel):
     store_id: str = Field(..., pattern=r"^S\d{2}$")
     sku_id: str = Field(..., pattern=r"^SKU\d{3}$")
-    service_level: float = Field(0.95, ge=0.5, lt=1.0)
+    service_level: float | None = Field(None, ge=0.5, lt=1.0)
     lead_time_override_days: float | None = Field(None, gt=0, le=60)
 
 
@@ -49,7 +49,7 @@ class TrainResponse(BaseModel):
 class StressRequest(BaseModel):
     store_id: str = Field(..., pattern=r"^S\d{2}$")
     sku_id: str = Field(..., pattern=r"^SKU\d{3}$")
-    service_level: float = Field(0.95, ge=0.5, lt=1.0)
+    service_level: float | None = Field(None, ge=0.5, lt=1.0)
     lead_time_delay_days: float = Field(0, ge=0, le=60)
     demand_shock_pct: float = Field(0, ge=-90, le=300)
 
@@ -57,7 +57,7 @@ class StressRequest(BaseModel):
 class ProposalRequest(BaseModel):
     store_id: str = Field(..., pattern=r"^S\d{2}$")
     sku_id: str = Field(..., pattern=r"^SKU\d{3}$")
-    service_level: float = Field(0.95, ge=0.5, lt=1.0)
+    service_level: float | None = Field(None, ge=0.5, lt=1.0)
 
 
 class DecideRequest(BaseModel):

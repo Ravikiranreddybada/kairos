@@ -79,6 +79,7 @@ class WorklistIn(BaseModel):
     store_id: str = StoreId
     service_level: float | None = Field(None, ge=0.5, lt=1.0, description="Target cycle service level")
     top_k: int = Field(10, ge=1, le=50)
+    budget: float | None = Field(None, gt=0, description="Spend ceiling for this order run")
 
 
 class StressIn(BaseModel):
@@ -125,7 +126,7 @@ class ToolContext:
     wh: Warehouse
     forecasts: ForecastService
     index: HybridIndex
-    default_service_level: float = 0.95
+    default_service_level: float | None = None  # None: the ABC/XYZ class decides
     sql_timeout_s: float = 5.0
     ledger: DecisionLedger | None = None  # read here; written only by humans through the API
     tree: DocTree | None = None
@@ -192,7 +193,9 @@ def _explain(ctx: ToolContext, a: ExplainIn) -> dict[str, Any]:
 
 
 def _worklist(ctx: ToolContext, a: WorklistIn) -> dict[str, Any]:
-    return ctx.forecasts.reorder_worklist(a.store_id, a.service_level or ctx.default_service_level, a.top_k)
+    return ctx.forecasts.reorder_worklist(
+        a.store_id, a.service_level or ctx.default_service_level, a.top_k, a.budget
+    )
 
 
 def _stress(ctx: ToolContext, a: StressIn) -> dict[str, Any]:

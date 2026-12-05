@@ -218,6 +218,16 @@ TABLE_CONTRACTS: dict[str, TableContract] = {
         {"store_id": ("dim_store", "store_id"), "sku_id": ("dim_sku", "sku_id")},
         version="as_of",
     ),
+    "fact_receipts": TableContract(
+        (
+            Column("po_id", "str"),
+            Column("supplier_id", "str"),
+            Column("po_date", "date"),
+            Column("receipt_date", "date"),
+        ),
+        ("po_id",),
+        {"supplier_id": ("dim_supplier", "supplier_id")},
+    ),
 }
 TABLE_KEYS: dict[str, tuple[str, ...]] = {name: c.key for name, c in TABLE_CONTRACTS.items()}
 

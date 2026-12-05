@@ -4,7 +4,7 @@ title: Service-level differentiation by ABC/XYZ class
 priority: P2
 phase: 3
 source: PDF P2 Inventory#2
-status: TODO
+status: DONE
 depends_on: []
 adr: none
 files:

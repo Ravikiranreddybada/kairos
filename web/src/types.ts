@@ -96,7 +96,7 @@ export interface Policy {
 
 export interface Worklist {
   store_id: string;
-  service_level: number;
+  service_level: number | null; // null: each line uses its ABC/XYZ class target
   skus_checked: number;
   to_order: number;
   items: {

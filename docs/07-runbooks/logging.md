@@ -7,7 +7,7 @@ for operations, never as a Grafana dashboard variable available to untrusted use
 
 ## Local search
 
-`docker compose up` starts Loki, Promtail and Grafana. Open Grafana on port 3000,
+`docker compose up` starts Loki, Promtail and Grafana. Open Grafana on port 3000 (or `GRAFANA_PORT`),
 select the **Loki** datasource, and use:
 
 ```logql

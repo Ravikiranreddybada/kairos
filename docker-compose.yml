@@ -1,6 +1,10 @@
-# Local production-like stack:
+# Local production-like stack. Host ports can be moved with KAIROS_API_PORT, KAIROS_WEB_PORT,
+# PROMETHEUS_PORT, GRAFANA_PORT and LOKI_PORT (e.g. in .env) when the defaults are taken.
+# KAIROS_DATA_DIR is pinned to the shared volume here: a `var` from .env would put each
+# container's data in its own throwaway folder and the API would start with no champion.
 #   bootstrap  one-shot job: seed data + train + promote a champion
 #   api        REST API (waits for bootstrap)
+#   web        UI on :8080; nginx serves the build and adds the API key server-side
 #   prometheus scrapes /metrics
 #   grafana    dashboards on :3000 (admin/admin)
 services:
@@ -8,28 +12,40 @@ services:
     build: { context: ., target: runtime }
     command: ["sh", "-c", "kairos seed && kairos train"]
     env_file: [.env]
+    environment: { KAIROS_DATA_DIR: /data }
     volumes: [kairos-data:/data]
 
   api:
     build: { context: ., target: runtime }
     env_file: [.env]
+    environment: { KAIROS_DATA_DIR: /data }
     volumes: [kairos-data:/data]
-    ports: ["8000:8000"]
+    ports: ["${KAIROS_API_PORT:-8000}:8000"]
     depends_on:
       bootstrap: { condition: service_completed_successfully }
     deploy:
       resources:
         limits: { cpus: "2", memory: 2g }
 
+  web:
+    build: ./web
+    environment:
+      KAIROS_API_URL: http://api:8000
+      # Must be one of the API's planner keys (dev default: dev-key).
+      KAIROS_WEB_API_KEY: ${KAIROS_WEB_API_KEY:-dev-key}
+    ports: ["${KAIROS_WEB_PORT:-8080}:80"]
+    depends_on:
+      api: { condition: service_healthy }
+
   prometheus:
     image: prom/prometheus:v2.53.0
     volumes: [./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
-    ports: ["9090:9090"]
+    ports: ["${PROMETHEUS_PORT:-9090}:9090"]
     depends_on: [api]
 
   grafana:
     image: grafana/grafana:11.1.0
-    ports: ["3000:3000"]
+    ports: ["${GRAFANA_PORT:-3000}:3000"]
     volumes: [./infra/grafana:/etc/grafana/provisioning:ro]
     depends_on: [prometheus]
 
@@ -37,7 +53,7 @@ services:
     image: grafana/loki:3.1.1
     command: [-config.file=/etc/loki/loki.yml]
     volumes: [./infra/loki.yml:/etc/loki/loki.yml:ro, loki-data:/loki]
-    ports: ["3100:3100"]
+    ports: ["${LOKI_PORT:-3100}:3100"]
 
   promtail:
     image: grafana/promtail:3.1.1

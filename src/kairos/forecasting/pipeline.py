@@ -55,6 +55,15 @@ log = get_logger(__name__)
 SEGMENTS = ("regular", "intermittent")
 
 
+
+def _code_git_sha() -> str:
+    """Commit of the running code, or "unknown" where there is no git (slim images, wheels)."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    return out.stdout.strip() or "unknown"
+
 @dataclass
 class TrainResult:
     run_id: str
@@ -277,7 +286,7 @@ def train(
             "start": str(sales.date.min().date()),
             "end": str(sales.date.max().date()),
         },
-        "lineage": {"parent_champion": champion_id, "config_sha256": hashlib.sha256(settings.model_dump_json().encode()).hexdigest(), "code_git_sha": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip() or "unknown", "seed": settings.seed, "libraries": {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__}},
+        "lineage": {"parent_champion": champion_id, "config_sha256": hashlib.sha256(settings.model_dump_json().encode()).hexdigest(), "code_git_sha": _code_git_sha(), "seed": settings.seed, "libraries": {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__}},
         "feature_importance": importance,
         "demand_patterns": patterns.to_dict(orient="records"),
         "tuning": tuning,

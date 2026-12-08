@@ -27,8 +27,12 @@ the `/data` volume). Until then `/readyz` returns 503.
 6. Set `KAIROS_LLM_DAILY_BUDGET_USD`.
 7. `kairos doctor` must exit 0. Apply the backup job ([backup-restore.md](backup-restore.md)).
 
-Known gap: `render.yaml` sets `KAIROS_ENV=prod` with environment API keys, which prod ignores, so
-authenticated routes on the Render demo return 401 until it uses database keys or OIDC.
+The Render demo runs with `KAIROS_ENV=staging`, not `prod`. Prod ignores environment API keys,
+so every authenticated route would return 401. Staging accepts them but still refuses the dev keys,
+and `KAIROS_ALLOW_FAKE_LLM=true` lets it serve without an Anthropic key. The web UI is on Vercel
+(`web/vercel.json`): `web/api/proxy.ts` forwards `/v1/*` to `KAIROS_API_URL` with
+`KAIROS_WEB_API_KEY`, which must be one of the API's `KAIROS_API_KEYS`. Set the API's
+`KAIROS_CORS_ORIGINS` to `["https://<vercel-domain>"]`.
 
 ## Release flow
 

@@ -260,6 +260,18 @@ _SKU = re.compile(r"\bSKU\d{3}\b", re.I)
 _PCT = re.compile(r"(\d{2}(?:\.\d+)?)\s*%")
 _DATE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 _DELAY = re.compile(r"(\d+(?:\.\d+)?)\s*(?:-\s*)?days?\b")
+_HORIZON = re.compile(r"\b(\d{1,3})\s*(?:-\s*)?(day|week)s?\b")
+
+
+def _horizon(q: str) -> int:
+    """Forecast horizon asked for ("14 days", "2 weeks", "next week"), capped at the tools' 28."""
+    m = _HORIZON.search(q)
+    if m:
+        n = int(m.group(1)) * (7 if m.group(2) == "week" else 1)
+        return max(1, min(n, 28))
+    return 7 if "week" in q else 28
+
+
 _SHOCK = re.compile(r"([+-]?\d+(?:\.\d+)?)\s*%\s*(?:more|higher|extra|spike|surge|jump|demand)")
 
 
@@ -364,7 +376,7 @@ class FakeLLM:
                 "explain_forecast",
                 store_id=store,
                 sku_id=sku,
-                horizon_days=7 if "week" in q else 28,
+                horizon_days=_horizon(q),
             )
         elif any(w in q for w in policy_words) and store and not sku:
             m = _PCT.search(question)
@@ -385,8 +397,7 @@ class FakeLLM:
         elif "anomal" in q or "unusual" in q or "spike" in q:
             add("detect_anomalies", store_id=store, sku_id=sku, top_k=5)
         elif ("forecast" in q or ("next" in q and ("week" in q or "days" in q))) and store and sku:
-            days = 7 if "week" in q else 28
-            add("get_forecast", store_id=store, sku_id=sku, horizon_days=days)
+            add("get_forecast", store_id=store, sku_id=sku, horizon_days=_horizon(q))
         elif any(w in q for w in doc_words):
             add("search_docs", query=question)
         elif any(

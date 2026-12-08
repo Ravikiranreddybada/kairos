@@ -51,7 +51,7 @@ Human sign-off: `POST /v1/decisions/proposals` (planner key) → `POST /v1/decis
 MCP: `claude mcp add kairos -- $(pwd)/.venv/bin/kairos mcp`.
 Your own data: `kairos ingest csv <dir>` (bad rows are quarantined; stale or wrongly sized files are blocked). Operate: `make doctor`,
 `kairos ledger-verify`, `make restore-drill`.
-Full stack with Prometheus + Grafana: `make up`.
+Full stack (web UI on :8080, API, Prometheus, Grafana, Loki): `make up`.
 
 ## What's inside
 

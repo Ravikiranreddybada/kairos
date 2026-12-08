@@ -62,9 +62,18 @@ Claude Desktop `claude_desktop_config.json`:
 ## Full stack with metrics
 
 ```bash
-make up        # api :8000, prometheus :9090, grafana :3000 (admin/admin)
+make up        # web :8080, api :8000, prometheus :9090, grafana :3000 (admin/admin), loki :3100
 make down
 ```
+
+`make up` copies `.env.example` to `.env` if there is none, runs the one-shot `bootstrap` job
+(seed + train + promote a champion into the `kairos-data` volume), then starts the API and the
+web UI. Open the UI on http://localhost:8080: nginx serves the built app and adds `X-API-Key` on
+`/v1` calls (`KAIROS_WEB_API_KEY`, default `dev-key`), so the browser never holds a key.
+
+If a default host port is taken, move it with `KAIROS_API_PORT`, `KAIROS_WEB_PORT`,
+`PROMETHEUS_PORT`, `GRAFANA_PORT` or `LOKI_PORT` (in the shell or in `.env`). Compose pins
+`KAIROS_DATA_DIR=/data` for `bootstrap` and `api`, whatever `.env` says, so both share the volume.
 
 ## Troubleshooting
 
@@ -73,6 +82,7 @@ make down
 | `/readyz` 503 | No champion | `make train` |
 | `lightgbm` import error on macOS | missing OpenMP | `brew install libomp` |
 | `IO Error: Could not set lock` | Another process holds the DuckDB file | Stop the API before `kairos train`, or use `/v1/admin/train` |
+| `make up`: `Bind for 0.0.0.0:<port> failed` | Another program has that host port | Set the matching `*_PORT` variable, e.g. `KAIROS_WEB_PORT=18080 make up` |
 | Agent answers `degraded` | LLM unavailable, bad key, open circuit breaker or spent daily budget | Check key; `/readyz` shows `llm.breakers` and spend; logs show `llm.call` |
 | 413 / 431 | Body over 64 KiB / headers over 16 KiB | `KAIROS_MAX_BODY_BYTES`, `KAIROS_MAX_HEADER_BYTES` |
 | 503 `... workers are busy` | A worker pool and its queue are full | Retry; raise `KAIROS_QUERY_WORKERS` or `KAIROS_AGENT_WORKERS` |

@@ -22,3 +22,5 @@ limits_config:
 compactor:
   working_directory: /loki/compactor
   retention_enabled: true
+  # Required by Loki 3 whenever retention is on.
+  delete_request_store: filesystem

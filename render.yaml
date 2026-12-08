@@ -15,12 +15,20 @@ services:
         value: demo
       - key: PORT
         value: "8000"
+      # staging, not prod: prod ignores environment API keys (database keys or OIDC only),
+      # so every authenticated call would 401. Staging still refuses the dev keys.
       - key: KAIROS_ENV
-        value: prod
+        value: staging
       - key: KAIROS_DATA_DIR
         value: /data
       - key: KAIROS_LLM_PROVIDER
         value: fake
+      # Demo runs without an Anthropic key; staging refuses FakeLLM unless this is set.
+      - key: KAIROS_ALLOW_FAKE_LLM
+        value: "true"
+      # The Vercel proxy calls the API server-side, but staging needs a non-empty list.
+      - key: KAIROS_CORS_ORIGINS
+        sync: false
       # JSON lists, e.g. ["<random>"]. Must not be the dev defaults in prod.
       - key: KAIROS_API_KEYS
         sync: false

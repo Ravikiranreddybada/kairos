@@ -12,17 +12,18 @@ import {
   Sun,
   type Icon,
 } from "@phosphor-icons/react";
-import { hrefFor, showSection, type Route } from "./router";
+import { hrefFor, type Page } from "./router";
 import type { Theme } from "./theme";
 
-const ITEMS: { label: string; icon: Icon; route?: Route; section?: string }[] = [
-  { label: "Overview", icon: SquaresFour, route: "overview" },
-  { label: "Reorder recommendations", icon: Archive, section: "reorders" },
-  { label: "Alerts", icon: FileMagnifyingGlass, section: "alerts" },
-  { label: "Demand forecast", icon: ChartLineUp, section: "demand" },
-  { label: "Decisions", icon: Scales, section: "activity" },
-  { label: "Forecast coverage", icon: Gauge, section: "coverage" },
-  { label: "Copilot", icon: ChatCircleText, route: "copilot" },
+// Each item opens a page; `view` narrows the inventory worklist, `match` says when the item is lit.
+const ITEMS: { label: string; icon: Icon; href: string; match: (p: Page, view: string | null) => boolean }[] = [
+  { label: "Overview", icon: SquaresFour, href: hrefFor("overview"), match: (p) => p === "overview" },
+  { label: "Reorder worklist", icon: Archive, href: hrefFor("inventory"), match: (p, v) => p === "sku" || (p === "inventory" && v !== "risk") },
+  { label: "Stockout alerts", icon: FileMagnifyingGlass, href: hrefFor("inventory", { view: "risk" }), match: (p, v) => p === "inventory" && v === "risk" },
+  { label: "Demand forecasts", icon: ChartLineUp, href: hrefFor("forecasts"), match: (p) => p === "forecasts" },
+  { label: "Decisions", icon: Scales, href: hrefFor("decisions"), match: (p) => p === "decisions" },
+  { label: "Model health", icon: Gauge, href: hrefFor("forecasts", { focus: "drift" }), match: () => false },
+  { label: "Copilot", icon: ChatCircleText, href: hrefFor("copilot"), match: (p) => p === "copilot" },
 ];
 
 const item =
@@ -32,7 +33,8 @@ const activeItem =
   "grid size-11 place-items-center rounded-[15px] text-white shadow-[0_4px_10px_rgb(47_149_220/0.28)] " +
   "bg-[linear-gradient(160deg,#55b6f0,#2a88d6)]";
 
-export function Rail({ route, theme, onTheme }: { route: Route; theme: Theme; onTheme: (t: Theme) => void }) {
+export function Rail({ page, theme, onTheme }: { page: Page; theme: Theme; onTheme: (t: Theme) => void }) {
+  const view = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("view");
   return (
     <aside aria-label="Navigation" className="hidden w-[50px] shrink-0 flex-col items-center lg:flex">
       {/* theme */}
@@ -59,19 +61,12 @@ export function Rail({ route, theme, onTheme }: { route: Route; theme: Theme; on
 
       {/* sections */}
       <nav aria-label="Pages" className="mt-[86px] flex flex-col items-center gap-[9px] rounded-full bg-card p-[3px] pb-3">
-        {ITEMS.map(({ label, icon: I, route: r, section }) => {
-          const active = r === route;
-          if (r) {
-            return (
-              <a key={label} href={hrefFor(r)} aria-label={label} title={label} aria-current={active ? "page" : undefined} className={active ? activeItem : item}>
-                <I size={22} weight={active ? "fill" : "regular"} />
-              </a>
-            );
-          }
+        {ITEMS.map(({ label, icon: I, href, match }) => {
+          const active = match(page, view);
           return (
-            <button key={label} type="button" aria-label={label} title={label} className={item} onClick={() => showSection(section!)}>
-              <I size={22} />
-            </button>
+            <a key={label} href={href} aria-label={label} title={label} aria-current={active ? "page" : undefined} className={active ? activeItem : item}>
+              <I size={22} weight={active ? "fill" : "regular"} />
+            </a>
           );
         })}
       </nav>

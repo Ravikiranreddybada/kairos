@@ -1,18 +1,28 @@
 # Kairos web
 
 React + Vite + TypeScript + Tailwind v4. One app shell (top bar with tabs, icon rail, store picker, light/dark toggle)
-and two pages on a hash router (`src/shell/router.ts`, no router dependency):
+and these pages on a hash router (`src/shell/router.ts`, no router dependency). Every tab, rail icon, KPI tile, card
+row and chart opens the page with the detail behind it:
 
 - `#/` **Overview** (`src/dashboard/`): KPIs from the reorder worklist, a hatched demand-forecast chart (one bar per day
   at the forecast, weekend caps marked, the 80% band in the tooltip; any worklist SKU), forecast-coverage gauge from the champion model card, recent activity (model promotion,
   demand spikes, data snapshot, decision proposals), alerts (stockout risk, covered SKUs, unexplained spikes, drift) and
   the top reorder recommendations. Every figure is read from the read-only `/v1` GETs; a card whose endpoint fails
   shows an empty state, never placeholder numbers.
-- `#/copilot` **Copilot** (`src/chat/`): the grounded chat. It renders inside the shell and has no brand bar or avatar
+- `#/forecasts` **Forecasts** (`src/pages/ForecastsPage.tsx`): backtest metrics, a 28-day forecast tile per SKU,
+  drift watch, release gates and feature importance. `?focus=drift|gates` scrolls to that card.
+- `#/inventory?view=all|order|risk|healthy` **Inventory** (`src/pages/InventoryPage.tsx`): the full sortable worklist,
+  filtered by status and category, at class targets or one service level.
+- `#/decisions` **Decisions** (`src/pages/DecisionsPage.tsx`): proposals by status, audit-chain check, lessons, FVA.
+- `#/sku/{store}/{sku}` **SKU detail** (`src/pages/SkuPage.tsx`): sales history (`/v1/sales`) with the forecast fan,
+  forecast drivers, service-level trade-off, a supply-risk simulator and promotion what-if (sliders call the API),
+  the SKU across stores, anomalies, its decisions, and "Propose this order" (planner write; approval stays with a
+  different key).
+- `#/copilot?q=...` **Copilot** (`src/chat/`): the grounded chat; `q` starts a new conversation with that question. It renders inside the shell and has no brand bar or avatar
   of its own; the only logo is `src/shell/Logo.tsx`.
 
 Look: the UVentra inventory dashboard reference (`design/references/dashboard/`), tokens in `src/theme.css`
-(shared by both pages, light and dark; chat-only surfaces in `src/chat/chat.css` have dark values too). The chat's empty
+(shared by every page, light and dark; chat-only surfaces in `src/chat/chat.css` have dark values too). The chat's empty
 state follows the SayHalo reference and its answer view the dark side-panel reference (`design/references/copilot-chat/`),
 both in Kairos colours. Type is Figtree: its zero is narrower than O, so SKU and store codes read correctly. Nobody is signed in (the proxy holds the key), so the UI greets no one: the top bar shows
 the store being planned for. The store defaults to S01 and is remembered in `localStorage`.

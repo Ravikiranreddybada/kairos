@@ -1,4 +1,4 @@
-import type { ChatResult, ModelCard, NodeEvent, ToolCall } from "./types";
+import type { ChatResult, Explain, Health, ModelCard, Network, NodeEvent, Policy, Stress, ToolCall, WhatIf } from "./types";
 
 // The Vite proxy adds X-API-Key; the browser only ever talks to /v1 on its own origin.
 
@@ -226,10 +226,19 @@ export interface Proposal {
   recommended_qty: number | null;
   final_qty?: number | null;
   decided_at?: number | null;
+  proposed_by?: string | null;
+  decided_by?: string | null;
+  reason?: string | null;
+  run_id?: string | null;
+  actual_demand?: number | null;
 }
 
-export const fetchWorklist = (store: string, signal?: AbortSignal) =>
-  getJson<Worklist>(`/v1/inventory/worklist/${encodeURIComponent(store)}`, undefined, signal);
+export const fetchWorklist = (store: string, signal?: AbortSignal, serviceLevel?: number) =>
+  getJson<Worklist>(
+    `/v1/inventory/worklist/${encodeURIComponent(store)}${qs({ top_k: 50, service_level: serviceLevel })}`,
+    undefined,
+    signal,
+  );
 
 export const fetchForecast = (store: string, sku: string, horizon: number, signal?: AbortSignal) =>
   getJson<Forecast>(
@@ -241,7 +250,109 @@ export const fetchForecast = (store: string, sku: string, horizon: number, signa
 export const fetchAnomalies = (store: string, limit: number, signal?: AbortSignal) =>
   getJson<{ count: number; anomalies: Anomaly[] }>(`/v1/anomalies${qs({ store_id: store, limit })}`, undefined, signal);
 
-export const fetchModelHealth = (signal?: AbortSignal) => getJson<ModelHealth>("/v1/model/health", undefined, signal);
+export const fetchModelHealth = (signal?: AbortSignal, topK = 5) =>
+  getJson<ModelHealth & Partial<Health>>(`/v1/model/health${qs({ top_k: topK })}`, undefined, signal);
 
-export const fetchProposals = (store: string, limit: number, signal?: AbortSignal) =>
-  getJson<{ count: number; items: Proposal[] }>(`/v1/decisions/proposals${qs({ store_id: store, limit })}`, undefined, signal);
+export const fetchProposals = (store: string | undefined, limit: number, signal?: AbortSignal, extra?: { sku?: string; status?: string }) =>
+  getJson<{ count: number; items: Proposal[] }>(
+    `/v1/decisions/proposals${qs({ store_id: store, sku_id: extra?.sku, status: extra?.status, limit })}`,
+    undefined,
+    signal,
+  );
+
+// ------------------------------------------------------------ detail pages
+
+export interface SalesDay {
+  date: string;
+  units_sold: number;
+  price: number;
+  on_promo: boolean;
+  stockout: boolean;
+}
+export interface Sales {
+  store_id: string;
+  sku_id: string;
+  days: number;
+  daily: SalesDay[];
+}
+
+export interface CatalogSku {
+  sku_id: string;
+  category: string;
+  supplier_id: string;
+  supplier: string | null;
+  base_price: number;
+  unit_cost: number;
+  is_intermittent: boolean;
+  lead_time_mean_days: number | null;
+  lead_time_std_days: number | null;
+  moq_units: number | null;
+  on_time_rate: number | null;
+}
+export interface Catalog {
+  skus: CatalogSku[];
+  stores: { store_id: string; region: string; size_factor: number }[];
+}
+
+export interface Lesson {
+  store_id: string;
+  sku_id: string;
+  decisions: number;
+  overrides: number;
+  mean_override_pct: number;
+  override_direction: string | null;
+  outcomes: number;
+  override_value_add_pct: number | null;
+  confidence: string;
+  observation: string;
+}
+
+export interface AuditCheck {
+  ok: boolean;
+  entries: number;
+  head?: string;
+  broken_at_seq?: number;
+}
+
+export const fetchSales = (store: string, sku: string, days: number, signal?: AbortSignal) =>
+  getJson<Sales>(`/v1/sales/${encodeURIComponent(store)}/${encodeURIComponent(sku)}${qs({ days })}`, undefined, signal);
+
+export const fetchCatalog = (signal?: AbortSignal) => getJson<Catalog>("/v1/catalog", undefined, signal);
+
+export const fetchExplain = (store: string, sku: string, signal?: AbortSignal) =>
+  getJson<Explain>(`/v1/forecast/${encodeURIComponent(store)}/${encodeURIComponent(sku)}/explain`, undefined, signal);
+
+export const fetchPolicy = (store: string, sku: string, serviceLevel: number | undefined, signal?: AbortSignal) =>
+  getJson<Policy>("/v1/inventory/policy", post({ store_id: store, sku_id: sku, service_level: serviceLevel }), signal);
+
+export const fetchStress = (
+  store: string,
+  sku: string,
+  scenario: { lead_time_delay_days: number; demand_shock_pct: number },
+  signal?: AbortSignal,
+) => getJson<Stress>("/v1/inventory/stress-test", post({ store_id: store, sku_id: sku, ...scenario }), signal);
+
+export const fetchWhatIf = (store: string, sku: string, days: number, signal?: AbortSignal) =>
+  getJson<WhatIf>("/v1/whatif/promo", post({ store_id: store, sku_id: sku, days }), signal);
+
+export const fetchNetwork = (sku: string, signal?: AbortSignal) =>
+  getJson<Network & { lead_time_days?: number }>(`/v1/inventory/network/${encodeURIComponent(sku)}`, undefined, signal);
+
+export const fetchSkuAnomalies = (store: string, sku: string, signal?: AbortSignal) =>
+  getJson<{ count: number; anomalies: Anomaly[] }>(`/v1/anomalies${qs({ store_id: store, sku_id: sku, limit: 20 })}`, undefined, signal);
+
+export const fetchLessons = (signal?: AbortSignal) => getJson<{ lessons: Lesson[] }>("/v1/decisions/lessons", undefined, signal);
+
+export const fetchFva = (signal?: AbortSignal) => getJson<{ fva: Record<string, unknown>[] }>("/v1/decisions/fva", undefined, signal);
+
+export const fetchAudit = (signal?: AbortSignal) => getJson<AuditCheck>("/v1/decisions/audit/verify", undefined, signal);
+
+export const fetchAccuracy = (signal?: AbortSignal) => getJson<Record<string, unknown>[]>("/v1/forecast/accuracy", undefined, signal);
+
+/** A planner proposes the recommended order; a different person approves it through the API. */
+export function proposeOrder(store: string, sku: string): Promise<Proposal> {
+  return getJson<Proposal>("/v1/decisions/proposals", {
+    ...post({ store_id: store, sku_id: sku }),
+    headers: { "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+  });
+}

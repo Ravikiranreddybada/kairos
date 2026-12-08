@@ -116,3 +116,44 @@ body {
   background: var(--card-2);
   border-radius: 10px;
 }
+
+/* ------------------------------------------------------------------ range slider */
+/* Filled to the thumb in the accent, track in the hairline colour. --fill is set inline. */
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--blue) var(--fill, 0%), var(--line) var(--fill, 0%));
+}
+.range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--blue) var(--fill, 0%), var(--line) var(--fill, 0%));
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  margin-top: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 2px solid var(--blue);
+  box-shadow: 0 1px 3px rgb(16 24 40 / 0.18);
+  transition: transform 120ms ease-out;
+}
+.range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 2px solid var(--blue);
+}
+.range:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}

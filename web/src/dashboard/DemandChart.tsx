@@ -1,6 +1,7 @@
-import { CaretDown } from "@phosphor-icons/react";
+import { ArrowUpRight, CaretDown } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fetchForecast, type Forecast } from "../api";
+import { go, skuHref } from "../shell/router";
 import { useLoad } from "../shell/useLoad";
 import { Card, Empty } from "./Card";
 import { fmtDayLong, fmtInt, fmtMonthDay, isoDay } from "./format";
@@ -69,13 +70,22 @@ export function DemandChart({ store, skus, sku, onSku }: Props) {
           <CaretDown size={14} className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-text-2" />
         </label>
       )}
+      {sku && (
+        <a
+          href={skuHref(store, sku)}
+          aria-label={`Open ${sku} in depth`}
+          className="grid size-[39px] shrink-0 place-items-center rounded-full border-[1.5px] border-line text-text-2 transition-[background-color,color] duration-150 hover:bg-card-2 hover:text-text"
+        >
+          <ArrowUpRight size={16} />
+        </a>
+      )}
     </div>
   );
 
   return (
     <Card id="demand" title="Demand Statistics" aside={legend} className="lg:h-[351px]">
       {fc.data ? (
-        <Plot data={fc.data} />
+        <Plot data={fc.data} onOpen={() => go(skuHref(store, fc.data!.sku_id))} />
       ) : fc.loading && sku ? (
         <div className="skeleton mt-6 flex-1 animate-pulse" aria-label="Loading forecast" />
       ) : (
@@ -89,7 +99,7 @@ export function DemandChart({ store, skus, sku, onSku }: Props) {
   );
 }
 
-function Plot({ data }: { data: Forecast }) {
+function Plot({ data, onOpen }: { data: Forecast; onOpen: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -130,15 +140,17 @@ function Plot({ data }: { data: Forecast }) {
   return (
     <div
       ref={box}
-      className="relative mt-2 h-[272px] min-w-0 outline-none select-none lg:mt-auto lg:h-[280px]"
+      className="relative mt-2 h-[272px] min-w-0 cursor-pointer outline-none select-none lg:mt-auto lg:h-[280px]"
+      onClick={onOpen}
       tabIndex={0}
       role="group"
-      aria-label={`${data.sku_id} at ${data.store_id}: ${data.horizon_days}-day demand forecast, ${fmtInt(data.total_units)} units in total. Use arrow keys to read each day.`}
+      aria-label={`${data.sku_id} at ${data.store_id}: ${data.horizon_days}-day demand forecast, ${fmtInt(data.total_units)} units in total. Use arrow keys to read each day, Enter to open the SKU.`}
       onPointerMove={(e) => pick(e.clientX)}
       onPointerLeave={() => setActive(peak)}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") setActive((i) => Math.min(days.length - 1, i + 1));
         else if (e.key === "ArrowLeft") setActive((i) => Math.max(0, i - 1));
+        else if (e.key === "Enter") onOpen();
         else return;
         e.preventDefault();
       }}

@@ -1,0 +1,544 @@
+import { CheckCircle, ClipboardText, Spinner, WarningCircle, WaveSine } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import {
+  fetchCatalog,
+  fetchExplain,
+  fetchForecast,
+  fetchNetwork,
+  fetchPolicy,
+  fetchProposals,
+  fetchSales,
+  fetchSkuAnomalies,
+  fetchStress,
+  fetchWhatIf,
+  fetchWorklist,
+  proposeOrder,
+} from "../api";
+import { Card, Empty, RowsSkeleton } from "../dashboard/Card";
+import { fmtDay, fmtInt, fmtMoney, fmtPct, fmtStamp, isoDay } from "../dashboard/format";
+import { hrefFor, skuHref } from "../shell/router";
+import { useLoad } from "../shell/useLoad";
+import { ChartLegend, DriverBars, HistoryForecastChart, TradeoffChart } from "./charts";
+import { DataTable, PageHeader, Pill, Segmented, Slider, Stat, titleCase, type Tone } from "./ui";
+
+function useDebounced<T>(value: T, ms = 300): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = window.setTimeout(() => setV(value), ms);
+    return () => window.clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+const riskTone = (p: number): Tone => (p >= 0.5 ? "red" : p >= 0.2 ? "amber" : "green");
+const statusTone = (s: string): Tone => (s === "approved" ? "green" : s === "rejected" ? "red" : "amber");
+
+type Range = "30" | "90" | "180";
+type Level = "class" | "0.9" | "0.95" | "0.98" | "0.99";
+
+export function SkuPage({ store, sku }: { store: string; sku: string }) {
+  const [range, setRange] = useState<Range>("90");
+  const [level, setLevel] = useState<Level>("class");
+  const serviceLevel = level === "class" ? undefined : Number(level);
+
+  const catalog = useLoad((s) => fetchCatalog(s), []);
+  const worklist = useLoad((s) => fetchWorklist(store, s), [store]);
+  const sales = useLoad((s) => fetchSales(store, sku, Number(range), s), [store, sku, range]);
+  const forecast = useLoad((s) => fetchForecast(store, sku, 28, s), [store, sku]);
+  const explain = useLoad((s) => fetchExplain(store, sku, s), [store, sku]);
+  const policy = useLoad((s) => fetchPolicy(store, sku, serviceLevel, s), [store, sku, serviceLevel]);
+  const network = useLoad((s) => fetchNetwork(sku, s), [sku]);
+  const anomalies = useLoad((s) => fetchSkuAnomalies(store, sku, s), [store, sku]);
+  const proposals = useLoad((s) => fetchProposals(store, 10, s, { sku }), [store, sku]);
+
+  const meta = catalog.data?.skus.find((k) => k.sku_id === sku);
+  const line = worklist.data?.items.find((i) => i.sku_id === sku);
+  const d = policy.data?.decision;
+  const fc = forecast.data;
+
+  useEffect(() => {
+    document.title = `${sku} · ${store} · Kairos`;
+  }, [sku, store]);
+
+  const status: { tone: Tone; text: string } | null = d
+    ? d.should_order
+      ? { tone: "red", text: "Order now" }
+      : d.stockout_probability >= 0.2
+        ? { tone: "amber", text: "Watch" }
+        : { tone: "green", text: "Covered" }
+    : null;
+
+  const orderValue = d && meta ? d.order_qty * meta.unit_cost : line?.order_value;
+
+  return (
+    <div className="rise flex flex-col gap-4 lg:gap-[22px]">
+      <PageHeader
+        back={{ href: hrefFor("inventory"), label: "Inventory" }}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {sku}
+            <span className="text-text-3">at {store}</span>
+            {status && <Pill tone={status.tone}>{status.text}</Pill>}
+          </span>
+        }
+        sub={
+          meta ? (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{titleCase(meta.category)}</span>
+              <span className="text-text-3">·</span>
+              <span>Supplied by {meta.supplier ?? meta.supplier_id}</span>
+              {meta.lead_time_mean_days != null && (
+                <>
+                  <span className="text-text-3">·</span>
+                  <span className="tnum">
+                    {meta.lead_time_mean_days.toFixed(0)}±{(meta.lead_time_std_days ?? 0).toFixed(0)} day lead time
+                  </span>
+                </>
+              )}
+              {line && (
+                <>
+                  <span className="text-text-3">·</span>
+                  <span>Class {line.abc_xyz}</span>
+                </>
+              )}
+              <span className="text-text-3">·</span>
+              <span className="tnum">
+                {fmtMoney(meta.unit_cost)} cost, {fmtMoney(meta.base_price)} price
+              </span>
+            </span>
+          ) : (
+            "Loading product details"
+          )
+        }
+        ask={`Should we reorder ${sku} at ${store}?`}
+      >
+        {d?.should_order && <ProposeButton store={store} sku={sku} onDone={proposals.reload} />}
+      </PageHeader>
+
+      {/* key numbers */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6 lg:gap-4">
+        <Stat
+          label="Stockout risk"
+          value={d ? fmtPct(d.stockout_probability, 0) : "…"}
+          tone={d ? riskTone(d.stockout_probability) : "quiet"}
+          note={d ? (d.stockout_probability >= 0.5 ? "high" : d.stockout_probability >= 0.2 ? "elevated" : "low") : undefined}
+          sub="Within the lead time"
+        />
+        <Stat
+          label="Inventory position"
+          value={d ? fmtInt(d.inventory_position) : "…"}
+          note={d ? `ROP ${fmtInt(d.reorder_point)}` : undefined}
+          tone={d && d.inventory_position < d.reorder_point ? "red" : "green"}
+          sub="On hand + on order"
+        />
+        <Stat label="Safety stock" value={d ? fmtInt(d.safety_stock) : "…"} sub={d ? `At ${fmtPct(d.service_level, 1)} service` : "units"} />
+        <Stat label="Days of cover" value={d ? d.days_of_cover.toFixed(1) : "…"} tone={d && d.days_of_cover < 7 ? "red" : "quiet"} sub="At forecast demand" />
+        <Stat
+          label="Suggested order"
+          value={d ? fmtInt(d.order_qty) : "…"}
+          note={orderValue != null && d?.should_order ? fmtMoney(orderValue) : undefined}
+          tone="violet"
+          sub={d ? `EOQ ${fmtInt(d.eoq)} units` : "units"}
+        />
+        <Stat
+          label="Next 28 days"
+          value={fc ? fmtInt(fc.total_units) : "…"}
+          sub={fc ? `${fc.interval} band ${fmtInt(fc.daily.reduce((s, x) => s + x.lo, 0))} to ${fmtInt(fc.daily.reduce((s, x) => s + x.hi, 0))}` : "units forecast"}
+        />
+      </div>
+
+      {/* history + forecast */}
+      <Card
+        id="sales"
+        title="Sales history and forecast"
+        aside={
+          <Segmented
+            label="History window"
+            value={range}
+            onChange={setRange}
+            options={[
+              { value: "30", label: "30 d" },
+              { value: "90", label: "90 d" },
+              { value: "180", label: "180 d" },
+            ]}
+          />
+        }
+      >
+        <div className="mt-3">
+          <ChartLegend
+            items={[
+              { label: "Units sold", color: "var(--blue)" },
+              { label: "Promotion", color: "var(--amber)" },
+              { label: "Stockout (censored)", color: "var(--red)" },
+              { label: "Forecast", color: "var(--violet)", shape: "line" },
+              { label: fc ? `${fc.interval} interval` : "Interval", color: "var(--violet)", shape: "band" },
+            ]}
+          />
+        </div>
+        <div className="mt-3">
+          {sales.data ? (
+            <HistoryForecastChart sales={sales.data.daily} forecast={fc} />
+          ) : sales.loading ? (
+            <div className="skeleton h-[300px] animate-pulse rounded-[16px]" />
+          ) : (
+            <Empty error title="Sales history unavailable" detail={sales.error} />
+          )}
+        </div>
+        {sales.data && <SalesFacts days={sales.data.daily} />}
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-[22px]">
+        <Card id="drivers" title="What drives this forecast">
+          {explain.data ? (
+            <div className="mt-4 flex flex-1 flex-col gap-5">
+              <p className="text-[13.5px] text-pretty text-text-2">
+                The model expects{" "}
+                <strong className="tnum font-medium text-text">{explain.data.model_units_per_day.toFixed(1)} units/day</strong> against a
+                seasonal-naive baseline of{" "}
+                <strong className="tnum font-medium text-text">{explain.data.baseline_units_per_day.toFixed(1)}</strong>. Each bar is how
+                much one group of features moves the forecast.
+              </p>
+              <DriverBars drivers={explain.data.drivers} />
+              {explain.data.note && <p className="text-[12.5px] text-text-3">{explain.data.note}</p>}
+            </div>
+          ) : explain.loading ? (
+            <RowsSkeleton rows={5} height={22} />
+          ) : (
+            <Empty error title="No explanation available" detail={explain.error} />
+          )}
+        </Card>
+
+        <Card
+          id="policy"
+          title="Service level trade-off"
+          aside={
+            <Segmented
+              label="Service level"
+              value={level}
+              onChange={setLevel}
+              options={[
+                { value: "class", label: "Class" },
+                { value: "0.9", label: "90%" },
+                { value: "0.95", label: "95%" },
+                { value: "0.98", label: "98%" },
+                { value: "0.99", label: "99%" },
+              ]}
+            />
+          }
+        >
+          {policy.data ? (
+            <div className="mt-3 flex flex-1 flex-col gap-3">
+              <TradeoffChart points={policy.data.tradeoff} current={policy.data.decision.service_level} />
+              <p className="text-[13px] text-pretty text-text-2">{policy.data.decision.rationale}</p>
+              <p className="tnum text-[12.5px] text-text-3">
+                Demand {policy.data.inputs.daily_mean.toFixed(1)}±{policy.data.inputs.daily_sigma.toFixed(1)}/day · lead time{" "}
+                {policy.data.inputs.lead_time_mean.toFixed(1)}±{policy.data.inputs.lead_time_std.toFixed(1)} days · safety stock costs{" "}
+                {fmtMoney(policy.data.decision.annual_holding_cost_of_ss)}/yr to hold
+              </p>
+            </div>
+          ) : policy.loading ? (
+            <div className="skeleton mt-4 h-[190px] animate-pulse rounded-[16px]" />
+          ) : (
+            <Empty error title="Policy unavailable" detail={policy.error} />
+          )}
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-[22px]">
+        <StressCard store={store} sku={sku} />
+        <PromoCard store={store} sku={sku} />
+      </div>
+
+      <Card id="network" title={`${sku} across stores`}>
+        {network.data ? (
+          <div className="mt-3 flex flex-col gap-3">
+            <DataTable
+              caption={`${sku} demand and safety stock at each store`}
+              rows={network.data.stores}
+              rowKey={(r) => r.store_id}
+              rowHref={(r) => skuHref(r.store_id, sku)}
+              initialSort={{ key: "mean", dir: "desc" }}
+              columns={[
+                { key: "store", label: "Store", render: (r) => (r.store_id === store ? `${r.store_id} (this store)` : r.store_id), sort: (r) => r.store_id },
+                { key: "mean", label: "Mean demand / day", align: "r", render: (r) => r.daily_mean.toFixed(1), sort: (r) => r.daily_mean },
+                {
+                  key: "sigma",
+                  label: "Std dev / day",
+                  align: "r",
+                  render: (r) => ((r as { daily_sigma?: number }).daily_sigma ?? 0).toFixed(1),
+                  sort: (r) => (r as { daily_sigma?: number }).daily_sigma ?? 0,
+                },
+                { key: "ss", label: "Safety stock, store-direct", align: "r", render: (r) => fmtInt(r.store_direct_ss), sort: (r) => r.store_direct_ss },
+                { key: "leg", label: "Safety stock with a DC", align: "r", render: (r) => fmtInt(r.store_leg_ss), sort: (r) => r.store_leg_ss },
+              ]}
+            />
+            <p className="rounded-[14px] bg-card-2 px-4 py-3 text-[13px] text-pretty text-text-2">
+              <span className="font-medium text-text">DC pooling: </span>
+              {network.data.verdict}.
+            </p>
+          </div>
+        ) : network.loading ? (
+          <RowsSkeleton rows={4} height={44} />
+        ) : (
+          <Empty error title="Network view unavailable" detail={network.error} />
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-[22px]">
+        <Card id="anomalies" title="Demand anomalies" onRefresh={anomalies.reload}>
+          {anomalies.data ? (
+            anomalies.data.anomalies.length ? (
+              <ul className="mt-3 flex flex-col gap-2">
+                {anomalies.data.anomalies.slice(0, 6).map((a) => (
+                  <li key={a.date} className="flex items-center gap-3 rounded-[14px] bg-card-2 px-3 py-2.5">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-soft text-amber">
+                      <WaveSine size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-medium text-text">
+                        {fmtDay(isoDay(a.date))}: {fmtInt(a.units_sold)} sold vs {a.baseline.toFixed(1)} expected
+                      </span>
+                      <span className="block truncate text-[12px] text-text-2">{a.explained_by ? `Explained by ${a.explained_by}` : "No known cause"}</span>
+                    </span>
+                    <span className="tnum text-[12px] text-text-3">{a.score.toFixed(1)}σ</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty title="No anomalies" detail="Sales for this series stayed inside the expected range." />
+            )
+          ) : anomalies.loading ? (
+            <RowsSkeleton rows={3} height={54} />
+          ) : (
+            <Empty error title="Anomaly scan unavailable" detail={anomalies.error} />
+          )}
+        </Card>
+
+        <Card id="decisions" title="Decisions on this SKU" onRefresh={proposals.reload}>
+          {proposals.data ? (
+            proposals.data.items.length ? (
+              <ul className="mt-3 flex flex-col gap-2">
+                {proposals.data.items.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 rounded-[14px] bg-card-2 px-3 py-2.5">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-blue-soft text-blue">
+                      <ClipboardText size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="tnum block text-[13.5px] font-medium text-text">
+                        {fmtInt(p.final_qty ?? p.recommended_qty ?? 0)} units
+                        {p.final_qty != null && p.recommended_qty != null && p.final_qty !== p.recommended_qty && (
+                          <span className="font-normal text-text-3"> (recommended {fmtInt(p.recommended_qty)})</span>
+                        )}
+                      </span>
+                      <span className="block truncate text-[12px] text-text-2">
+                        {p.id} · {fmtStamp(new Date(p.created_at * 1000))}
+                        {p.proposed_by ? ` · by ${p.proposed_by}` : ""}
+                      </span>
+                    </span>
+                    <Pill tone={statusTone(p.status)}>{titleCase(p.status)}</Pill>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty
+                title="No decisions yet"
+                detail={d?.should_order ? "Propose the suggested order; a second person approves it." : "No order is recommended for this SKU right now."}
+              />
+            )
+          ) : proposals.loading ? (
+            <RowsSkeleton rows={3} height={54} />
+          ) : (
+            <Empty error title="Decision ledger unavailable" detail={proposals.error} />
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function SalesFacts({ days }: { days: { units_sold: number; stockout: boolean; on_promo: boolean }[] }) {
+  const open = days.filter((d) => !d.stockout);
+  const mean = open.length ? open.reduce((s, d) => s + d.units_sold, 0) / open.length : 0;
+  const stockouts = days.length - open.length;
+  const promos = days.filter((d) => d.on_promo).length;
+  const total = days.reduce((s, d) => s + d.units_sold, 0);
+  return (
+    <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 sm:grid-cols-4">
+      {[
+        ["Units sold", fmtInt(total)],
+        ["Mean per open day", mean.toFixed(1)],
+        ["Stockout days", `${stockouts} of ${days.length}`],
+        ["Promotion days", String(promos)],
+      ].map(([k, v]) => (
+        <div key={k}>
+          <dt className="text-[12.5px] text-text-3">{k}</dt>
+          <dd className="tnum mt-0.5 text-[16px] font-medium text-text">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ProposeButton({ store, sku, onDone }: { store: string; sku: string; onDone: () => void }) {
+  const [state, setState] = useState<{ phase: "idle" | "busy" | "done" | "error"; msg?: string }>({ phase: "idle" });
+  if (state.phase === "done")
+    return (
+      <span className="inline-flex h-10 items-center gap-2 rounded-full bg-green-soft px-4 text-[13.5px] font-medium text-green">
+        <CheckCircle size={17} />
+        Proposed {state.msg}
+      </span>
+    );
+  return (
+    <span className="flex items-center gap-2">
+      {state.phase === "error" && (
+        <span className="inline-flex max-w-[280px] items-center gap-1.5 text-[12.5px] text-red" role="alert">
+          <WarningCircle size={15} className="shrink-0" />
+          <span className="truncate">{state.msg}</span>
+        </span>
+      )}
+      <button
+        type="button"
+        disabled={state.phase === "busy"}
+        onClick={async () => {
+          setState({ phase: "busy" });
+          try {
+            const p = await proposeOrder(store, sku);
+            setState({ phase: "done", msg: p.id });
+            onDone();
+          } catch (e) {
+            setState({ phase: "error", msg: (e as Error).message });
+          }
+        }}
+        className="inline-flex h-10 items-center gap-2 rounded-full bg-blue px-4 text-[13.5px] font-medium text-white transition-[filter,transform] duration-150
+          hover:brightness-110 active:scale-[0.98] disabled:opacity-70"
+      >
+        {state.phase === "busy" ? <Spinner size={17} className="animate-spin" /> : <ClipboardText size={17} />}
+        Propose this order
+      </button>
+    </span>
+  );
+}
+
+function StressCard({ store, sku }: { store: string; sku: string }) {
+  const [delay, setDelay] = useState(3);
+  const [shock, setShock] = useState(20);
+  const scenario = useDebounced({ lead_time_delay_days: delay, demand_shock_pct: shock });
+  const stress = useLoad((s) => fetchStress(store, sku, scenario, s), [store, sku, scenario.lead_time_delay_days, scenario.demand_shock_pct]);
+  const r = stress.data;
+  type Side = NonNullable<typeof r>["disrupted"];
+  const rows: [string, (x: Side) => number, (v: number) => string, boolean][] = [
+    ["Stockout probability", (x) => x.prob_stockout_in_horizon, (v) => fmtPct(v, 0), true],
+    ["Expected stockout days", (x) => x.expected_stockout_days, (v) => v.toFixed(1), true],
+    ["Fill rate", (x) => x.fill_rate, (v) => fmtPct(v, 1), false],
+    ["Expected lost units", (x) => x.expected_lost_units, fmtInt, true],
+    ["Ending stock (median)", (x) => x.ending_on_hand_p50, fmtInt, false],
+  ];
+  return (
+    <Card id="stress" title="Supply risk simulator">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Slider label="Supplier delay" value={delay} min={0} max={21} step={1} format={(v) => `+${v} days`} onChange={setDelay} />
+        <Slider label="Demand shock" value={shock} min={-50} max={150} step={5} format={(v) => `${v > 0 ? "+" : ""}${v}%`} onChange={setShock} />
+      </div>
+      {r ? (
+        <div className={`mt-4 transition-opacity duration-150 ${stress.loading ? "opacity-60" : ""}`}>
+          <table className="w-full text-[13.5px]">
+            <caption className="sr-only">Baseline against the disrupted scenario</caption>
+            <thead>
+              <tr className="text-[12px] text-text-3">
+                <th className="pb-2 text-left font-normal" />
+                <th className="pb-2 text-right font-normal">Today</th>
+                <th className="pb-2 text-right font-normal">With disruption</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([label, get, fmt, worseUp]) => {
+                const a = fmt(get(r.baseline));
+                const b = fmt(get(r.disrupted));
+                const worse = (get(r.disrupted) - get(r.baseline)) * (worseUp ? 1 : -1);
+                const color = a === b ? "var(--text)" : worse > 0 ? "var(--red)" : "var(--green)";
+                return (
+                  <tr key={label} className="border-t border-line">
+                    <td className="py-2 text-text-2">{label}</td>
+                    <td className="tnum py-2 text-right text-text">{a}</td>
+                    <td className="tnum py-2 text-right font-medium" style={{ color }}>
+                      {b}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="mt-3 rounded-[14px] bg-card-2 px-4 py-3 text-[13px] text-pretty text-text-2">
+            Risk moves <strong className="tnum font-medium text-text">{r.stockout_risk_change_pts > 0 ? "+" : ""}{r.stockout_risk_change_pts.toFixed(1)} pts</strong>.
+            To hold service under this scenario, order{" "}
+            <strong className="tnum font-medium text-text">{fmtInt(r.recommended_order_now)} units</strong> now.{" "}
+            <span className="text-text-3">
+              {fmtInt(r.baseline.n_paths)} simulated paths over {r.baseline.horizon_days} days.
+            </span>
+          </p>
+        </div>
+      ) : stress.loading ? (
+        <RowsSkeleton rows={5} height={30} />
+      ) : (
+        <Empty error title="Simulation unavailable" detail={stress.error} />
+      )}
+    </Card>
+  );
+}
+
+function PromoCard({ store, sku }: { store: string; sku: string }) {
+  const [days, setDays] = useState(7);
+  const debounced = useDebounced(days);
+  const w = useLoad((s) => fetchWhatIf(store, sku, debounced, s), [store, sku, debounced]);
+  const r = w.data;
+  const max = r ? Math.max(r.baseline_units, r.promo_units, 1) : 1;
+  return (
+    <Card id="promo" title="Promotion what-if">
+      <div className="mt-4">
+        <Slider label="Promotion length" value={days} min={1} max={14} step={1} format={(v) => `${v} day${v === 1 ? "" : "s"}`} onChange={setDays} />
+      </div>
+      {r ? (
+        <div className={`mt-5 flex flex-1 flex-col gap-4 transition-opacity duration-150 ${w.loading ? "opacity-60" : ""}`}>
+          {[
+            ["Without promotion", r.baseline_units, "var(--blue)"],
+            ["With promotion", r.promo_units, "var(--violet)"],
+          ].map(([label, v, c]) => (
+            <div key={label as string}>
+              <div className="flex justify-between text-[13px]">
+                <span className="text-text-2">{label}</span>
+                <span className="tnum font-medium text-text">{fmtInt(v as number)} units</span>
+              </div>
+              <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-card-2">
+                <div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${((v as number) / max) * 100}%`, background: c as string }} />
+              </div>
+            </div>
+          ))}
+          <dl className="mt-auto grid grid-cols-3 gap-3 border-t border-line pt-4">
+            <div>
+              <dt className="text-[12.5px] text-text-3">Uplift</dt>
+              <dd className="tnum mt-0.5 text-[17px] font-medium text-green">
+                {r.uplift_pct > 0 ? "+" : ""}
+                {r.uplift_pct.toFixed(1)}%
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[12.5px] text-text-3">Dip afterwards</dt>
+              <dd className="tnum mt-0.5 text-[17px] font-medium text-amber">−{fmtInt(Math.abs(r.post_promo_dip_units))}</dd>
+            </div>
+            <div>
+              <dt className="text-[12.5px] text-text-3">Net extra units</dt>
+              <dd className="tnum mt-0.5 text-[17px] font-medium text-text">{fmtInt(r.net_incremental_units)}</dd>
+            </div>
+          </dl>
+          <p className="text-[12.5px] text-text-3">
+            Starting {fmtDay(isoDay(r.start_date))}, for {r.days} days. Counterfactual from the champion model with the promotion flag on.
+          </p>
+        </div>
+      ) : w.loading ? (
+        <RowsSkeleton rows={3} height={30} />
+      ) : (
+        <Empty error title="What-if unavailable" detail={w.error} />
+      )}
+    </Card>
+  );
+}

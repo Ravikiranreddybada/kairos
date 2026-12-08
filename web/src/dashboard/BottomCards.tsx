@@ -13,7 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import type { Anomaly, ModelHealth, Proposal, Worklist } from "../api";
-import { hrefFor, showSection } from "../shell/router";
+import { askHref, hrefFor, skuHref } from "../shell/router";
 import type { Load } from "../shell/useLoad";
 import { Card, Empty, RowsSkeleton } from "./Card";
 import { fmtDay, fmtInt, fmtMoney, fmtPct, fmtStamp, isoDay } from "./format";
@@ -51,6 +51,7 @@ interface Activity {
   title: string;
   sub: string;
   when?: string;
+  href: string;
 }
 
 function activities(model?: ChampionModel, anomalies?: Anomaly[], proposals?: Proposal[], store?: string): Activity[] {
@@ -65,6 +66,7 @@ function activities(model?: ChampionModel, anomalies?: Anomaly[], proposals?: Pr
       title: verb,
       sub: `${p.sku_id}${qty != null ? ` · ${fmtInt(qty)} units` : ""}`,
       when: fmtStamp(new Date((p.decided_at ?? p.created_at) * 1000)),
+      href: skuHref(p.store_id, p.sku_id),
     });
     if (out.length >= 2) break;
   }
@@ -78,6 +80,7 @@ function activities(model?: ChampionModel, anomalies?: Anomaly[], proposals?: Pr
       title: "Champion promoted",
       sub: `${modelName(model.spec?.regular)}, ${passed} of ${model.gates?.length ?? 0} gates passed`,
       when: d ? fmtStamp(d) : undefined,
+      href: hrefFor("forecasts", { focus: "gates" }),
     });
   }
   const spike = [...(anomalies ?? [])].sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -89,6 +92,7 @@ function activities(model?: ChampionModel, anomalies?: Anomaly[], proposals?: Pr
       title: "Demand spike logged",
       sub: `${spike.sku_id}: ${fmtInt(spike.units_sold)} sold vs ${fmtInt(spike.baseline)} expected`,
       when: fmtDay(isoDay(spike.date)),
+      href: skuHref(spike.store_id, spike.sku_id),
     });
   }
   if (model?.data?.end) {
@@ -99,10 +103,11 @@ function activities(model?: ChampionModel, anomalies?: Anomaly[], proposals?: Pr
       title: "Sales history loaded",
       sub: `${fmtInt(model.data.rows ?? 0)} rows through ${fmtDay(isoDay(model.data.end))}`,
       when: fmtDay(isoDay(model.data.end)),
+      href: hrefFor("forecasts"),
     });
   }
   if (proposals && proposals.length === 0) {
-    out.push({ key: "ledger", icon: Scales, tone: "blue", title: "Decision ledger", sub: `No order proposals yet at ${store}` });
+    out.push({ key: "ledger", icon: Scales, tone: "blue", title: "Decision ledger", sub: `No order proposals yet at ${store}`, href: hrefFor("decisions") });
   }
   return out.slice(0, 4);
 }
@@ -124,6 +129,8 @@ export function ActivityCard({
     <Card
       id="activity"
       title="Recent Activities"
+      href={hrefFor("decisions")}
+      hrefLabel="Ledger"
       onRefresh={() => {
         model.reload();
         anomalies.reload();
@@ -137,13 +144,15 @@ export function ActivityCard({
       ) : (
         <ul className="mt-[13px] flex flex-col gap-3">
           {rows.map((r) => (
-            <li key={r.key} className={`${rowBase} bg-card-2`}>
-              <IconDot icon={r.icon} tone={r.tone} strength={11} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[14.5px] leading-5 font-medium text-text">{r.title}</p>
-                <p className="tnum mt-0.5 truncate text-[12px] text-text-2">{r.sub}</p>
-              </div>
-              {r.when && <time className="tnum shrink-0 text-[12px] text-text-2">{r.when}</time>}
+            <li key={r.key}>
+              <a href={r.href} className={`${rowBase} bg-card-2 transition-[filter] duration-150 hover:brightness-[0.97]`}>
+                <IconDot icon={r.icon} tone={r.tone} strength={11} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14.5px] leading-5 font-medium text-text">{r.title}</span>
+                  <span className="tnum mt-0.5 block truncate text-[12px] text-text-2">{r.sub}</span>
+                </span>
+                {r.when && <time className="tnum shrink-0 text-[12px] text-text-2">{r.when}</time>}
+              </a>
             </li>
           ))}
         </ul>
@@ -160,7 +169,7 @@ interface Alert {
   tone: Tone;
   title: string;
   sub: string;
-  go: () => void;
+  href: string;
 }
 
 export function AlertsCard({
@@ -184,7 +193,7 @@ export function AlertsCard({
       tone: "red",
       title: "Stockout risk",
       sub: risky ? `${risky} SKUs above 50% stockout risk` : "No SKU above 50% stockout risk",
-      go: () => showSection("reorders"),
+      href: hrefFor("inventory", { view: "risk" }),
     });
     alerts.push({
       key: "covered",
@@ -192,19 +201,21 @@ export function AlertsCard({
       tone: "green",
       title: "Covered SKUs",
       sub: `${w.skus_checked - w.to_order} of ${w.skus_checked} above reorder point`,
-      go: () => showSection("reorders"),
+      href: hrefFor("inventory", { view: "healthy" }),
     });
   }
   const a = anomalies.data?.anomalies;
   if (a) {
-    const unexplained = a.filter((x) => !x.explained_by).length;
+    const unexplainedRows = a.filter((x) => !x.explained_by);
+    const unexplained = unexplainedRows.length;
+    const latest = [...unexplainedRows].sort((p, q) => q.date.localeCompare(p.date))[0];
     alerts.push({
       key: "spikes",
       icon: Warning,
       tone: "amber",
       title: "Unexplained demand spikes",
       sub: `${unexplained} at ${store} with no known cause`,
-      go: () => (window.location.hash = hrefFor("copilot")),
+      href: latest ? skuHref(latest.store_id, latest.sku_id) : askHref(`Which demand spikes at ${store} have no known cause?`),
     });
   }
   const h = health.data;
@@ -215,7 +226,7 @@ export function AlertsCard({
       tone: "blue",
       title: "Forecast drift",
       sub: `${h.series_drifting} of ${h.series_checked} series drifting (${fmtPct(h.series_drifting / Math.max(1, h.series_checked), 0)})`,
-      go: () => showSection("coverage"),
+      href: hrefFor("forecasts", { focus: "drift" }),
     });
   }
   const loading = (worklist.loading && !w) || (anomalies.loading && !a) || (health.loading && !h);
@@ -224,6 +235,7 @@ export function AlertsCard({
     <Card
       id="alerts"
       title="Alerts & Notifications"
+      ask={`Which SKUs at ${store} carry the most stockout risk?`}
       onRefresh={() => {
         worklist.reload();
         anomalies.reload();
@@ -238,9 +250,8 @@ export function AlertsCard({
         <ul className="mt-[13px] flex flex-col gap-3">
           {alerts.map((al) => (
             <li key={al.key}>
-              <button
-                type="button"
-                onClick={al.go}
+              <a
+                href={al.href}
                 className={`${rowBase} group w-full text-left transition-[filter] duration-150 hover:brightness-[0.985]`}
                 style={{
                   background: `linear-gradient(90deg, color-mix(in srgb, ${C[al.tone]} 6%, var(--card)), color-mix(in srgb, ${C[al.tone]} 3%, var(--card)))`,
@@ -252,7 +263,7 @@ export function AlertsCard({
                   <span className="tnum mt-0.5 block truncate text-[12px] text-text-2">{al.sub}</span>
                 </span>
                 <CaretRight size={20} className="shrink-0 text-text transition-transform duration-150 group-hover:translate-x-0.5" />
-              </button>
+              </a>
             </li>
           ))}
         </ul>
@@ -263,7 +274,7 @@ export function AlertsCard({
 
 // ------------------------------------------------------------ reorders
 
-export function ReorderCard({ worklist }: { worklist: Load<Worklist> }) {
+export function ReorderCard({ worklist, store }: { worklist: Load<Worklist>; store: string }) {
   const w = worklist.data;
   const picks = (w?.items ?? []).filter((i) => i.should_order).slice(0, 3);
   let body: ReactNode;
@@ -274,7 +285,11 @@ export function ReorderCard({ worklist }: { worklist: Load<Worklist> }) {
     body = (
       <ul className="mt-[13px] flex flex-col gap-3">
         {picks.map((i) => (
-          <li key={i.sku_id} className="flex min-h-[83px] items-center gap-3.5 rounded-[18px] bg-card-2 py-[5px] pr-4 pl-[5px] shadow-[var(--shadow-row)]">
+          <li key={i.sku_id}>
+            <a
+              href={skuHref(store, i.sku_id)}
+              className="flex min-h-[83px] items-center gap-3.5 rounded-[18px] bg-card-2 py-[5px] pr-4 pl-[5px] shadow-[var(--shadow-row)] transition-[filter] duration-150 hover:brightness-[0.97]"
+            >
             <span
               className="grid size-[73px] shrink-0 place-content-center rounded-[14px] bg-card text-center"
               aria-hidden="true"
@@ -292,12 +307,20 @@ export function ReorderCard({ worklist }: { worklist: Load<Worklist> }) {
               <p className="tnum text-[18px] font-medium text-text">{fmtMoney(i.order_value)}</p>
               <p className="tnum mt-1 text-[12px] text-text-2">{fmtInt(i.order_qty)} units</p>
             </div>
+            </a>
           </li>
         ))}
       </ul>
     );
   return (
-    <Card id="reorders" title="Top Reorder Recommendations" onRefresh={worklist.reload}>
+    <Card
+      id="reorders"
+      title="Top Reorder Recommendations"
+      onRefresh={worklist.reload}
+      href={hrefFor("inventory", { view: "order" })}
+      hrefLabel="All"
+      ask={`Should we reorder ${picks[0]?.sku_id ?? "SKU011"} at ${store}?`}
+    >
       {body}
     </Card>
   );

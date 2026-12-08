@@ -1,5 +1,6 @@
 import { Package, Receipt, Warning, type Icon } from "@phosphor-icons/react";
 import type { Worklist } from "../api";
+import { hrefFor } from "../shell/router";
 import type { Load } from "../shell/useLoad";
 import { fmtInt, fmtMoney } from "./format";
 
@@ -19,13 +20,16 @@ interface KpiProps {
   sub: string;
   icon: Icon;
   tone: Tone;
+  href: string;
 }
 
-function Kpi({ label, value, note, sub, icon: I, tone }: KpiProps) {
+function Kpi({ label, value, note, sub, icon: I, tone, href }: KpiProps) {
   const t = TINT[tone];
   return (
-    <article
-      className="relative min-w-0 overflow-hidden rounded-card bg-card px-4 pt-[18px] pb-4 lg:px-[15px] lg:pt-[22px] lg:pb-[18px] shadow-[var(--shadow-card)] lg:h-[136px]"
+    <a
+      href={href}
+      aria-label={`${label}: open the details`}
+      className="group relative block min-w-0 overflow-hidden rounded-card bg-card transition-[transform,box-shadow] duration-150 hover:shadow-[var(--shadow-float)] active:scale-[0.99] px-4 pt-[18px] pb-4 lg:px-[15px] lg:pt-[22px] lg:pb-[18px] shadow-[var(--shadow-card)] lg:h-[136px]"
       style={{
         backgroundImage: `radial-gradient(circle at 82% 100%,
           color-mix(in srgb, ${t} 9%, transparent) 0 32px,
@@ -59,8 +63,8 @@ function Kpi({ label, value, note, sub, icon: I, tone }: KpiProps) {
           </span>
         )}
       </p>
-      <p className="mt-1.5 text-[13.5px] text-text-2 lg:mt-[10px]">{sub}</p>
-    </article>
+      <p className="mt-1.5 text-[13.5px] text-text-2 transition-colors duration-150 group-hover:text-blue lg:mt-[10px]">{sub}</p>
+    </a>
   );
 }
 
@@ -82,6 +86,7 @@ export function Kpis({ worklist, store }: { worklist: Load<Worklist>; store: str
         sub={failed ? "Worklist unavailable" : `Store ${store} worklist`}
         icon={Package}
         tone="blue"
+        href={hrefFor("inventory", { view: "all" })}
       />
       <Kpi
         label="Order value due"
@@ -90,6 +95,7 @@ export function Kpis({ worklist, store }: { worklist: Load<Worklist>; store: str
         sub={failed ? "Worklist unavailable" : "Suggested orders, at cost"}
         icon={Receipt}
         tone="violet"
+        href={hrefFor("inventory", { view: "order" })}
       />
       <Kpi
         label="Below reorder point"
@@ -98,6 +104,7 @@ export function Kpis({ worklist, store }: { worklist: Load<Worklist>; store: str
         sub={failed ? "Worklist unavailable" : "Of SKUs tracked"}
         icon={Warning}
         tone="cyan"
+        href={hrefFor("inventory", { view: "order" })}
       />
     </>
   );

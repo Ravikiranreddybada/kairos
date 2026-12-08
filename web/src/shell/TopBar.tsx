@@ -4,11 +4,11 @@ import { fmtInt, isoDay, fmtDay } from "../dashboard/format";
 import { modelName, runDate, type ChampionModel } from "../dashboard/model";
 import { LogoMark } from "./Logo";
 import { menuItem, Popover } from "./Popover";
-import { hrefFor, showSection, type Route } from "./router";
+import { hrefFor, type Page } from "./router";
 import type { Theme } from "./theme";
 
 interface Props {
-  route: Route;
+  page: Page;
   store: string;
   stores: string[];
   onStore: (s: string) => void;
@@ -18,26 +18,27 @@ interface Props {
   onTheme: (t: Theme) => void;
 }
 
-// Tabs that are cards on the overview jump to that card; Copilot is its own page.
-const TABS: { label: string; route?: Route; section?: string }[] = [
+// Each tab is its own page. A SKU page belongs under Inventory.
+const TABS: { label: string; route: Exclude<Page, "sku"> }[] = [
   { label: "Overview", route: "overview" },
-  { label: "Forecasts", section: "demand" },
-  { label: "Inventory", section: "reorders" },
-  { label: "Decisions", section: "activity" },
+  { label: "Forecasts", route: "forecasts" },
+  { label: "Inventory", route: "inventory" },
+  { label: "Decisions", route: "decisions" },
   { label: "Copilot", route: "copilot" },
 ];
+const tabOf = (p: Page) => (p === "sku" ? "inventory" : p);
 
 const roundBtn =
   "grid size-11 place-items-center rounded-full bg-chip text-text " +
   "transition-[background-color,transform] duration-150 hover:bg-line active:scale-[0.96]";
 
-export function TopBar({ route, store, stores, onStore, model, alerting, theme, onTheme }: Props) {
+export function TopBar({ page, store, stores, onStore, model, alerting, theme, onTheme }: Props) {
   const storeList = stores.length ? stores : [store];
   // On small screens the tab strip scrolls; keep the current page's tab in view.
   const strip = useRef<HTMLElement>(null);
   useEffect(() => {
     strip.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [route]);
+  }, [page]);
 
   return (
     <header className="relative">
@@ -55,7 +56,7 @@ export function TopBar({ route, store, stores, onStore, model, alerting, theme, 
         {/* tabs (desktop) */}
         <nav aria-label="Sections" className="hidden min-w-0 items-stretch lg:flex">
           {TABS.map((t) => {
-            const active = t.route === route;
+            const active = t.route === tabOf(page);
             if (active) {
               // Only a page that can be closed shows a close control; Overview is home and has none.
               const closable = t.route !== "overview";
@@ -64,7 +65,7 @@ export function TopBar({ route, store, stores, onStore, model, alerting, theme, 
                   key={t.label}
                   className={`tab-active relative mt-3 flex items-center gap-4 rounded-t-[24px] bg-frame pb-3 pl-8 ${closable ? "pr-6" : "pr-8"}`}
                 >
-                  <a href={hrefFor(t.route!)} aria-current="page" className="text-[15.5px] font-medium whitespace-nowrap text-text">
+                  <a href={hrefFor(t.route)} aria-current="page" className="text-[15.5px] font-medium whitespace-nowrap text-text">
                     {t.label}
                   </a>
                   {closable && (
@@ -77,14 +78,10 @@ export function TopBar({ route, store, stores, onStore, model, alerting, theme, 
             }
             const cls =
               "flex items-center px-[27px] text-[15.5px] whitespace-nowrap text-text-2 transition-colors duration-150 hover:text-text";
-            return t.route ? (
+            return (
               <a key={t.label} href={hrefFor(t.route)} className={cls}>
                 {t.label}
               </a>
-            ) : (
-              <button key={t.label} type="button" className={cls} onClick={() => showSection(t.section!)}>
-                {t.label}
-              </button>
             );
           })}
         </nav>
@@ -104,10 +101,10 @@ export function TopBar({ route, store, stores, onStore, model, alerting, theme, 
             {() => <ModelFacts model={model} />}
           </Popover>
 
-          <button type="button" className={`${roundBtn} relative`} aria-label="Alerts" onClick={() => showSection("alerts")}>
+          <a href={hrefFor("inventory", { view: "risk" })} className={`${roundBtn} relative`} aria-label={alerting ? "Alerts: SKUs at stockout risk" : "Alerts"}>
             <Bell size={22} />
             {alerting && <span className="absolute top-[10px] right-[12px] size-2 rounded-full bg-red ring-2 ring-chip" />}
-          </button>
+          </a>
 
           <Popover
             label={`Store ${store}. Change store`}
@@ -153,18 +150,14 @@ export function TopBar({ route, store, stores, onStore, model, alerting, theme, 
       {/* tabs (mobile and tablet): a scrolling strip under the bar */}
       <nav ref={strip} aria-label="Sections" className="no-scrollbar -mx-1 mt-3 flex gap-1 overflow-x-auto px-1 lg:hidden">
         {TABS.map((t) => {
-          const active = t.route === route;
+          const active = t.route === tabOf(page);
           const cls = `shrink-0 rounded-full px-4 py-2 text-[14px] whitespace-nowrap transition-colors duration-150 ${
             active ? "bg-card font-medium text-text" : "text-text-2 hover:text-text"
           }`;
-          return t.route ? (
+          return (
             <a key={t.label} href={hrefFor(t.route)} aria-current={active ? "page" : undefined} className={cls}>
               {t.label}
             </a>
-          ) : (
-            <button key={t.label} type="button" className={cls} onClick={() => showSection(t.section!)}>
-              {t.label}
-            </button>
           );
         })}
       </nav>

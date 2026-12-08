@@ -51,6 +51,8 @@ in the server; another ASGI server needs its own limit. Browser access is limite
 | GET | `/v1/decisions/lessons?store_id&sku_id` | Evidence-backed override lessons + value-add | ADR-0021 |
 | GET | `/v1/decisions/audit/verify` | Recompute the SHA-256 hash chain | `ok:false` + `broken_at_seq` on tampering |
 | GET | `/v1/anomalies?store_id&sku_id&limit&threshold` | Scored anomalies with explanations | |
+| GET | `/v1/sales/{store}/{sku}?days` | Recent daily sales (units, price, promo, stockout flag) for one series; the web UI draws it behind the forecast | 404 unknown series; `days` 7–730, default 90 |
+| GET | `/v1/catalog` | Store and SKU master data with each SKU's supplier terms (lead time, MOQ, on-time rate) | Read-only |
 | POST | `/v1/agent/chat` | Copilot turn | Rate-limit weight 5 |
 | POST | `/v1/agent/chat/stream` | SSE: `node` events then `result` (or `error`) | Same concurrency limit as chat (429); `X-Accel-Buffering: no` for nginx |
 | POST | `/v1/admin/train` | Start training in background (**admin key**) | 202; 403 planner key; 409 if already running |

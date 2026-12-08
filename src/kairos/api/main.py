@@ -577,6 +577,57 @@ async def model_health(
     return await on_query_pool(request, s.forecasts.model_health, top_k)
 
 
+@app.get("/v1/sales/{store_id}/{sku_id}", tags=["forecast"])
+async def sales_history(
+    request: Request,
+    store_id: StoreId,
+    sku_id: SkuId,
+    days: int = Query(90, ge=7, le=730),
+    s: System = Depends(read_system),
+) -> dict[str, Any]:
+    """Recent daily sales for one series (read-only): the actuals the web UI draws behind a forecast."""
+
+    def read() -> dict[str, Any]:
+        df = s.wh.sales(store_id.upper(), sku_id.upper())
+        if df.empty:
+            raise HTTPException(status_code=404, detail=f"no sales for {store_id}/{sku_id}")
+        df = df.tail(days)
+        rows = [
+            {
+                "date": d.date().isoformat(),
+                "units_sold": int(u),
+                "price": round(float(p), 2),
+                "on_promo": bool(pr),
+                "stockout": bool(so),
+            }
+            for d, u, p, pr, so in zip(
+                df["date"], df["units_sold"], df["price"], df["on_promo"], df["stockout"], strict=True
+            )
+        ]
+        return {"store_id": store_id.upper(), "sku_id": sku_id.upper(), "days": len(rows), "daily": rows}
+
+    return await on_query_pool(request, read)
+
+
+@app.get("/v1/catalog", tags=["forecast"])
+async def catalog(request: Request, s: System = Depends(read_system)) -> dict[str, Any]:
+    """Store and SKU master data with each SKU's supplier terms (read-only)."""
+
+    def read() -> dict[str, Any]:
+        skus = s.wh.query(
+            "SELECT k.sku_id, k.category, k.supplier_id, p.name AS supplier, k.base_price, k.unit_cost,"
+            " k.is_intermittent, p.lead_time_mean_days, p.lead_time_std_days, p.moq_units, p.on_time_rate"
+            " FROM dim_sku k LEFT JOIN dim_supplier p USING (supplier_id) ORDER BY k.sku_id"
+        )
+        stores = s.wh.query("SELECT store_id, region, size_factor FROM dim_store ORDER BY store_id")
+        return {
+            "skus": json.loads(skus.to_json(orient="records")),
+            "stores": json.loads(stores.to_json(orient="records")),
+        }
+
+    return await on_query_pool(request, read)
+
+
 @app.get("/v1/forecast/accuracy", tags=["forecast"])
 async def forecast_accuracy(
     request: Request, s: System = Depends(read_system)

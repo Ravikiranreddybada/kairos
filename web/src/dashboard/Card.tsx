@@ -1,7 +1,7 @@
-import { ArrowClockwise, ChatCircleText, DotsThreeVertical, WarningCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowUpRight, ChatCircleText, DotsThreeVertical, WarningCircle } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { menuItem, Popover } from "../shell/Popover";
-import { hrefFor } from "../shell/router";
+import { askHref, hrefFor } from "../shell/router";
 
 interface CardProps {
   id: string;
@@ -10,10 +10,15 @@ interface CardProps {
   /** right side of the header; defaults to the kebab menu when onRefresh is given */
   aside?: ReactNode;
   onRefresh?: () => void;
+  /** the page with the full story behind this card */
+  href?: string;
+  hrefLabel?: string;
+  /** what the menu's "Ask the copilot" item asks */
+  ask?: string;
   children: ReactNode;
 }
 
-export function Card({ id, title, className = "", aside, onRefresh, children }: CardProps) {
+export function Card({ id, title, className = "", aside, onRefresh, href, hrefLabel = "Open", ask, children }: CardProps) {
   return (
     <section
       id={id}
@@ -22,16 +27,33 @@ export function Card({ id, title, className = "", aside, onRefresh, children }: 
     >
       <header className="flex min-h-[31px] items-center gap-3">
         <h2 id={`${id}-title`} className="min-w-0 flex-1 text-[19px] text-balance lg:truncate leading-[26px] font-medium tracking-[-0.005em] text-text">
-          {title}
+          {href ? (
+            <a href={href} className="rounded-[6px] transition-colors duration-150 hover:text-blue">
+              {title}
+            </a>
+          ) : (
+            title
+          )}
         </h2>
-        {aside ?? (onRefresh && <CardMenu title={title} onRefresh={onRefresh} />)}
+        {aside}
+        {href && !aside && (
+          <a
+            href={href}
+            className="inline-flex h-[31px] shrink-0 items-center gap-1 rounded-full border border-line pr-2.5 pl-3 text-[12.5px] text-text-2
+              transition-[background-color,color] duration-150 hover:bg-card-2 hover:text-text"
+          >
+            {hrefLabel}
+            <ArrowUpRight size={13} />
+          </a>
+        )}
+        {!aside && onRefresh && <CardMenu title={title} onRefresh={onRefresh} href={href} ask={ask} />}
       </header>
       {children}
     </section>
   );
 }
 
-export function CardMenu({ title, onRefresh }: { title: string; onRefresh: () => void }) {
+export function CardMenu({ title, onRefresh, href, ask }: { title: string; onRefresh: () => void; href?: string; ask?: string }) {
   return (
     <Popover
       label={`${title} options`}
@@ -52,7 +74,13 @@ export function CardMenu({ title, onRefresh }: { title: string; onRefresh: () =>
             <ArrowClockwise size={16} className="text-text-2" />
             Refresh
           </button>
-          <a role="menuitem" href={hrefFor("copilot")} className={menuItem} onClick={close}>
+          {href && (
+            <a role="menuitem" href={href} className={menuItem} onClick={close}>
+              <ArrowUpRight size={16} className="text-text-2" />
+              Open details
+            </a>
+          )}
+          <a role="menuitem" href={ask ? askHref(ask) : hrefFor("copilot")} className={menuItem} onClick={close}>
             <ChatCircleText size={16} className="text-text-2" />
             Ask the copilot
           </a>

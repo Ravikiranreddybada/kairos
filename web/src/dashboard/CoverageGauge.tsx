@@ -1,4 +1,5 @@
 import type { ModelHealth } from "../api";
+import { hrefFor } from "../shell/router";
 import type { Load } from "../shell/useLoad";
 import { Card, Empty } from "./Card";
 import { fmtPct } from "./format";
@@ -58,7 +59,7 @@ export function CoverageGauge({ model, health }: { model: Load<ChampionModel>; h
   };
 
   return (
-    <Card id="coverage" title="Forecast Coverage" onRefresh={refresh} className="lg:h-[351px]">
+    <Card id="coverage" title="Forecast Coverage" onRefresh={refresh} href={hrefFor("forecasts")} hrefLabel="Model" ask="Is the forecast model drifting?" className="lg:h-[351px]">
       {cov == null ? (
         model.loading ? (
           <div className="skeleton mx-auto mt-8 h-[180px] w-full max-w-[388px] animate-pulse" aria-label="Loading" />
@@ -67,7 +68,7 @@ export function CoverageGauge({ model, health }: { model: Load<ChampionModel>; h
         )
       ) : (
         <>
-          <div className="relative mx-auto mt-4 w-full max-w-[388px]">
+          <a href={hrefFor("forecasts")} aria-label="Open forecast quality" className="relative mx-auto mt-4 block w-full max-w-[388px] transition-opacity duration-150 hover:opacity-85">
             <Arc value={cov} />
             <div className="absolute inset-x-0 bottom-[6px] text-center">
               <p className="tnum text-[38px] leading-none font-semibold tracking-[-0.02em] text-text">{fmtPct(cov)}</p>
@@ -75,18 +76,18 @@ export function CoverageGauge({ model, health }: { model: Load<ChampionModel>; h
                 Inside the {nominal != null ? fmtPct(nominal, 0) : "forecast"} band
               </p>
             </div>
-          </div>
+          </a>
           <dl className="mt-auto flex items-end justify-between gap-4 pt-4">
             <div>
               <dt className="text-[15px] text-text-2">Backtest WAPE</dt>
               <dd className="tnum mt-1.5 text-[18px] font-medium text-text">{wape != null ? fmtPct(wape) : "–"}</dd>
             </div>
-            <div>
-              <dt className="text-[15px] text-text-2">Series drifting</dt>
+            <a href={hrefFor("forecasts", { focus: "drift" })} className="group text-right">
+              <dt className="text-[15px] text-text-2 transition-colors duration-150 group-hover:text-blue">Series drifting</dt>
               <dd className="tnum mt-1.5 text-[18px] font-medium text-text">
                 {h ? `${h.series_drifting} of ${h.series_checked}` : health.loading ? "…" : "–"}
               </dd>
-            </div>
+            </a>
           </dl>
         </>
       )}

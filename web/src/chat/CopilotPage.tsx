@@ -214,11 +214,32 @@ function ConversationView({
 
 // --------------------------------------------------------------------------- page
 
-export function CopilotPage() {
+export function CopilotPage({ initialQuestion }: { initialQuestion?: string }) {
   const chat = useChat();
   const [historyOpen, setHistoryOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const conv = chat.current;
+
+  // #/copilot?q=... (from "Ask the copilot" on a page): start a fresh conversation with that question,
+  // once, then drop q from the address so a reload does not ask it again.
+  const pending = useRef<string | null>(initialQuestion?.trim() || null);
+  useEffect(() => {
+    if (!pending.current) return;
+    if (chat.current) {
+      chat.open(null);
+      return;
+    }
+    if (chat.busy) return;
+    // Deferred a tick: StrictMode's rehearsal unmount would otherwise abort the request it just started.
+    const t = window.setTimeout(() => {
+      const q = pending.current;
+      if (!q) return;
+      pending.current = null;
+      window.history.replaceState(null, "", "#/copilot");
+      void chat.send(q, { exact: true });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [chat.current, chat.busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const closeHistory = useCallback(() => {
     setHistoryOpen(false);

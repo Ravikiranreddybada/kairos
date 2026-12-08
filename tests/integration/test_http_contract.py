@@ -48,6 +48,8 @@ ROUTES = [
     ("POST", "/v1/admin/ingest/dry-run", "/v1/admin/ingest/dry-run", {}, 403),
     ("GET", "/v1/decisions/fva", "/v1/decisions/fva", None, 200),
     ("GET", "/v1/forecast/accuracy", "/v1/forecast/accuracy", None, 200),
+    ("GET", "/v1/sales/{store_id}/{sku_id}", "/v1/sales/S01/SKU002", None, 200),
+    ("GET", "/v1/catalog", "/v1/catalog", None, 200),
 ]
 
 

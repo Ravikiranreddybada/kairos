@@ -72,7 +72,9 @@ removed the usual tells. Keep them out:
 - **Shell** (`web/src/shell/`): top bar in a white pill (logo, tab strip where the active tab is a notched white tab
   that merges into the page, settings, alerts bell with a red dot when any SKU is above 50% stockout risk, store
   chip). Slim left rail: light/dark toggle, page icons with the active one as a filled blue square, help and sign-out
-  (disabled: sign-in lives in the proxy). Hash routes `#/` and `#/copilot`.
+  (disabled: sign-in lives in the proxy). Hash routes `#/`, `#/forecasts`, `#/inventory`, `#/decisions`,
+  `#/sku/{store}/{sku}` and `#/copilot`. Every card and row links to the page with its detail (`web/src/pages/`):
+  same cards, stat tiles, pills and segmented controls, no new colours.
 - **Overview** (`web/src/dashboard/`): store heading and worklist sentence, three KPI cards, the demand chart, the
   coverage gauge, then Recent Activities, Alerts & Notifications and Top Reorder Recommendations.
 - **Copilot** (`web/src/chat/`): a large rounded panel with a faint wash. Empty state: logo, two-line heading, one

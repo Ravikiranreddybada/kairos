@@ -53,7 +53,7 @@ export function Dashboard({ store, model, worklist }: Props) {
         <ActivityCard model={model} anomalies={anomalies} proposals={proposals} store={store} />
         <AlertsCard worklist={worklist} anomalies={anomalies} health={health} store={store} />
         <div className="md:col-span-2 lg:col-span-1 [&>section]:h-full">
-          <ReorderCard worklist={worklist} />
+          <ReorderCard worklist={worklist} store={store} />
         </div>
       </div>
     </div>

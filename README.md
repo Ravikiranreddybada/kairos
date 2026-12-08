@@ -7,6 +7,10 @@ inventory policy → a grounded AI copilot that planners can trust.
 > → *Reorder point 432, safety stock 153, inventory position 371 → order 520 units. Stockout probability 16%.*
 > Every number traced to a tool call, a model run id and a data fingerprint.
 
+**Live demo:** [kairos-web-mu.vercel.app](https://kairos-web-mu.vercel.app), with the API on Render's free tier.
+The first request after it has been idle can take about a minute while the API wakes up.
+See [deployment](docs/07-runbooks/deployment.md#live-demo-deployed-2026-12-08-from-the-cli).
+
 ```mermaid
 flowchart LR
   data[(Sales · inventory · suppliers)] --> dq{Contracts} --> seg[ADI/CV² segments] --> bt[Backtest 5 models] --> cal[Conformal intervals] --> rec[Reconcile hierarchy] --> gate{Gates + DM test} --> fc[(Forecasts)]

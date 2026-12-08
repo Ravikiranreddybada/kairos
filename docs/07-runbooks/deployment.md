@@ -34,6 +34,17 @@ and `KAIROS_ALLOW_FAKE_LLM=true` lets it serve without an Anthropic key. The web
 `KAIROS_WEB_API_KEY`, which must be one of the API's `KAIROS_API_KEYS`. Set the API's
 `KAIROS_CORS_ORIGINS` to `["https://<vercel-domain>"]`.
 
+### Live demo (deployed 2026-12-08 from the CLI)
+
+| Part | Where | How to redeploy |
+|---|---|---|
+| Web UI | https://kairos-web-mu.vercel.app (Vercel project `kairos-web`) | `cd web && vercel deploy --prod` |
+| API | https://kairos-api-s6nz.onrender.com (Render service `kairos-api`, branch `main`) | `render deploys create srv-dbbhc0s9v7es73f8lhjg` |
+
+The Render CLI cannot set env vars; change them in the dashboard or with
+`PUT https://api.render.com/v1/services/<id>/env-vars/<KEY>`. Env changes take effect on the next deploy.
+The demo keys are not in the repo; the owner keeps them outside it.
+
 ## Release flow
 
 Pull requests run quality checks and build an image without pushing it. A push to

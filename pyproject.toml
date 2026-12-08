@@ -12,7 +12,7 @@ license = { text = "MIT" }
 dependencies = [
   "numpy>=2.0",
   "pandas>=2.2",
-  "scikit-learn>=1.5",
+  "scikit-learn>=1.9.1",
   "scipy>=1.11",
   "statsmodels>=0.14",
   "lightgbm>=4.3",

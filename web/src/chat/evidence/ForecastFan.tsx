@@ -37,10 +37,10 @@ export function ForecastFan({ f }: { f: Forecast }) {
     <figure>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-[13px]">
         <span>
-          <span className="num text-[20px] text-ink">{units(f.total_units)}</span>{" "}
-          <span className="text-[var(--on-canary-2)]">units over {f.horizon_days} days</span>
+          <span className="font-semibold tabular-nums text-[20px] text-text">{units(f.total_units)}</span>{" "}
+          <span className="text-text-3">units over {f.horizon_days} days</span>
         </span>
-        <span className="num text-[12px] text-ink" aria-live="polite">
+        <span className="tabular-nums text-[12px] text-text" aria-live="polite">
           {h ? `${day(h.date)}: ${units(h.yhat)} (${units(h.lo)} to ${units(h.hi)})` : `${f.interval} interval ${units(f.total_lo)} to ${units(f.total_hi)}`}
         </span>
       </div>
@@ -54,38 +54,38 @@ export function ForecastFan({ f }: { f: Forecast }) {
       >
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--canary-2)" strokeWidth={1} />
-            <text x={PAD.l - 6} y={y(t) + 3.5} textAnchor="end" className="num" fontSize={9.5} fill="var(--on-canary-2)">
+            <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
+            <text x={PAD.l - 6} y={y(t) + 3.5} textAnchor="end" className="tabular-nums" fontSize={9.5} fill="var(--text-3)">
               {t}
             </text>
           </g>
         ))}
-        <path d={band} fill="var(--ink-band)" />
-        <path d={line} fill="none" stroke="var(--ink)" strokeWidth={1.6} strokeLinejoin="round" />
+        <path d={band} fill="var(--chat-band)" />
+        <path d={line} fill="none" stroke="var(--blue)" strokeWidth={1.6} strokeLinejoin="round" />
         {weeks.map((i) => (
-          <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : "middle"} className="num" fontSize={9.5} fill="var(--on-canary-2)">
+          <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : "middle"} className="tabular-nums" fontSize={9.5} fill="var(--text-3)">
             {day(d[i].date)}
           </text>
         ))}
         {h && hover != null && (
           <g>
-            <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} stroke="var(--ink)" strokeWidth={1} />
-            <rect x={x(hover) - 3} y={y(h.yhat) - 3} width={6} height={6} fill="var(--ink)" />
+            <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} stroke="var(--line-2)" strokeWidth={1} />
+            <circle cx={x(hover)} cy={y(h.yhat)} r={3.5} fill="var(--card)" stroke="var(--blue)" strokeWidth={1.6} />
           </g>
         )}
       </svg>
-      <figcaption className="mt-1 flex flex-wrap gap-x-4 text-[12px] text-[var(--on-canary-2)]">
+      <figcaption className="mt-1 flex flex-wrap gap-x-4 text-[12px] text-text-3">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="inline-block h-[2px] w-4 bg-ink" /> point forecast
+          <span aria-hidden className="inline-block h-[2px] w-4 bg-blue" /> point forecast
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="inline-block h-2.5 w-4 bg-[var(--ink-band)]" /> {f.interval} interval
+          <span aria-hidden className="inline-block h-2.5 w-4 rounded-[3px] bg-[var(--chat-band)]" /> {f.interval} interval
         </span>
         <span>
-          model <span className="num text-ink">{f.model}</span>
+          model <span className="tabular-nums text-text">{f.model}</span>
         </span>
       </figcaption>
-      <table className="sr-only-table">
+      <table className="chat-sr-table">
         <caption>Daily forecast</caption>
         <thead>
           <tr>

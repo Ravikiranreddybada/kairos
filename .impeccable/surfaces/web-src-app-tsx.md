@@ -5,6 +5,9 @@ primary_target: "web/src/App.tsx"
 related_targets: []
 ---
 
+> **Superseded 2026-12-07.** The requisition-pad direction below was replaced by the UVentra-based console and SayHalo-based
+> chat. The current direction is in `DESIGN.md`; `.impeccable/design.json` and `.impeccable/review/` still describe the old pad.
+
 Scope: Kairos copilot chat, the first web surface (web/). Mode: Operate.
 Audience: store/category planner deciding weekly orders; secondary, interview reviewers.
 Task: ask a question, watch the graph work, read a grounded answer, inspect the evidence behind every figure.

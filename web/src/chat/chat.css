@@ -1,0 +1,231 @@
+/* Copilot page. Empty state after the SayHalo reference; conversation after the AI side-panel
+   reference. Colour tokens come from theme.css; the values below are local to the chat and have a
+   dark counterpart each, so nothing here is light-only. */
+
+.chat {
+  --chat-ink: #2b2c30; /* the dark tiles and the settings button */
+  --chat-ink-top: #45464b;
+  --chat-peach: #f4ece6;
+  --chat-bubble: #f1f2f4;
+  --chat-ring: rgb(46 144 230 / 0.22);
+  --chat-glass: rgb(255 255 255 / 0.62); /* round ghost buttons on the wash */
+  --chat-card: rgb(255 255 255 / 0.72); /* suggestion cards and the composer on the wash */
+  --chat-hi: rgb(255 255 255 / 0.9); /* the inner 1px highlight on glass surfaces */
+  --chat-edge: rgb(16 24 40 / 0.05);
+  --chat-drop: rgb(16 24 40 / 0.1);
+  --chat-ease: cubic-bezier(0.2, 0, 0, 1);
+  font-family: var(--font-ui);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="dark"] .chat {
+  --chat-ink: #2a2e35;
+  --chat-ink-top: #363b43;
+  --chat-peach: #1d1a1c;
+  --chat-bubble: #262a30;
+  --chat-ring: rgb(74 166 232 / 0.28);
+  --chat-glass: rgb(255 255 255 / 0.05);
+  --chat-card: rgb(24 27 31 / 0.78);
+  --chat-hi: rgb(255 255 255 / 0.06);
+  --chat-edge: rgb(255 255 255 / 0.06);
+  --chat-drop: rgb(0 0 0 / 0.4);
+}
+
+/* The frame: a soft pastel wash, lavender top-left, pink through the middle, peach low-left, lilac low-right. */
+.chat-frame {
+  background:
+    radial-gradient(60% 55% at 0% 0%, var(--halo-a) 0%, transparent 70%),
+    radial-gradient(55% 60% at 100% 100%, var(--halo-c) 0%, transparent 72%),
+    radial-gradient(45% 45% at 0% 100%, var(--chat-peach) 0%, transparent 75%),
+    radial-gradient(70% 70% at 60% 35%, var(--halo-b) 0%, transparent 80%),
+    linear-gradient(135deg, var(--halo-a) 0%, var(--halo-b) 55%, var(--halo-c) 100%);
+  box-shadow:
+    inset 0 0 0 1px var(--chat-hi),
+    0 0 0 1px var(--chat-edge),
+    0 12px 32px -12px var(--chat-drop);
+}
+
+/* Dark rounded-square app tile with a soft top highlight, like the reference icon. */
+.chat-tile {
+  background: linear-gradient(180deg, var(--chat-ink-top) 0%, var(--chat-ink) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 1px 2px rgb(16 24 40 / 0.18),
+    0 6px 14px -6px rgb(16 24 40 / 0.35);
+  color: #fff;
+}
+
+.chat-card {
+  background: var(--chat-card);
+  box-shadow:
+    inset 0 0 0 1px var(--chat-hi),
+    0 1px 2px rgb(16 24 40 / 0.04),
+    0 4px 12px -4px rgb(16 24 40 / 0.06);
+  transition-property: transform, background-color, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: var(--chat-ease);
+}
+.chat-card:hover {
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 1px var(--chat-hi),
+    0 1px 2px rgb(16 24 40 / 0.05),
+    0 10px 20px -8px rgb(16 24 40 / 0.12);
+}
+.chat-card:active {
+  transform: scale(0.98);
+}
+
+.chat-pill {
+  background: var(--chat-card);
+  box-shadow:
+    inset 0 0 0 1px var(--chat-hi),
+    0 1px 2px rgb(16 24 40 / 0.05),
+    0 6px 16px -8px rgb(16 24 40 / 0.12);
+  transition: box-shadow 160ms var(--chat-ease);
+}
+.chat-pill:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--blue),
+    0 0 0 4px var(--chat-ring);
+}
+
+/* The conversation sheet: a white panel floating on the wash. */
+.chat-sheet {
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--chat-edge),
+    0 1px 2px rgb(16 24 40 / 0.04),
+    0 16px 40px -16px var(--chat-drop);
+}
+
+/* Round ghost buttons that sit on the wash. */
+.chat-ghost {
+  background: var(--chat-glass);
+  box-shadow:
+    inset 0 0 0 1px var(--chat-hi),
+    0 1px 2px rgb(16 24 40 / 0.05);
+}
+
+.chat-input {
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  transition: box-shadow 160ms var(--chat-ease);
+}
+.chat-input:focus-within {
+  box-shadow:
+    inset 0 0 0 1.5px var(--blue),
+    0 0 0 4px var(--chat-ring);
+}
+
+.chat :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.chat textarea:focus-visible {
+  outline: none; /* the composer draws its own ring */
+}
+
+.chat-press {
+  transition-property: transform, background-color, color, box-shadow, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: var(--chat-ease);
+}
+.chat-press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.chat-balance {
+  text-wrap: balance;
+}
+.chat-pretty {
+  text-wrap: pretty;
+}
+
+/* A working line while the graph runs: text brightens left to right, nothing bounces. */
+.chat-working {
+  background: linear-gradient(90deg, var(--text-3) 0%, var(--text-3) 40%, var(--text) 50%, var(--text-3) 60%, var(--text-3) 100%);
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.chat-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+
+.chat-snap {
+  scrollbar-width: none;
+}
+.chat-snap::-webkit-scrollbar {
+  display: none;
+}
+
+.chat-caret {
+  transition: transform 160ms var(--chat-ease);
+}
+
+.chat-sr-table {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-working {
+    animation: chat-sheen 1.8s linear infinite;
+  }
+  .chat-enter {
+    animation: chat-enter 200ms var(--chat-ease) both;
+  }
+  .chat-drawer {
+    animation: chat-drawer 180ms var(--chat-ease) both;
+  }
+  .chat-pop {
+    animation: chat-pop 140ms var(--chat-ease) both;
+  }
+}
+
+@keyframes chat-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+@keyframes chat-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes chat-drawer {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes chat-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+/* Content fades out under the header and above the composer instead of being cut. */
+.chat-fade {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+}
+
+.chat textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

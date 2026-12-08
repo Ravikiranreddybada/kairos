@@ -161,3 +161,87 @@ export function evidenceFor(call: ToolCall): EvidenceSource | null {
       return null; // run_sql, search_docs, browse_docs: shown from their inputs and the answer's citations
   }
 }
+
+// ------------------------------------------------------------ dashboard
+// Read-only GETs behind the Overview page. Shapes mirror the FastAPI responses.
+
+export interface WorklistItem {
+  sku_id: string;
+  stockout_probability: number;
+  should_order: boolean;
+  order_qty: number;
+  inventory_position: number;
+  reorder_point: number;
+  days_of_cover: number;
+  service_level: number;
+  abc_xyz: string;
+  order_value: number;
+}
+
+export interface Worklist {
+  store_id: string;
+  skus_checked: number;
+  to_order: number;
+  budget_used: number | null;
+  items: WorklistItem[];
+}
+
+export interface Forecast {
+  store_id: string;
+  sku_id: string;
+  horizon_days: number;
+  total_units: number;
+  interval: string;
+  model: string;
+  daily: { date: string; yhat: number; lo: number; hi: number }[];
+}
+
+export interface Anomaly {
+  date: string;
+  store_id: string;
+  sku_id: string;
+  units_sold: number;
+  baseline: number;
+  score: number;
+  kind: string;
+  explained_by: string;
+  explanation: string;
+}
+
+export interface ModelHealth {
+  status: string;
+  series_checked: number;
+  series_drifting: number;
+  champion_age_days: number;
+  backtest_wape: number;
+  backtest_coverage: number;
+}
+
+export interface Proposal {
+  id: string;
+  store_id: string;
+  sku_id: string;
+  status: "pending" | "approved" | "rejected" | string;
+  created_at: number; // epoch seconds
+  recommended_qty: number | null;
+  final_qty?: number | null;
+  decided_at?: number | null;
+}
+
+export const fetchWorklist = (store: string, signal?: AbortSignal) =>
+  getJson<Worklist>(`/v1/inventory/worklist/${encodeURIComponent(store)}`, undefined, signal);
+
+export const fetchForecast = (store: string, sku: string, horizon: number, signal?: AbortSignal) =>
+  getJson<Forecast>(
+    `/v1/forecast/${encodeURIComponent(store)}/${encodeURIComponent(sku)}${qs({ horizon_days: horizon })}`,
+    undefined,
+    signal,
+  );
+
+export const fetchAnomalies = (store: string, limit: number, signal?: AbortSignal) =>
+  getJson<{ count: number; anomalies: Anomaly[] }>(`/v1/anomalies${qs({ store_id: store, limit })}`, undefined, signal);
+
+export const fetchModelHealth = (signal?: AbortSignal) => getJson<ModelHealth>("/v1/model/health", undefined, signal);
+
+export const fetchProposals = (store: string, limit: number, signal?: AbortSignal) =>
+  getJson<{ count: number; items: Proposal[] }>(`/v1/decisions/proposals${qs({ store_id: store, limit })}`, undefined, signal);

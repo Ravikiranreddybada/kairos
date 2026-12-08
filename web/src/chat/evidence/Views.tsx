@@ -18,21 +18,21 @@ import { ForecastFan } from "./ForecastFan";
 
 function Field({ label, value, big = false }: { label: string; value: ReactNode; big?: boolean }) {
   return (
-    <div className="min-w-0 border-t border-canary-2 pt-1">
-      <div className="text-[12px] text-[var(--on-canary-2)]">{label}</div>
-      <div className={`num truncate text-ink ${big ? "text-[22px] leading-7" : "text-[15px]"}`}>{value}</div>
+    <div className="min-w-0 rounded-[12px] bg-card px-3 pt-2 pb-2.5 shadow-[inset_0_0_0_1px_var(--line)]">
+      <div className="truncate text-[12px] text-text-3">{label}</div>
+      <div className={`truncate font-semibold tabular-nums text-text ${big ? "text-[20px] leading-7" : "text-[15px] leading-6"}`}>{value}</div>
     </div>
   );
 }
 
 function Fields({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">{children}</div>;
+  return <div className="mt-3 grid grid-cols-2 gap-2 first:mt-0 sm:grid-cols-3">{children}</div>;
 }
 
 /** An inline quantity bar: no track behind it, length is the value. */
 function Bar({ value, max, tone = "ink" }: { value: number; max: number; tone?: "ink" | "errata" }) {
   const w = max > 0 ? Math.max(2, (Math.abs(value) / max) * 100) : 0;
-  return <span aria-hidden className={`block h-[6px] ${tone === "errata" ? "bg-errata" : "bg-ink"}`} style={{ width: `${w}%` }} />;
+  return <span aria-hidden className={`block h-[6px] rounded-full ${tone === "errata" ? "bg-red" : "bg-blue"}`} style={{ width: `${w}%` }} />;
 }
 
 function Table({ head, rows, align }: { head: string[]; rows: ReactNode[][]; align?: ("l" | "r")[] }) {
@@ -45,7 +45,7 @@ function Table({ head, rows, align }: { head: string[]; rows: ReactNode[][]; ali
               <th
                 key={h}
                 scope="col"
-                className={`border-b border-rule-strong pb-1 font-medium text-[var(--on-canary-2)] ${align?.[i] === "r" ? "text-right" : "text-left"}`}
+                className={`border-b border-line pb-1.5 text-[12px] font-medium text-text-3 ${align?.[i] === "r" ? "text-right" : "text-left"}`}
               >
                 {h}
               </th>
@@ -56,7 +56,7 @@ function Table({ head, rows, align }: { head: string[]; rows: ReactNode[][]; ali
           {rows.map((r, i) => (
             <tr key={i}>
               {r.map((c, j) => (
-                <td key={j} className={`border-b border-canary-2 py-1 pr-2 last:pr-0 ${align?.[j] === "r" ? "num text-right text-ink" : "text-type"}`}>
+                <td key={j} className={`border-b border-line py-1.5 pr-2 last:pr-0 ${align?.[j] === "r" ? "tabular-nums text-right text-text" : "text-text"}`}>
                   {c}
                 </td>
               ))}
@@ -68,7 +68,7 @@ function Table({ head, rows, align }: { head: string[]; rows: ReactNode[][]; ali
   );
 }
 
-const Note = ({ children }: { children: ReactNode }) => <p className="mt-3 text-[13px] leading-5 text-type">{children}</p>;
+const Note = ({ children }: { children: ReactNode }) => <p className="mt-3 text-[13px] leading-5 text-text-2 [text-wrap:pretty]">{children}</p>;
 
 // --------------------------------------------------------------- views
 
@@ -89,12 +89,12 @@ function PolicyView({ p }: { p: Policy }) {
         <Field label="Lead time" value={`${units(p.inputs.lead_time_mean)} d ± ${units(p.inputs.lead_time_std)}`} />
       </Fields>
       <Note>{d.rationale}</Note>
-      <h4 className="mt-4 mb-1 text-[13px] font-semibold text-type">Cost of a higher service level</h4>
+      <h4 className="mt-4 mb-1 text-[13px] font-semibold text-text">Cost of a higher service level</h4>
       <Table
         head={["Service level", "Safety stock", "", "Holding cost / yr"]}
         align={["l", "r", "l", "r"]}
         rows={p.tradeoff.map((t) => [
-          <span className={t.service_level === d.service_level ? "font-semibold text-ink" : undefined}>
+          <span className={t.service_level === d.service_level ? "font-semibold text-text" : undefined}>
             {pct(t.service_level)}
             {t.service_level === d.service_level ? " (this answer)" : ""}
           </span>,
@@ -112,15 +112,15 @@ function PolicyView({ p }: { p: Policy }) {
 function WorklistView({ w }: { w: Worklist }) {
   return (
     <div>
-      <p className="mb-2 text-[13px] text-type">
-        <span className="num text-ink">{w.to_order}</span> of <span className="num text-ink">{w.skus_checked}</span> SKUs at{" "}
+      <p className="mb-2 text-[13px] text-text">
+        <span className="tabular-nums text-text">{w.to_order}</span> of <span className="tabular-nums text-text">{w.skus_checked}</span> SKUs at{" "}
         {w.store_id} need an order at {w.service_level === null ? "class-based" : pct(w.service_level)} service.
       </p>
       <Table
         head={["SKU", "Stockout risk", "", "Order", "Position", "ROP"]}
         align={["l", "r", "l", "r", "r", "r"]}
         rows={w.items.map((i) => [
-          <span className="num">{i.sku_id}</span>,
+          <span className="tabular-nums">{i.sku_id}</span>,
           pct(i.stockout_probability),
           <span className="block w-14">
             <Bar value={i.stockout_probability} max={1} tone={i.stockout_probability >= 0.5 ? "errata" : "ink"} />
@@ -172,7 +172,7 @@ function NetworkView({ n }: { n: Network }) {
       <Table
         head={["Store", "Daily mean", "Direct SS", "Leg SS"]}
         align={["l", "r", "r", "r"]}
-        rows={n.stores.map((s) => [<span className="num">{s.store_id}</span>, units(s.daily_mean), units(s.store_direct_ss), units(s.store_leg_ss)])}
+        rows={n.stores.map((s) => [<span className="tabular-nums">{s.store_id}</span>, units(s.daily_mean), units(s.store_direct_ss), units(s.store_leg_ss)])}
       />
       <Fields>
         <Field label="Direct total SS" value={units(n.store_direct_total_ss)} />
@@ -194,9 +194,9 @@ function WhatIfView({ w }: { w: WhatIf }) {
           ["With 15% promotion", w.promo_units],
         ].map(([label, v]) => (
           <div key={label as string} className="grid grid-cols-[132px_minmax(0,1fr)_64px] items-center gap-3">
-            <span className="text-type">{label}</span>
+            <span className="text-text">{label}</span>
             <Bar value={v as number} max={max} />
-            <span className="num text-right text-ink">{units(v as number)}</span>
+            <span className="tabular-nums text-right text-text">{units(v as number)}</span>
           </div>
         ))}
       </div>
@@ -206,7 +206,7 @@ function WhatIfView({ w }: { w: WhatIf }) {
         <Field label="Net extra units" value={units(w.net_incremental_units)} />
       </Fields>
       <Note>
-        {w.days}-day promotion from <span className="num">{w.start_date}</span>.
+        {w.days}-day promotion from <span className="tabular-nums">{w.start_date}</span>.
       </Note>
     </div>
   );
@@ -216,18 +216,18 @@ function ExplainView({ e }: { e: Explain }) {
   const max = Math.max(...e.drivers.map((d) => Math.abs(d.effect_pct)), 1);
   return (
     <div>
-      <p className="mb-2 text-[13px] text-type">
-        From a baseline of <span className="num text-ink">{units(e.baseline_units_per_day)}</span> units a day to{" "}
-        <span className="num text-ink">{units(e.model_units_per_day)}</span> forecast.
+      <p className="mb-2 text-[13px] text-text">
+        From a baseline of <span className="tabular-nums text-text">{units(e.baseline_units_per_day)}</span> units a day to{" "}
+        <span className="tabular-nums text-text">{units(e.model_units_per_day)}</span> forecast.
       </p>
       <ul className="grid gap-1.5">
         {e.drivers.map((d) => (
           <li key={d.driver} className="grid grid-cols-[minmax(0,1fr)_120px_60px] items-center gap-3 text-[13px]">
-            <span className="text-type">{d.driver}</span>
+            <span className="text-text">{d.driver}</span>
             <span className={`flex ${d.effect_pct < 0 ? "justify-end" : ""}`}>
-              <span aria-hidden className="block h-[6px] bg-ink" style={{ width: `${Math.max(2, (Math.abs(d.effect_pct) / max) * 100)}%` }} />
+              <span aria-hidden className="block h-[6px] rounded-full bg-blue" style={{ width: `${Math.max(2, (Math.abs(d.effect_pct) / max) * 100)}%` }} />
             </span>
-            <span className="num text-right text-ink">{signedPct(d.effect_pct)}</span>
+            <span className="tabular-nums text-right text-text">{signedPct(d.effect_pct)}</span>
           </li>
         ))}
       </ul>
@@ -249,11 +249,11 @@ function HealthView({ h }: { h: Health }) {
       </Fields>
       {h.worst.length > 0 && (
         <>
-          <h4 className="mt-4 mb-1 text-[13px] font-semibold text-type">Most drifted series</h4>
+          <h4 className="mt-4 mb-1 text-[13px] font-semibold text-text">Most drifted series</h4>
           <Table
             head={["Series", "PSI", "Level shift"]}
             align={["l", "r", "r"]}
-            rows={h.worst.map((w) => [<span className="num">{`${w.store_id} ${w.sku_id}`}</span>, w.psi.toFixed(3), signedPct(w.level_shift_pct)])}
+            rows={h.worst.map((w) => [<span className="tabular-nums">{`${w.store_id} ${w.sku_id}`}</span>, w.psi.toFixed(3), signedPct(w.level_shift_pct)])}
           />
         </>
       )}
@@ -263,14 +263,14 @@ function HealthView({ h }: { h: Health }) {
 }
 
 function AnomalyView({ a }: { a: Anomalies }) {
-  if (!a.count) return <p className="text-[13px] text-type">No anomalies above the threshold.</p>;
+  if (!a.count) return <p className="text-[13px] text-text">No anomalies above the threshold.</p>;
   return (
     <ul className="grid gap-2">
       {a.anomalies.map((x) => (
-        <li key={`${x.date}${x.sku_id}${x.store_id}`} className="border-t border-canary-2 pt-1.5 text-[13px]">
-          <span className="num text-ink">{x.date}</span> <span className="num text-[var(--on-canary-2)]">{`${x.store_id} ${x.sku_id}`}</span>
-          <span className="num float-right text-ink">score {x.score.toFixed(1)}</span>
-          <span className="block text-type">{x.explanation}</span>
+        <li key={`${x.date}${x.sku_id}${x.store_id}`} className="border-t border-line pt-1.5 text-[13px]">
+          <span className="tabular-nums text-text">{x.date}</span> <span className="tabular-nums text-text-3">{`${x.store_id} ${x.sku_id}`}</span>
+          <span className="tabular-nums float-right text-text">score {x.score.toFixed(1)}</span>
+          <span className="block text-text">{x.explanation}</span>
         </li>
       ))}
     </ul>
@@ -278,14 +278,14 @@ function AnomalyView({ a }: { a: Anomalies }) {
 }
 
 function ProposalsView({ p }: { p: Proposals }) {
-  if (!p.count) return <p className="text-[13px] text-type">No proposals in the ledger for this filter yet.</p>;
+  if (!p.count) return <p className="text-[13px] text-text">No proposals in the ledger for this filter yet.</p>;
   return (
     <Table
       head={["Proposal", "Series", "Status", "Rec. qty", "Final"]}
       align={["l", "l", "l", "r", "r"]}
       rows={p.items.map((i) => [
-        <span className="num">{i.id.slice(0, 8)}</span>,
-        <span className="num">{`${i.store_id} ${i.sku_id}`}</span>,
+        <span className="tabular-nums">{i.id.slice(0, 8)}</span>,
+        <span className="tabular-nums">{`${i.store_id} ${i.sku_id}`}</span>,
         i.status,
         whole(i.recommended_qty),
         i.final_qty == null ? "-" : whole(i.final_qty),
@@ -298,8 +298,8 @@ function FromInputs({ name, input, citations }: { name: string; input?: Record<s
   if (name === "run_sql") {
     return (
       <div>
-        <p className="mb-1 text-[13px] text-type">Read-only query, checked by the SQL guard before it ran:</p>
-        <pre className="num overflow-x-auto whitespace-pre-wrap border border-canary-2 bg-[var(--ink-wash)] p-2 text-[12px] text-ink">
+        <p className="mb-1 text-[13px] text-text">Read-only query, checked by the SQL guard before it ran:</p>
+        <pre className="tabular-nums overflow-x-auto whitespace-pre-wrap rounded-[12px] border border-line bg-card-2 p-3 font-mono text-[12px] text-text">
           {String(input?.query ?? "")}
         </pre>
       </div>
@@ -307,17 +307,17 @@ function FromInputs({ name, input, citations }: { name: string; input?: Record<s
   }
   const q = input?.query ?? input?.node_id;
   return (
-    <div className="text-[13px] text-type">
+    <div className="text-[13px] text-text">
       {q ? (
         <p>
-          Looked up <span className="num text-ink">{String(q)}</span> in the policy documents.
+          Looked up <span className="tabular-nums text-text">{String(q)}</span> in the policy documents.
         </p>
       ) : (
         <p>Read the document outline.</p>
       )}
       {citations && citations.length > 0 && (
         <p className="mt-1">
-          Sections cited in the answer: <span className="num text-ink">{citations.join(", ")}</span>
+          Sections cited in the answer: <span className="tabular-nums text-text">{citations.join(", ")}</span>
         </p>
       )}
     </div>
@@ -348,6 +348,6 @@ export function EvidenceView({ name, data, input, citations }: { name: string; d
     case "decision_history":
       return <ProposalsView p={data as Proposals} />;
     default:
-      return <pre className="num overflow-x-auto text-[11.5px]">{JSON.stringify(data, null, 2)}</pre>;
+      return <pre className="tabular-nums overflow-x-auto text-[11.5px]">{JSON.stringify(data, null, 2)}</pre>;
   }
 }

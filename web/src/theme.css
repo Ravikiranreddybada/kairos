@@ -1,0 +1,113 @@
+/* Kairos UI tokens. Look taken from the UVentra inventory dashboard reference
+   (design/references/dashboard/uventra-inventory-dashboard.webp): flat light-grey canvas, white
+   rounded cards, one blue accent, soft pastel washes for alert rows. Shared by every page.
+   Values were sampled from the reference image; names are shared with the chat page, keep them stable. */
+
+:root {
+  /* surfaces */
+  --canvas: #f6f6f6;          /* page behind the cards */
+  --frame: #f6f6f6;           /* the app frame (between cards) */
+  --card: #ffffff;
+  --card-2: #f8f8f8;          /* rows inside a card */
+  --line: #ececec;            /* hairlines, control borders */
+  --line-2: #dedede;
+  --chip: #f5f7fb;            /* round header buttons, user chip */
+
+  /* type */
+  --text: #0b0c0d;
+  --text-2: #45494c;
+  --text-3: #8a8e93;
+
+  /* accent */
+  --blue: #2f95dc;
+  --blue-deep: #1a73bf;
+  --blue-soft: #e5f2fc;
+  --violet: #8b5cf0;
+  --violet-soft: #ebe9fa;
+  --cyan: #26b0d4;
+  --amber: #efb21a;
+  --amber-soft: #fff5e4;
+  --green: #13a83a;
+  --green-soft: #e4f5ec;
+  --red: #d93036;
+  --red-soft: #fde9e5;
+
+  /* chart hatching */
+  --hatch: #e6e6e6;
+
+  /* chat empty-state wash (SayHalo reference, tinted toward the blue) */
+  --halo-a: #eef0fb;
+  --halo-b: #f6eef3;
+  --halo-c: #f1ecf7;
+
+  --radius-card: 26px;
+  --radius-row: 16px;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.03);
+  --shadow-row: 0 1px 2px rgb(16 24 40 / 0.03);
+  --shadow-float: 0 10px 28px rgb(16 24 40 / 0.08), 0 1px 3px rgb(16 24 40 / 0.05);
+  color-scheme: light;
+}
+
+/* Dark: same structure, cards lifted one step above the canvas. */
+:root[data-theme="dark"] {
+  --canvas: #0f1114;
+  --frame: #0f1114;
+  --card: #181b1f;
+  --card-2: #1f2328;
+  --line: #2a2f35;
+  --line-2: #353b42;
+  --chip: #22262c;
+  --text: #f1f3f5;
+  --text-2: #b3b9c0;
+  --text-3: #7d848c;
+  --blue: #4aa6e8;
+  --blue-deep: #2f8fd6;
+  --blue-soft: #16293a;
+  --violet: #a283f5;
+  --violet-soft: #241f3a;
+  --cyan: #45c2e0;
+  --amber: #f2bf45;
+  --amber-soft: #2c2412;
+  --green: #3cc565;
+  --green-soft: #13281b;
+  --red: #f0646a;
+  --red-soft: #321a1b;
+  --hatch: #2c3138;
+  --halo-a: #171b26;
+  --halo-b: #1d1820;
+  --halo-c: #1b1824;
+  --shadow-card: none;
+  --shadow-row: none;
+  --shadow-float: 0 10px 28px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
+}
+
+@theme inline {
+  /* Figtree: geometric like the reference, and its zero is narrower than O, so SKU011 never reads as SKUO11. */
+  --font-ui: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-frame: var(--frame);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-chip: var(--chip);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-blue: var(--blue);
+  --color-blue-deep: var(--blue-deep);
+  --color-blue-soft: var(--blue-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-cyan: var(--cyan);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-green: var(--green);
+  --color-green-soft: var(--green-soft);
+  --color-red: var(--red);
+  --color-red-soft: var(--red-soft);
+  --color-hatch: var(--hatch);
+  --radius-card: var(--radius-card);
+  --radius-row: var(--radius-row);
+}

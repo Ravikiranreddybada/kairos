@@ -39,7 +39,7 @@ otel = ["opentelemetry-sdk>=1.28", "opentelemetry-exporter-otlp>=1.28"]
 kubernetes = ["kubernetes>=31"]
 foundation = ["chronos-forecasting>=2.0", "torch>=2.4"]
 neural = ["neuralforecast>=3.0", "torch>=2.4"]
-tune = ["optuna>=4.0"]
+tune = ["optuna>=5.1.0"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6", "mypy>=1.10", "types-PyYAML>=6"]
 
 [project.scripts]

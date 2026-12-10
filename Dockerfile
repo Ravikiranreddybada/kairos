@@ -6,7 +6,7 @@
 # service environment variables to the build as build args).
 ARG BUILD_TARGET=runtime
 # ---- build: compile wheels once, keep the runtime image small ------------------
-FROM python:3.12-slim AS build
+FROM python:3.13-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 WORKDIR /src
 COPY pyproject.toml uv.lock README.md ./
@@ -14,7 +14,7 @@ COPY src ./src
 RUN uv sync --frozen --no-dev --extra llm --extra mcp --extra prod --no-editable
 
 # ---- base: everything but data ----------------------------------------------
-FROM python:3.12-slim AS base
+FROM python:3.13-slim AS base
 # libgomp1: OpenMP runtime required by LightGBM
 # upgrade: pick up OS security fixes newer than the base image (the CI scan fails on them).
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends libgomp1 curl \

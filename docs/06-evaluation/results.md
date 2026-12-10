@@ -20,27 +20,31 @@ native training runtime saturated the host; no tuning metric is reported here.
 | croston_tsb | 0.385 | 0.960 | 0.823 | 0.874 | +0.043 | −0.050 |
 | ets | 0.352 | 0.959 | 0.759 | 0.871 | −0.058 | −0.311 |
 | ensemble (ETS+GBM) | 0.326 | 0.950 | 0.707 | 0.864 | −0.029 | −0.196 |
-| **lightgbm** | **0.322** | **0.941** | **0.700** | **0.857** | **−0.001** | **−0.082** |
+| lightgbm | 0.322 | 0.942 | 0.699 | 0.857 | −0.003 | −0.084 |
+| stacked | 0.322 | 0.945 | 0.698 | 0.859 | −0.010 | −0.118 |
 
 Segments are data-driven (ADR-0013): 40 series smooth, 8 intermittent by ADI/CV².
 The generator's `is_intermittent` label is no longer read or used as a feature.
 
-Champion (both segments): LightGBM. Overall WAPE **0.324**, MASE **0.726**,
-bias **−0.1%**, 80% interval empirical coverage **82.8%** (held-out fold).
+Champion (re-measured 2026-12-10): stacked blend for regular demand, LightGBM for
+intermittent. Overall WAPE **0.324**, MASE **0.725**, bias **−1.0%**, 80% interval
+empirical coverage **83.0%** (held-out fold). Rows other than lightgbm and stacked
+are from the earlier run and differ only in the third decimal.
 
 Reading the table: GBM's WAPE gain over ETS (−8% relative) is real, but the
 bigger win is **bias**: ETS under-forecasts slow movers by 31%, which would
 drive systematic stockouts on those SKUs. The ensemble does not beat GBM
-here because ETS's bias drags it down.
+here because ETS's bias drags it down. The stacked blend is level with GBM:
+it wins regular demand by a hair and loses intermittent.
 
 ## Gates for the champion run
 
 | Gate | Result |
 |---|---|
 | data_quality | pass |
-| interval_calibration | 0.828 vs 0.80 nominal – pass |
-| beats_naive | MASE 0.726 < 1 – pass |
-| bias | 0.001 < 0.10 – pass |
+| interval_calibration | 0.830 vs 0.80 nominal – pass |
+| beats_naive | MASE 0.725 < 1 – pass |
+| bias | 0.010 < 0.10 – pass |
 | beats_champion | first run – pass. Identical retrain → **blocked** (as designed) |
 | significant_improvement | only with a champion: one-sided Diebold–Mariano p < 0.10 (ADR-0014). Identical retrain → p = 1 → **blocked** |
 
@@ -52,7 +56,7 @@ here because ETS's bias drags it down.
 | **5.0** | **0.77** | **0.62** | **0.69** |
 | 6.0 | 0.94 | 0.57 | 0.71 |
 
-## Copilot (offline gate, 28 cases)
+## Copilot (offline gate, 42 cases)
 
 | Metric | Value | Threshold |
 |---|---|---|

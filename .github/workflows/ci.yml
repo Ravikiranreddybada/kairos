@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   quality:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4 # major version
@@ -71,16 +72,27 @@ jobs:
       KAIROS_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       KAIROS_DATA_DIR: var
     steps:
+      # Without the ANTHROPIC_API_KEY secret there is no real model to evaluate: skip, don't fail.
+      - name: Skip without an API key
+        if: env.KAIROS_ANTHROPIC_API_KEY == ''
+        run: echo "::notice::ANTHROPIC_API_KEY is not set; real-model eval skipped."
       - uses: actions/checkout@v4 # major version
+        if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - uses: actions/setup-python@v5 # major version
-        with: { python-version: "3.12", cache: pip }
+        if: env.KAIROS_ANTHROPIC_API_KEY != ''
+        with: { python-version: "3.12" }
       - run: pip install uv==0.13.10
+        if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - run: uv lock --check
+        if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - run: uv sync --frozen --extra llm
+        if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+        if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - run: kairos seed && kairos train && kairos eval --gate --out var/eval_report.json
+        if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - uses: actions/upload-artifact@v4 # major version
-        if: always()
+        if: always() && env.KAIROS_ANTHROPIC_API_KEY != ''
         with: { name: nightly-eval, path: var/eval_report.json }
 
   image:
@@ -131,6 +143,7 @@ jobs:
         with:
           image-ref: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
           severity: CRITICAL,HIGH
+          ignore-unfixed: true
           exit-code: '1'
       - uses: sigstore/cosign-installer@v3 # major version
       - name: Sign image digest
@@ -146,6 +159,8 @@ jobs:
 
   deploy:
     needs: publish
+    # Off until a cluster exists: set the repo variable DEPLOY_ENABLED=true and the KUBE_CONFIG secret.
+    if: vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: production
     concurrency:

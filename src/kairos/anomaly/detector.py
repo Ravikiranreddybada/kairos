@@ -26,7 +26,7 @@ from kairos.forecasting.features import KEYS
 @dataclass(frozen=True)
 class DetectorConfig:
     window: int = 29
-    threshold: float = 4.0
+    threshold: float = 5.0
     min_baseline: float = 2.0  # below this, series is too sparse for daily anomalies
 
 

@@ -18,7 +18,7 @@ flowchart LR
   fc --> inv[Inventory policy + store worklist] & wi[What-if] & an[Anomalies] & ex[SHAP drivers]
   fc --> twin[Monte-Carlo supply twin] & net[DC pooling] & hl[Drift health]
   docs[(Policy docs)] --> rag[Hybrid RAG + doc tree]
-  inv & wi & an & ex & twin & net & hl & rag & sql[Sandboxed SQL] --> tools[13 typed read-only tools]
+  inv & wi & an & ex & twin & net & hl & rag & sql[Sandboxed SQL] --> tools[14 typed read-only tools]
   ledger[(Decision ledger<br/>hash-chained)] --> tools
   tools --> agent[LangGraph copilot<br/>guard · cache · route · verify]
   tools --> mcp[MCP server]
@@ -30,12 +30,12 @@ flowchart LR
 
 | | Value |
 |---|---|
-| Champion | LightGBM (Tweedie, global, horizon-safe features) |
-| WAPE / MASE / bias | 0.324 / 0.726 / −0.1% (seasonal naive: 0.53 / 1.14) |
-| 80% interval coverage (held-out fold) | 82.8% |
+| Champion | Per segment: stacked blend for regular demand, LightGBM (Tweedie) for intermittent |
+| WAPE / MASE / bias | 0.324 / 0.725 / −1.0% (seasonal naive: 0.53 / 1.14) |
+| 80% interval coverage (held-out fold) | 83.0% |
 | Anomaly detector P / R | 0.77 / 0.62 vs injected ground truth |
-| Copilot eval gate (36 cases) | tool F1 1.00 · correctness 1.00 · grounding 1.00 · security 1.00 |
-| Engineering | 105 tests · ruff + mypy clean · Docker smoke test passes |
+| Copilot eval gate (42 cases) | tool F1 1.00 · correctness 1.00 · grounding 1.00 · security 1.00 |
+| Engineering | 218 tests (13 need Postgres/Redis/MinIO) · ruff + mypy clean · Docker smoke test passes |
 
 ## Quick start
 
@@ -61,14 +61,14 @@ Full stack (web UI on :8080, API, Prometheus, Grafana, Loki): `make up`.
 
 | Area | Highlights |
 |---|---|
-| Forecasting | Data-driven ADI/CV² demand segmentation (Syntetos–Boylan) · seasonal naive, damped ETS, Croston-TSB, LightGBM Tweedie, ensemble · rolling-origin backtest · per-segment selection · split-conformal intervals per horizon week · WLS hierarchical reconciliation · censored-demand handling · leakage test · per-forecast SHAP driver explanations (LightGBM TreeSHAP) |
+| Forecasting | Data-driven ADI/CV² demand segmentation (Syntetos–Boylan) · seasonal naive, damped ETS, Croston-TSB, LightGBM Tweedie, ensemble, stacked blend · rolling-origin backtest · per-segment selection · split-conformal intervals per horizon week · WLS hierarchical reconciliation · censored-demand handling · leakage test · per-forecast SHAP driver explanations (LightGBM TreeSHAP) |
 | Decision intelligence (v2) | **Monte-Carlo supply twin**: stress-test the policy under supplier delay / demand shock – fill rate, lost units, chance of a stockout day, distribution-free reorder point and order-now qty · **two-echelon DC pooling** with measured cross-store correlation, break-even DC leg and a plain verdict · **human sign-off ledger**: planner proposes, a different approver signs off (four-eyes), SHA-256 hash-chained audit, realised outcomes → evidence-backed **lessons** and override value-add · **calibrated drift health** (PSI vs per-series noise floor + significant level shift) · **PageIndex-style doc tree** for navigating policies · optional **foundation-model** (Chronos-Bolt) candidate that must win the same backtest + gates |
 | Decisions | Store reorder worklist ranked by stockout risk · safety stock with demand **and** lead-time variance · ROP · EOQ/MOQ · stockout probability · service-level cost curve · promo what-if with post-promo dip · explainable anomaly detection with cause attribution |
 | MLOps | Data contracts · registry with atomic runs · champion/challenger gates on identical folds + Diebold–Mariano significance test · feature schema saved with the model (train/serve skew guard) · rollback that re-serves the old run's forecasts · MLflow mirror · batch-train/read-serve split |
 | Copilot | LangGraph state machine · Claude (Opus 5.5 strong / Haiku 5.5 fast) with prompt caching, effort control, refusal fallback · hybrid BM25+dense RAG with RRF · text-to-SQL sandbox (AST guard + function allow-list + locked engine + query timeout) · numeric grounding verifier · semantic cache keyed on model version, planner preferences and exact entities · per-session memory + preferences (never shared across planners) · degraded mode · SSE streaming |
 | Safety | Direct + indirect prompt-injection defence (poisoned doc in corpus) · PII redaction · read-only tools · weighted per-key and per-tenant limits · admin-only retrain/rollback keys · request size limits · CORS allow-list · idempotent writes · TLS and at-rest encryption required in prod |
 | Tenancy and data | One isolated system per tenant, Postgres row-level security · CSV/Parquet and S3 ingestion with contracts and quarantine · verified backup/restore |
-| Evals | 28-case golden set with live-SQL ground truth · CI gate · nightly real-model run · RAGAS export |
+| Evals | 42-case golden set with live-SQL ground truth · CI gate · nightly real-model run · RAGAS export |
 | Ops | FastAPI · MCP server · Prometheus metrics · JSON traces · LLM circuit breaker and spend caps · bounded worker pools · Docker (non-root, `runtime` and `demo` targets) · compose · K8s (HPA, training and backup CronJobs) · GitHub Actions |
 
 ## Docs

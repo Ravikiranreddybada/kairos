@@ -63,6 +63,10 @@ Render auto-deploy is disabled; Render is a demo target and this workflow does
 not deploy to it. The manifest's digest placeholder must be replaced before any
 manual apply. Model promotion remains governed by the registry gates.
 
+The `deploy` job is skipped until the repository variable `DEPLOY_ENABLED` is `true`
+(there is no cluster yet). The nightly real-model eval is likewise skipped without the
+`ANTHROPIC_API_KEY` secret.
+
 ## Scheduled checks
 
 | Check | Command | Alert |

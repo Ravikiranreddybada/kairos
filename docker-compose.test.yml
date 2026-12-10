@@ -22,7 +22,8 @@ services:
       timeout: 3s
       retries: 30
   minio:
-    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    # Chainguard build: Docker Hub no longer serves minio/minio.
+    image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
     command: server /data --console-address :9001
     environment:
       MINIO_ROOT_USER: kairos_test

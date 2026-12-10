@@ -32,7 +32,7 @@ Planners work weekly, at a desk, on desktop screens, often with a spreadsheet be
 
 - First UI surface: the copilot chat (`POST /v1/agent/chat/stream`, SSE). Stream events: `node` (guard, route, cache, llm with `tools`, tools, verify, finalize) then `result` (answer, status ok/blocked/degraded/budget_exhausted, tier fast/strong, tool_calls with name/input/latency/is_error, citations, grounding score/checked/ungrounded/passed, usage, cost_usd, latency_ms, trace_id, data_version).
 - Tool outputs are not in the chat result. The UI shows evidence by calling the matching read-only REST endpoint with the same inputs (forecast, policy, worklist, stress test, network, what-if, explain, model health, anomalies, proposals).
-- 13 tools: get_forecast, inventory_policy, what_if_promo, explain_forecast, reorder_worklist, detect_anomalies, run_sql, simulate_supply_risk, network_pooling, model_health, decision_history, browse_docs, search_docs.
+- 14 tools: get_forecast, inventory_policy, what_if_promo, explain_forecast, reorder_worklist, detect_anomalies, detect_joint_anomalies, run_sql, simulate_supply_risk, network_pooling, model_health, decision_history, browse_docs, search_docs.
 - Sessions remember stated preferences (e.g. target service level) per `session_id`.
 - Forecast intervals are 80%. Stockout days are censored demand.
 - Undecided: other surfaces (forecast/inventory workspace, decisions + audit, ops) come later.

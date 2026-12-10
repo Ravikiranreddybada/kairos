@@ -16,7 +16,8 @@ RUN uv sync --frozen --no-dev --extra llm --extra mcp --extra prod --no-editable
 # ---- base: everything but data ----------------------------------------------
 FROM python:3.12-slim AS base
 # libgomp1: OpenMP runtime required by LightGBM
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 curl \
+# upgrade: pick up OS security fixes newer than the base image (the CI scan fails on them).
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends libgomp1 curl \
     && rm -rf /var/lib/apt/lists/*
 # OMP_NUM_THREADS: LightGBM uses host core count, which oversubscribes CPU-limited containers
 # (a backtest fold took ~10 min on Render's builder instead of seconds).

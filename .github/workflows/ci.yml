@@ -60,7 +60,7 @@ jobs:
           kairos seed
           kairos train
           kairos eval --gate --out var/eval_report.json
-      - uses: actions/upload-artifact@v4 # major version
+      - uses: actions/upload-artifact@v7 # major version
         if: always()
         with: { name: eval-report, path: var/eval_report.json }
 
@@ -91,7 +91,7 @@ jobs:
         if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - run: kairos seed && kairos train && kairos eval --gate --out var/eval_report.json
         if: env.KAIROS_ANTHROPIC_API_KEY != ''
-      - uses: actions/upload-artifact@v4 # major version
+      - uses: actions/upload-artifact@v7 # major version
         if: always() && env.KAIROS_ANTHROPIC_API_KEY != ''
         with: { name: nightly-eval, path: var/eval_report.json }
 

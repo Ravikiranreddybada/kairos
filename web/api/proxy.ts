@@ -4,6 +4,9 @@ export const config = { maxDuration: 60 }; // covers a Render free cold start (~
 
 const HOP = new Set(["host", "connection", "content-length", "x-api-key", "cookie", "authorization"]);
 
+// Anyone can reach this proxy, so it forwards reads and these calculations only (no ledger or admin writes).
+const SAFE_POSTS = new Set(["inventory/policy", "inventory/stress-test", "whatif/promo", "agent/chat", "agent/chat/stream"]);
+
 export default {
   async fetch(req: Request): Promise<Response> {
     const base = process.env.KAIROS_API_URL;
@@ -13,6 +16,9 @@ export default {
     const url = new URL(req.url);
     const path = url.searchParams.get("p") ?? "";
     url.searchParams.delete("p");
+    const read = req.method === "GET" || req.method === "HEAD";
+    if (path.includes("..") || !(read || (req.method === "POST" && SAFE_POSTS.has(path))))
+      return Response.json({ detail: "The public demo is read-only." }, { status: 403 });
     const qs = url.searchParams.toString();
     const target = `${base.replace(/\/$/, "")}/v1/${path}${qs ? `?${qs}` : ""}`;
 

@@ -30,6 +30,7 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
         n_stores=2,
         n_skus=6,
         history_days=540,
+        data_end="2026-09-30",
         seed=11,
         backtest_folds=2,
         api_keys=["test-key"],

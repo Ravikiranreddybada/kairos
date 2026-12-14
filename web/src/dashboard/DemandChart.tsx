@@ -33,9 +33,11 @@ interface Props {
   skus: string[];
   sku?: string;
   onSku: (s: string) => void;
+  /** The SKU list is still on its way. */
+  pending: boolean;
 }
 
-export function DemandChart({ store, skus, sku, onSku }: Props) {
+export function DemandChart({ store, skus, sku, onSku, pending }: Props) {
   const fc = useLoad((s) => (sku ? fetchForecast(store, sku, 28, s) : Promise.reject(new Error("no-sku"))), [store, sku]);
 
   const legend = (
@@ -86,7 +88,7 @@ export function DemandChart({ store, skus, sku, onSku }: Props) {
     <Card id="demand" title="Demand Statistics" aside={legend} className="lg:h-[351px]">
       {fc.data ? (
         <Plot data={fc.data} onOpen={() => go(skuHref(store, fc.data!.sku_id))} />
-      ) : fc.loading && sku ? (
+      ) : pending || (fc.loading && sku) ? (
         <div className="skeleton mt-6 flex-1 animate-pulse" aria-label="Loading forecast" />
       ) : (
         <Empty

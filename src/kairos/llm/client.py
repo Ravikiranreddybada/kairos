@@ -465,7 +465,7 @@ class FakeLLM:
                 top = [i for i in r["items"] if i["should_order"]]
                 lines.append(
                     f"{r['to_order']} of the top {len(r['items'])} SKUs at {r['store_id']} need an order "
-                    f"(service level {r['service_level']}):"
+                    f"(service level {r['service_level'] or 'set by each SKU class'}):"
                 )
                 for i in top or r["items"][:3]:
                     act = f"order {i['order_qty']} units" if i["should_order"] else "no order"

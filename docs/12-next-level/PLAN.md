@@ -52,6 +52,17 @@ What would stop someone adopting it, beyond the defects above and N01-N31 in [AU
 | F32 | S3 | Currency is fixed to USD | Code | 5 |
 | F33 | S3 | Only run at 48 series; behaviour at thousands of SKUs is unknown | Code | 6 |
 
+## Progress (2026-12-14, branch `next-level`, not deployed)
+
+| ID | State |
+|---|---|
+| F03 | Part done: public proxy refuses writes. The API still has no read-only key type |
+| F04 | Done in code: seeded data ends yesterday and the app warns past 7 days. The hosted demo needs a rebuild |
+| F05, N18 | Done: checked at 390 and 1440 px |
+| F06 | Part done: chart and Forecasts cards show placeholders while loading. Copilot cards and tab strip not looked at |
+| F07, F09 | Done |
+| Gemini | Client built and unit tested (ADR-0039). Not run against the live API |
+
 ## Build plan
 
 Order: stop being wrong, then become usable, then prove it. Size: S under half a day, M 1-2 days, L 3+.

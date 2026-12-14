@@ -196,6 +196,8 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
                   </li>
                 ))}
               </ul>
+            ) : model.loading ? (
+              <RowsSkeleton rows={5} height={52} />
             ) : (
               <Empty title="No gate results" detail={model.error} />
             )}
@@ -214,8 +216,10 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
                   </li>
                 ))}
               </ul>
+            ) : model.loading ? (
+              <RowsSkeleton rows={6} height={20} />
             ) : (
-              <Empty title="No feature importance" detail="The champion is not a gradient-boosted model." />
+              <Empty title="No feature importance" detail={model.error ?? "The champion is not a gradient-boosted model."} />
             )}
           </Card>
         </div>

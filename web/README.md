@@ -53,3 +53,6 @@ The dev proxy forwards `/v1` to the API and adds the `X-API-Key` header, so the 
 `web/Dockerfile` builds the app and serves `dist/` with nginx (`nginx.conf.template`), which proxies `/v1` to
 `KAIROS_API_URL` and adds `X-API-Key: $KAIROS_WEB_API_KEY` server-side, with response buffering off so the copilot's
 server-sent events stream through. `make up` runs it as the `web` service on :8080 (`KAIROS_WEB_PORT` to move it).
+
+The public proxy (`api/proxy.ts`) is read-only: it forwards GETs and the calculation and chat POSTs,
+and answers 403 to anything else.

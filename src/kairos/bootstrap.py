@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import cast
 
 from kairos.agent.graph import Copilot
@@ -167,7 +168,12 @@ def _build_shared(settings: Settings, llm: LLMClient | None, use_cache: bool) ->
 
 def seed(settings: Settings, wh: WarehouseProtocol | None = None) -> WarehouseProtocol:
     wh = wh or build_warehouse(settings)
-    wh.load(generate(settings.n_stores, settings.n_skus, settings.history_days, seed=settings.seed))
+    end = settings.data_end or date.today() - timedelta(days=1)
+    wh.load(
+        generate(
+            settings.n_stores, settings.n_skus, settings.history_days, str(end), settings.seed
+        )
+    )
     return wh
 
 

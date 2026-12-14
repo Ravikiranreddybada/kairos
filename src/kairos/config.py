@@ -7,6 +7,7 @@ configuration auditable and testable.
 
 from __future__ import annotations
 
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -94,6 +95,7 @@ class Settings(BaseSettings):
     n_stores: int = 4
     n_skus: int = 12
     history_days: int = 730
+    data_end: date | None = Field(None, description="last day of synthetic data; unset = yesterday")
     seed: int = 7
 
     # --- Forecasting --------------------------------------------------------

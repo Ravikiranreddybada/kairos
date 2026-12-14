@@ -19,7 +19,7 @@ export function PageHeader({
 }) {
   return (
     <header className="flex flex-wrap items-end gap-x-6 gap-y-4 pt-1 pb-1 lg:pt-3">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 basis-full sm:grow sm:basis-0">
         {back && (
           <a
             href={back.href}
@@ -127,7 +127,7 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full bg-card p-1 shadow-[var(--shadow-card)]">
+    <div role="radiogroup" aria-label={label} className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-card p-1 shadow-[var(--shadow-card)]">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -137,7 +137,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`h-8 rounded-full px-3.5 text-[13px] whitespace-nowrap transition-[background-color,color] duration-150 ${
+            className={`h-8 shrink-0 rounded-full px-3.5 text-[13px] whitespace-nowrap transition-[background-color,color] duration-150 ${
               on ? "bg-blue font-medium text-white" : "text-text-2 hover:text-text"
             }`}
           >

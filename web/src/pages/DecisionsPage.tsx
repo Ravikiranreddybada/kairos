@@ -43,7 +43,7 @@ export function DecisionsPage({ store }: { store: string }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <Stat label="Pending approval" value={proposals.data ? fmtInt(count("pending")) : "…"} tone="amber" sub="Waiting for a second person" />
-        <Stat label="Approved" value={proposals.data ? fmtInt(count("approved")) : "…"} tone="green" sub="Released to the supplier" />
+        <Stat label="Approved" value={proposals.data ? fmtInt(count("approved")) : "…"} tone="green" sub="Nothing is sent to a supplier" />
         <Stat label="Rejected" value={proposals.data ? fmtInt(count("rejected")) : "…"} tone="red" sub="With a recorded reason" />
         <div className="flex min-w-0 items-center gap-3 rounded-[20px] bg-card px-4 py-3.5 shadow-[var(--shadow-card)]">
           <span

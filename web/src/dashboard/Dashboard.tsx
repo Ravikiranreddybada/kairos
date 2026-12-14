@@ -45,7 +45,7 @@ export function Dashboard({ store, model, worklist }: Props) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1050fr_613fr] lg:gap-[22px]">
-        <DemandChart store={store} skus={items.map((i) => i.sku_id)} sku={sku} onSku={setSku} />
+        <DemandChart store={store} skus={items.map((i) => i.sku_id)} sku={sku} onSku={setSku} pending={worklist.loading} />
         <CoverageGauge model={model} health={health} />
       </div>
 

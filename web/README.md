@@ -1,6 +1,6 @@
 # Kairos web
 
-React + Vite + TypeScript + Tailwind v4. One app shell (top bar with tabs, icon rail, store picker, light/dark toggle)
+React + Vite + TypeScript + Tailwind v4. The landing page is at `/`; the read-only demo starts at `/#/`. One app shell (top bar with tabs, icon rail, store picker, light/dark toggle)
 and these pages on a hash router (`src/shell/router.ts`, no router dependency). Every tab, rail icon, KPI tile, card
 row and chart opens the page with the detail behind it:
 
@@ -12,8 +12,8 @@ row and chart opens the page with the detail behind it:
 - `#/forecasts` **Forecasts** (`src/pages/ForecastsPage.tsx`): backtest metrics, a 28-day forecast tile per SKU,
   drift watch, release gates and feature importance. `?focus=drift|gates` scrolls to that card.
 - `#/inventory?view=all|order|risk|healthy` **Inventory** (`src/pages/InventoryPage.tsx`): the full sortable worklist,
-  filtered by status and category, at class targets or one service level.
-- `#/decisions` **Decisions** (`src/pages/DecisionsPage.tsx`): proposals by status, audit-chain check, lessons, FVA.
+  filtered by status and category before pagination, at saved policy targets or one trial service level.
+- `#/decisions` **Decisions** (`src/pages/DecisionsPage.tsx`): proposals by status, audit-chain check, lessons, override scores, approval, rejection, CSV export, receipt tracking and outcomes.
 - `#/sku/{store}/{sku}` **SKU detail** (`src/pages/SkuPage.tsx`): sales history (`/v1/sales`) with the forecast fan,
   forecast drivers, service-level trade-off, a supply-risk simulator and promotion what-if (sliders call the API),
   the SKU across stores, anomalies, its decisions, and "Propose this order" (planner write; approval stays with a
@@ -24,8 +24,7 @@ row and chart opens the page with the detail behind it:
 Look: the UVentra inventory dashboard reference (`design/references/dashboard/`), tokens in `src/theme.css`
 (shared by every page, light and dark; chat-only surfaces in `src/chat/chat.css` have dark values too). The chat's empty
 state follows the SayHalo reference and its answer view the dark side-panel reference (`design/references/copilot-chat/`),
-both in Kairos colours. Type is Figtree: its zero is narrower than O, so SKU and store codes read correctly. Nobody is signed in (the proxy holds the key), so the UI greets no one: the top bar shows
-the store being planned for. The store defaults to S01 and is remembered in `localStorage`.
+both in Kairos colours. Type is Figtree: its zero is narrower than O, so SKU and store codes read correctly. Guests enter with a server-side read credential. On private installs, humans sign in with a planner, approver or administrator API key or a workspace OIDC access token. Credentials live only in memory. The store defaults to S01 and is remembered in `localStorage`.
 
 ## Run
 
@@ -39,12 +38,15 @@ npm install
 npm run dev                       # http://localhost:5188
 ```
 
-The dev proxy forwards `/v1` to the API and adds the `X-API-Key` header, so the browser never holds a key.
+The dev proxy forwards `/v1` to the API and adds the `X-API-Key` header, and uses a read-only key for the guest. It forwards the private session’s authorization header to FastAPI.
+
+CSV uploads accept store and SKU IDs outside the demo format, such as `NORTH1` and `DRINK-7`.
+When typing IDs in offline Copilot, label them as `store: NORTH1` and `SKU: DRINK-7`.
 
 | Env var | Default | Use |
 |---|---|---|
 | `KAIROS_API_URL` | `http://localhost:8000` | Where the API runs |
-| `KAIROS_WEB_API_KEY` | `dev-key` | Key the proxy sends (must be in `KAIROS_API_KEYS`) |
+| `KAIROS_WEB_API_KEY` | `dev-read-key` | Key the proxy sends (must be in `KAIROS_API_KEYS`) |
 
 `npm run build` type-checks and writes `dist/`. Do not put a key in the client bundle.
 
@@ -56,3 +58,13 @@ server-sent events stream through. `make up` runs it as the `web` service on :80
 
 The public proxy (`api/proxy.ts`) is read-only: it forwards GETs and the calculation and chat POSTs,
 and answers 403 to anything else.
+
+## Browser checks
+
+From the repository root create or reuse a temporary seeded and trained data directory, then run
+`cd web && npx playwright install chromium && KAIROS_DATA_DIR=/path/to/temp-state npm test`.
+The suite starts both servers, uses test credentials and writes only to that temporary workspace.
+It builds and serves the production bundle through Vite preview. Screenshots and failure traces are saved
+in `test-results/`. The test API uses a higher request allowance because all runs share one demo credential.
+Set `KAIROS_UI_TEST_RATE_LIMIT=120` to run a selected case with the default API allowance.
+The hosted Vercel demo remains read-only.

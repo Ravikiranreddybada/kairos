@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import contextvars
 import dataclasses
+import hashlib
 import json
 import re
 import time
@@ -158,14 +159,20 @@ class Copilot:
             return version
         try:
             current = revision()
+            policy_store = getattr(self.ctx.forecasts, "policy_settings", None)
+            if policy_store is not None:
+                policies = policy_store.list()
+                if policies:
+                    payload = [(key, value.model_dump()) for key, value in sorted(policies.items())]
+                    current = f"{current}:{hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()}"
         except Exception:
             log.warning("data revision unavailable; skipping the answer cache", exc_info=True)
             return None
         return f"{version}+{current}" if current else version
 
     def _cache_lookup(self, s: AgentState) -> AgentState:
-        if self.cache is None:
-            return {"cached_payload": None}
+        if self.cache is None or len(s["messages"]) > 1:
+            return {"cached_payload": None, "cache_version": None}
         version = self._cache_version()  # read once: the answer is stored under what it saw
         if version is None:
             return {"cached_payload": None, "cache_version": None}
@@ -272,7 +279,8 @@ class Copilot:
         """Provider outage: answer deterministically from tool evidence already gathered."""
         results = [(t["name"], t["output"]) for t in s.get("tool_log", [])]
         if not results:
-            calls = self._fallback.plan(s["question"])
+            history = [m["content"] for m in s["messages"][:-1] if m["role"] == "user"]
+            calls = self._fallback.plan(s["question"], history)
             ctx = self._session_ctx(s)
             for c in calls:
                 o = execute(ctx, c.name, c.input)
@@ -469,7 +477,7 @@ class Copilot:
     ) -> AgentResult:
         """Side effects of a finished turn: memory, cache, audit log."""
         result = self._result(state, start, tid)
-        if result.status in ("ok", "degraded"):
+        if result.status in ("ok", "cached", "degraded"):
             self.memory.append(session_id, redact_pii(question), result.answer)
         version = state.get("cache_version")
         if (

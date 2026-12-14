@@ -7,7 +7,6 @@ import {
   Moon,
   Question,
   Scales,
-  SignOut,
   SquaresFour,
   Sun,
   type Icon,
@@ -36,7 +35,7 @@ const activeItem =
 export function Rail({ page, theme, onTheme }: { page: Page; theme: Theme; onTheme: (t: Theme) => void }) {
   const view = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("view");
   return (
-    <aside aria-label="Navigation" className="hidden w-[50px] shrink-0 flex-col items-center lg:flex">
+    <aside aria-label="Navigation" className="hidden w-[50px] shrink-0 flex-col items-center xl:flex">
       {/* theme */}
       <div role="group" aria-label="Theme" className="flex flex-col items-center gap-1 rounded-full bg-card p-[3px]">
         {(["light", "dark"] as const).map((t) => {
@@ -76,15 +75,6 @@ export function Rail({ page, theme, onTheme }: { page: Page; theme: Theme; onThe
         <a href={hrefFor("copilot")} aria-label="Help: ask the copilot" title="Help: ask the copilot" className={item}>
           <Question size={22} />
         </a>
-        <button
-          type="button"
-          disabled
-          aria-label="Sign out (the API key is held by the server proxy)"
-          title="Sign-in is handled by the server proxy"
-          className={`${item} disabled:cursor-not-allowed disabled:hover:bg-transparent`}
-        >
-          <SignOut size={22} className="-scale-x-100" />
-        </button>
       </div>
     </aside>
   );

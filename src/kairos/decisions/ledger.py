@@ -30,8 +30,11 @@ import sqlite3
 import threading
 import time
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
+
+from kairos.inventory.policy import PolicyInput, decide
 
 GENESIS = "0" * 64
 
@@ -46,6 +49,17 @@ def _canon(obj: Any) -> str:
 
 def _confidence(n: int) -> str:
     return "high" if n >= 8 else "medium" if n >= 3 else "low"
+
+
+def _order_transition(proposal: Any, received: bool) -> tuple[str, str]:
+    if proposal["status"] != "approved" or not proposal["final_qty"]:
+        raise LedgerError("only approved proposals with a positive quantity can be ordered")
+    if received and not proposal["ordered_at"]:
+        raise LedgerError("mark the order placed before recording receipt")
+    column, action = ("received_at", "received") if received else ("ordered_at", "ordered")
+    if proposal[column] is not None:
+        raise LedgerError(f"this order was already marked {action}")
+    return column, action
 
 
 class DecisionLedger:
@@ -69,6 +83,12 @@ class DecisionLedger:
                     actor TEXT, data TEXT, prev_hash TEXT, hash TEXT);
                 """
             )
+
+            columns = {row[1] for row in self._con.execute("PRAGMA table_info(proposals)")}
+            for field in ("ordered_at", "received_at"):
+                if field not in columns:
+                    self._con.execute(f"ALTER TABLE proposals ADD COLUMN {field} REAL")
+            self._con.commit()
 
     # ------------------------------------------------------------- audit chain
     def _append(self, proposal_id: str, action: str, actor: str, data: dict[str, Any]) -> None:
@@ -105,11 +125,19 @@ class DecisionLedger:
         return [{**dict(r), "data": json.loads(r["data"])} for r in rows]
 
     # ----------------------------------------------------------- transitions
-    def propose(self, snapshot: dict[str, Any], actor: str) -> dict[str, Any]:
+    def propose(self, snapshot: dict[str, Any], actor: str, *, reuse_pending: bool = False) -> dict[str, Any]:
         """Freeze a policy recommendation (output of ``ForecastService.inventory_policy``)."""
         d = snapshot["decision"]
         pid = f"PO-{uuid.uuid4().hex[:10]}"
-        with self._lock:
+        with self._lock, self._con:
+            if reuse_pending:
+                self._con.execute("BEGIN IMMEDIATE")
+                pending = self._con.execute(
+                    "SELECT * FROM proposals WHERE store_id=? AND sku_id=? AND status='pending' "
+                    "ORDER BY created_at DESC LIMIT 1", (d["store_id"], d["sku_id"]),
+                ).fetchone()
+                if pending is not None:
+                    return self._public(pending)
             self._con.execute(
                 "INSERT INTO proposals(id, created_at, store_id, sku_id, run_id, proposed_by, recommended_qty, "
                 "snapshot, status) VALUES (?,?,?,?,?,?,?,?, 'pending')",
@@ -153,6 +181,14 @@ class DecisionLedger:
             self._con.commit()
         return self.get(proposal_id)
 
+    def track_order(self, proposal_id: str, received: bool, actor: str) -> dict[str, Any]:
+        with self._lock, self._con:
+            column, action = _order_transition(self._row(proposal_id), received)
+            stamp = time.time()
+            self._con.execute(f"UPDATE proposals SET {column}=? WHERE id=?", (stamp, proposal_id))
+            self._append(proposal_id, action, actor, {column: stamp})
+        return self.get(proposal_id)
+
     # ----------------------------------------------------------------- reads
     def _row(self, proposal_id: str) -> sqlite3.Row:
         r = self._con.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
@@ -167,7 +203,7 @@ class DecisionLedger:
         d = snap["decision"]
         out["recommendation"] = {k: d.get(k) for k in ("reorder_point", "safety_stock", "inventory_position",
                                                        "stockout_probability", "service_level", "rationale")}
-        out.update(_hindsight(out, d))
+        out.update(_hindsight(out, snap.get("policy_snapshot")))
         return out
 
     def get(self, proposal_id: str) -> dict[str, Any]:
@@ -227,11 +263,15 @@ class DecisionLedger:
         self._con.close()
 
 
-def _hindsight(p: dict[str, Any], d: dict[str, Any]) -> dict[str, Any]:
-    """Ideal order in hindsight = realised demand + safety stock - inventory position (>= 0)."""
-    if p.get("actual_demand") is None or p.get("status") != "approved":
-        return {"hindsight_ideal_qty": None, "model_error": None, "planner_error": None}
-    ideal = max(0.0, float(p["actual_demand"]) + float(d["safety_stock"]) - float(d["inventory_position"]))
-    return {"hindsight_ideal_qty": round(ideal, 1),
+def _hindsight(p: dict[str, Any], snapshot: dict[str, Any] | None) -> dict[str, Any]:
+    """Replay the same reorder policy using the realised average daily demand."""
+    window = snapshot["lead_time_mean"] + snapshot["review_days"] if snapshot else None
+    if snapshot is None or not window or p.get("actual_demand") is None or p.get("status") != "approved":
+        return {"outcome_window_days": window, "hindsight_ideal_qty": None,
+                "model_error": None, "planner_error": None}
+    original = PolicyInput(**snapshot)
+    realised_daily = float(p["actual_demand"]) / window
+    ideal = decide(replace(original, daily_mean=realised_daily)).order_qty
+    return {"outcome_window_days": window, "hindsight_ideal_qty": round(ideal, 1),
             "model_error": round(abs(float(p["recommended_qty"]) - ideal), 1),
             "planner_error": round(abs(float(p["final_qty"]) - ideal), 1)}

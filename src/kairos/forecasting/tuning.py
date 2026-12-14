@@ -23,6 +23,7 @@ def tune_lightgbm(
     gate_folds: int,
     trials: int,
     seed: int,
+    holidays: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Return best GBM parameters from folds strictly before outer gate folds."""
     try:
@@ -46,7 +47,7 @@ def tune_lightgbm(
             "bagging_fraction": trial.suggest_float("bagging_fraction", 0.6, 1.0),
             "lambda_l2": trial.suggest_float("lambda_l2", 0.01, 10.0, log=True),
         }
-        oof = backtest(LightGBMGlobal(horizon, seed=seed, **params), inner_sales, skus, horizon, inner_folds)
+        oof = backtest(LightGBMGlobal(horizon, seed=seed, holiday_dates=holidays, **params), inner_sales, skus, horizon, inner_folds)
         return float(summarize(oof, None)["wape"])
 
     study = optuna.create_study(direction="minimize", sampler=optuna.samplers.TPESampler(seed=seed))

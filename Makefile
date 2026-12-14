@@ -61,7 +61,7 @@ docker:            ## production image (no data baked in)
 	docker build --target runtime -t kairos:local .
 
 docker-demo:       ## demo image with synthetic data and a champion
-	docker build --target demo -t kairos:demo .
+	docker build --target demo --build-arg KAIROS_DATA_END="$$(date -u -d yesterday +%F)" -t kairos:demo .
 
 backup:            ## make backup OUT=/path/to/empty/dir
 	$(BIN)/kairos backup --out "$(OUT)"

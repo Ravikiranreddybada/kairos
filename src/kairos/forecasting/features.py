@@ -31,6 +31,7 @@ def build_frame(
     future: pd.DataFrame | None,
     skus: pd.DataFrame,
     horizon: int,
+    holiday_dates: tuple[str, ...] = (),
 ) -> pd.DataFrame:
     """Return history (+ optional future rows) with features attached.
 
@@ -77,7 +78,7 @@ def build_frame(
     frame["month"] = d.dt.month
     frame["doy_sin"] = np.sin(2 * np.pi * d.dt.dayofyear / 365.25)
     frame["doy_cos"] = np.cos(2 * np.pi * d.dt.dayofyear / 365.25)
-    frame["festival"] = festival_flag(pd.DatetimeIndex(d))
+    frame["festival"] = np.maximum(festival_flag(pd.DatetimeIndex(d)), d.isin(pd.to_datetime(list(holiday_dates))))
     frame["on_promo"] = frame["on_promo"].astype(int)
     frame["promo_ended_3d"] = (
         frame.groupby(KEYS, sort=False)["on_promo"].transform(lambda s: s.shift(1).rolling(3, min_periods=1).max())

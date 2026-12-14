@@ -129,10 +129,16 @@ def summarize(rows: list[dict[str, Any]], thresholds: dict[str, float]) -> dict[
     }
 
 
-def run(system: System, out_path: str | Path | None = None) -> dict[str, Any]:
+def run(system: System, out_path: str | Path | None = None, *, require_real: bool = False) -> dict[str, Any]:
     rows = [score_case(system, c) for c in load_cases()]
-    report = {"summary": summarize(rows, load_thresholds()), "rows": rows,
-              "data_version": system.forecasts.data_version}
+    summary = summarize(rows, load_thresholds())
+    incomplete = [r["id"] for r in rows if r["status"] in {"degraded", "budget_exhausted", "cached"}]
+    summary["provider"] = system.settings.llm_provider
+    summary["incomplete_cases"] = incomplete
+    if require_real and (incomplete or not any(r["cost_usd"] > 0 for r in rows)):
+        summary["failures"].append("The provider did not complete the whole evaluation with live usage.")
+        summary["gate_passed"] = False
+    report = {"summary": summary, "rows": rows, "data_version": system.forecasts.data_version}
     if out_path:
         Path(out_path).parent.mkdir(parents=True, exist_ok=True)
         Path(out_path).write_text(json.dumps(report, indent=2, default=str))

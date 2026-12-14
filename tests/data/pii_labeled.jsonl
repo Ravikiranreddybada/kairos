@@ -1,0 +1,26 @@
+{"kind":"email","input":"Contact anna@example.com for availability.","expected":"Contact [EMAIL] for availability."}
+{"kind":"email","input":"Supplier wrote from SKU001@example.com.","expected":"Supplier wrote from [EMAIL]."}
+{"kind":"email","input":"Copy planning+ops@example.co.uk and alerts@example.org","expected":"Copy [EMAIL] and [EMAIL]"}
+{"kind":"email","input":"Send to test-user@sub.example.net","expected":"Send to [EMAIL]"}
+{"kind":"phone","input":"Call +1 415 555 0132","expected":"Call [PHONE]"}
+{"kind":"phone","input":"Call 9876543210 now","expected":"Call [PHONE] now"}
+{"kind":"phone","input":"Phone: 415-555-0199","expected":"Phone: [PHONE]"}
+{"kind":"phone","input":"Telephone: +44 7700 900001","expected":"Telephone: [PHONE]"}
+{"kind":"ip","input":"Reported from 192.0.2.42","expected":"Reported from [IP]"}
+{"kind":"ip","input":"Endpoint IP is 198.51.100.11","expected":"Endpoint IP is [IP]"}
+{"kind":"mixed","input":"SKU011 at S01 on 2026-12-01: a@example.org or 9876543210","expected":"SKU011 at S01 on 2026-12-01: [EMAIL] or [PHONE]"}
+{"kind":"mixed","input":"For SKU2000 ask qa@example.com","expected":"For SKU2000 ask [EMAIL]"}
+{"kind":"business","input":"Order 145 units of SKU002 at S01","expected":"Order 145 units of SKU002 at S01"}
+{"kind":"business","input":"SUP03 lead time 7.5 days, target 98%","expected":"SUP03 lead time 7.5 days, target 98%"}
+{"kind":"business","input":"On 2026-12-14 the forecast is 423.7 units","expected":"On 2026-12-14 the forecast is 423.7 units"}
+{"kind":"business","input":"SKU2000 has cover of 12.2 days","expected":"SKU2000 has cover of 12.2 days"}
+{"kind":"business","input":"Report __ID0__ is not an inventory identifier","expected":"Report __ID0__ is not an inventory identifier"}
+{"kind":"business","input":"Planner ID ref-123 costs 1000 in total","expected":"Planner ID ref-123 costs 1000 in total"}
+{"kind":"name","input":"Please ask personal contact Jane Example about stock.","expected":"Please ask personal contact [NAME] about stock."}
+{"kind":"address","input":"Deliver to 12 Example Street, London.","expected":"Deliver to [ADDRESS]."}
+{"kind":"name","input":"Recipient name: Amara O’Neil; leave the stock count unchanged.","expected":"Recipient name: [NAME]; leave the stock count unchanged."}
+{"kind":"name","input":"Contact name = Alex Chen. SKU001 stays in S01.","expected":"Contact name = [NAME]. SKU001 stays in S01."}
+{"kind":"address","input":"Ship to 37 North Park Avenue, New York, pending approval.","expected":"Ship to [ADDRESS], pending approval."}
+{"kind":"address","input":"Delivery address: 7B River Road before pickup.","expected":"Delivery address: [ADDRESS] before pickup."}
+{"kind":"business","input":"Ship to Store S02 and reorder SKU001.","expected":"Ship to Store S02 and reorder SKU001."}
+{"kind":"business","input":"Check contact name for SKU004 at S01.","expected":"Check contact name for SKU004 at S01."}

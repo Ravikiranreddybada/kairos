@@ -34,6 +34,8 @@ class RequestLimitMiddleware:
         system = getattr(getattr(scope.get("app"), "state", None), "system", None)
         settings = getattr(system, "settings", None)
         max_body = getattr(settings, "max_body_bytes", DEFAULT_MAX_BODY_BYTES)
+        if scope["method"] == "POST" and scope["path"] == "/v1/admin/ingest/csv":
+            max_body = getattr(settings, "max_upload_bytes", max_body)
         max_header = getattr(settings, "max_header_bytes", DEFAULT_MAX_HEADER_BYTES)
 
         headers = scope.get("headers", [])

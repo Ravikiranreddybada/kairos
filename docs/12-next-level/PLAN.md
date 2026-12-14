@@ -2,7 +2,7 @@
 
 Audit of 2026-12-10: the code, the resume claims and their caveats, the "NOT RUN / PARTIAL" notes in
 `10-production-readiness/tasks/`, and the live demo (desktop and mobile screenshots, read-only requests).
-Nothing here is built yet. Session prompts: [BUILD_PROMPT.md](BUILD_PROMPT.md), [AUDIT_PROMPT.md](AUDIT_PROMPT.md). **Seen** = observed directly. **Code** = read in code or notes, not triggered.
+This table preserves the original audit findings. See the [delivery report](DELIVERY.md) for current implementation and verification. Session prompts: [BUILD_PROMPT.md](BUILD_PROMPT.md), [AUDIT_PROMPT.md](AUDIT_PROMPT.md). **Seen** = observed directly. **Code** = read in code or notes, not triggered.
 
 Severity: **S1** wrong or unsafe in front of a visitor · **S2** a claim or feature that does not hold up ·
 **S3** polish and proof.

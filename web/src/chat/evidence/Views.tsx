@@ -1,5 +1,6 @@
+import { useMoney } from "../../currency";
 import type { ReactNode } from "react";
-import { money, pct, signedPct, units, whole } from "../../format";
+import { pct, signedPct, units, whole } from "../../format";
 import type {
   Anomalies,
   Explain,
@@ -37,7 +38,7 @@ function Bar({ value, max, tone = "ink" }: { value: number; max: number; tone?: 
 
 function Table({ head, rows, align }: { head: string[]; rows: ReactNode[][]; align?: ("l" | "r")[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} aria-label={head.join(", ")} role="region">
       <table className="w-full border-collapse text-[12.5px]">
         <thead>
           <tr>
@@ -73,6 +74,7 @@ const Note = ({ children }: { children: ReactNode }) => <p className="mt-3 text-
 // --------------------------------------------------------------- views
 
 function PolicyView({ p }: { p: Policy }) {
+  const money = useMoney();
   const d = p.decision;
   const maxSs = Math.max(...p.tradeoff.map((t) => t.safety_stock));
   return (
@@ -84,7 +86,7 @@ function PolicyView({ p }: { p: Policy }) {
         <Field label="Reorder point" value={units(d.reorder_point)} />
         <Field label="Inventory position" value={units(d.inventory_position)} />
         <Field label="Safety stock" value={units(d.safety_stock)} />
-        <Field label="Days of cover" value={units(d.days_of_cover)} />
+        <Field label="Days of cover" value={d.days_of_cover == null ? "No forecast demand" : units(d.days_of_cover)} />
         <Field label="EOQ" value={units(d.eoq)} />
         <Field label="Lead time" value={`${units(p.inputs.lead_time_mean)} d ± ${units(p.inputs.lead_time_std)}`} />
       </Fields>
@@ -167,6 +169,7 @@ function StressView({ s }: { s: Stress }) {
 }
 
 function NetworkView({ n }: { n: Network }) {
+  const money = useMoney();
   return (
     <div>
       <Table
@@ -185,14 +188,14 @@ function NetworkView({ n }: { n: Network }) {
 }
 
 function WhatIfView({ w }: { w: WhatIf }) {
-  const max = Math.max(w.baseline_units, w.promo_units);
+  const max = Math.max(w.baseline_units, w.promo_units ?? 0, 1);
   return (
     <div>
       <div className="grid gap-2 text-[13px]">
         {[
           ["Without promotion", w.baseline_units],
           ["With 15% promotion", w.promo_units],
-        ].map(([label, v]) => (
+        ].filter(([, v]) => v !== null).map(([label, v]) => (
           <div key={label as string} className="grid grid-cols-[132px_minmax(0,1fr)_64px] items-center gap-3">
             <span className="text-text">{label}</span>
             <Bar value={v as number} max={max} />
@@ -201,9 +204,8 @@ function WhatIfView({ w }: { w: WhatIf }) {
         ))}
       </div>
       <Fields>
-        <Field label="Uplift" value={signedPct(w.uplift_pct)} />
-        <Field label="Post-promo dip" value={units(w.post_promo_dip_units)} />
-        <Field label="Net extra units" value={units(w.net_incremental_units)} />
+        <Field label="Uplift" value={w.uplift_pct === null ? "Unavailable" : signedPct(w.uplift_pct)} />
+        {w.uplift_pct !== null && <Field label="95% confidence interval" value={`${w.uplift_estimate.promo_ci_low_pct}% to ${w.uplift_estimate.promo_ci_high_pct}%`} />}
       </Fields>
       <Note>
         {w.days}-day promotion from <span className="tabular-nums">{w.start_date}</span>.
@@ -217,8 +219,7 @@ function ExplainView({ e }: { e: Explain }) {
   return (
     <div>
       <p className="mb-2 text-[13px] text-text">
-        From a baseline of <span className="tabular-nums text-text">{units(e.baseline_units_per_day)}</span> units a day to{" "}
-        <span className="tabular-nums text-text">{units(e.model_units_per_day)}</span> forecast.
+        Published {e.served_model} forecast averages <span className="tabular-nums">{units(e.served_units_per_day)}</span> units/day.
       </p>
       <ul className="grid gap-1.5">
         {e.drivers.map((d) => (
@@ -331,6 +332,17 @@ export function EvidenceView({ name, data, input, citations }: { name: string; d
       return <ForecastFan f={data as Forecast} />;
     case "inventory_policy":
       return <PolicyView p={data as Policy} />;
+    case "inventory_status": {
+      const stock = data as { as_of: string; on_hand_units: number; on_order_units: number; days_of_cover?: number | null };
+      return <Fields>
+        <Field label="On hand" value={whole(stock.on_hand_units)} />
+        <Field label="On order" value={whole(stock.on_order_units)} />
+        <Field label="Snapshot date" value={stock.as_of} />
+        {stock.days_of_cover !== undefined && <Field label="Days of cover" value={stock.days_of_cover == null ? "No forecast demand" : units(stock.days_of_cover)} />}
+      </Fields>;
+    }
+    case "sales_totals":
+      return <SalesTotalsView result={data as SalesTotals} />;
     case "reorder_worklist":
       return <WorklistView w={data as Worklist} />;
     case "simulate_supply_risk":
@@ -350,4 +362,31 @@ export function EvidenceView({ name, data, input, citations }: { name: string; d
     default:
       return <pre className="tabular-nums overflow-x-auto text-[11.5px]">{JSON.stringify(data, null, 2)}</pre>;
   }
+}
+
+interface SalesTotals {
+  metric: "units" | "revenue";
+  group_by?: string;
+  start?: string;
+  end?: string;
+  data_as_of?: string;
+  rows?: { group: string | null; total: number }[];
+  error?: string;
+}
+
+function SalesTotalsView({ result }: { result: SalesTotals }) {
+  const money = useMoney();
+  if (result.error || !result.rows?.length) {
+    return <p className="text-sm">{result.error ?? "No sales match these filters."}</p>;
+  }
+  const format = result.metric === "revenue" ? money : units;
+  return (
+    <>
+      <p className="mb-2 text-sm text-text-2">
+        {result.start && `From ${result.start}. `}{result.end && `Through ${result.end}. `}Sales data as of {result.data_as_of}.
+      </p>
+      <Table head={[result.group_by ?? "Scope", result.metric === "revenue" ? "Revenue" : "Units sold"]}
+        align={["l", "r"]} rows={result.rows.map((row) => [row.group ?? "Total", format(row.total)])} />
+    </>
+  );
 }

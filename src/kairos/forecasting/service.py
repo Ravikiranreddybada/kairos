@@ -39,6 +39,7 @@ from kairos.inventory.policy import (
     service_level_tradeoff,
     sigma_from_interval,
 )
+from kairos.inventory.settings import PlanningSettings, PolicySettingsStore
 from kairos.inventory.simulate import SimInput, simulate
 from kairos.observability import FEATURE_OUT_OF_RANGE, get_logger
 
@@ -85,10 +86,11 @@ class ForecastService:
     def __init__(self, wh: Warehouse, settings: Settings, registry: Registry | None = None) -> None:
         self.wh = wh
         self.settings = settings
+        self.policy_settings = PolicySettingsStore(settings)
         self.registry = registry or Registry(settings.registry_dir)
         self._loaded: _Loaded | None = None
         self._lock = threading.Lock()
-        self._health_cache: dict[tuple[str, int], dict[str, Any]] = {}
+        self._health_cache: dict[tuple[str, str, int], dict[str, Any]] = {}
 
     # -- model lifecycle -----------------------------------------------------
     def _current(self) -> _Loaded:
@@ -102,7 +104,7 @@ class ForecastService:
                 why: str | None = "champion has no gradient-boosting model"
                 if self.registry.store.exists(f"runs/{champion}/lightgbm.txt"):
                     meta = json.loads(self.registry.read_file(champion, "lightgbm_meta.json"))
-                    gbm = LightGBMGlobal(meta["horizon"])
+                    gbm = LightGBMGlobal(meta["horizon"], holiday_dates=tuple(meta.get("holiday_dates", ())))
                     gbm.booster = lgb.Booster(
                         model_str=self.registry.read_file(champion, "lightgbm.txt")
                     )
@@ -133,6 +135,7 @@ class ForecastService:
         m = cur.manifest
         return {
             "run_id": cur.run_id,
+            "currency": self.settings.currency,
             "spec": m["spec"],
             "metrics": m["metrics"],
             "gates": m["gates"],
@@ -154,11 +157,32 @@ class ForecastService:
         )
         if df.empty:
             raise NotFound(f"no forecast for {store_id}/{sku_id}")
+        return self._forecast_response(store_id, sku_id, horizon_days, df)
+
+    def forecasts_for_skus(self, store_id: str, skus: list[str], horizon_days: int) -> list[dict[str, Any]]:
+        self._current()
+        horizon_days = max(1, min(horizon_days, self.settings.horizon_days))
+        rows = self.wh.query(
+            "SELECT sku_id, date, yhat, lo, hi, model, run_id FROM fact_forecast "
+            "WHERE store_id = ? AND sku_id IN (SELECT unnest(?)) "
+            "QUALIFY row_number() OVER (PARTITION BY sku_id ORDER BY date) <= ? "
+            "ORDER BY sku_id, date",
+            [store_id, skus, horizon_days],
+        )
+        return [
+            self._forecast_response(store_id, str(sku_id), horizon_days, daily)
+            for sku_id, daily in rows.groupby("sku_id", sort=False)
+        ]
+
+    def _forecast_response(
+        self, store_id: str, sku_id: str, horizon_days: int, df: pd.DataFrame
+    ) -> dict[str, Any]:
         return {
             "store_id": store_id,
             "sku_id": sku_id,
             "horizon_days": horizon_days,
             "total_units": round(float(df.yhat.sum()), 1),
+            "total_bounds_method": "sum_of_daily_endpoints",
             "total_lo": round(float(df.lo.sum()), 1),
             "total_hi": round(float(df.hi.sum()), 1),
             "interval": f"{round(100 * (1 - self.settings.interval_alpha))}%",
@@ -174,6 +198,26 @@ class ForecastService:
                 for r in df.itertuples()
             ],
         }
+
+    def inventory_status(self, store_id: str, sku_id: str, include_cover: bool = False) -> dict[str, Any]:
+        rows = self.wh.query(
+            "SELECT as_of, on_hand_units, on_order_units FROM fact_inventory "
+            "WHERE store_id = ? AND sku_id = ? ORDER BY as_of DESC LIMIT 1",
+            [store_id, sku_id],
+        )
+        if rows.empty:
+            raise NotFound(f"no inventory for {store_id}/{sku_id}")
+        row = rows.iloc[0]
+        result = {
+            "store_id": store_id,
+            "sku_id": sku_id,
+            "as_of": str(pd.Timestamp(row.as_of).date()),
+            "on_hand_units": int(row.on_hand_units),
+            "on_order_units": int(row.on_order_units),
+        }
+        if include_cover:
+            result["days_of_cover"] = self.inventory_policy(store_id, sku_id)["decision"]["days_of_cover"]
+        return result
 
     def _classes(self) -> dict[tuple[str, str], str]:
         """ABC/XYZ class per series, recomputed when ingested data or the champion changes."""
@@ -201,35 +245,52 @@ class ForecastService:
         sku_id: str,
         service_level: float | None,
         lead_time_override: float | None,
+        overrides: PlanningSettings | None = None,
     ) -> PolicyInput:
-        row = self.wh.query(
-            """
-            SELECT k.unit_cost, k.base_price, k.supplier_id, k.holding_cost_rate_annual,
+        rows = self._inventory_inputs(store_id, sku_id)
+        if rows.empty:
+            raise NotFound(f"unknown store/sku {store_id}/{sku_id}")
+        if overrides is None:
+            overrides = self.policy_settings.list(store_id).get((store_id, sku_id), PlanningSettings())
+        daily = pd.DataFrame(self.forecast(store_id, sku_id, self.settings.horizon_days)["daily"])
+        row = rows.iloc[0]
+        lead = self._lead_time(str(row.supplier_id), float(row.lead_time_mean_days), float(row.lead_time_std_days))
+        return self._policy_inputs_from_rows(
+            store_id, sku_id, service_level, lead_time_override, overrides, row, daily,
+            lead, self._classes().get((store_id, sku_id)),
+        )
+
+    def _inventory_inputs(self, store_id: str, sku_id: str | None = None) -> pd.DataFrame:
+        sql = """
+            SELECT k.sku_id, k.category, k.unit_cost, k.base_price, k.supplier_id, k.holding_cost_rate_annual,
                    s.lead_time_mean_days, s.lead_time_std_days, s.moq_units, i.on_hand_units, i.on_order_units
             FROM dim_sku k JOIN dim_supplier s USING (supplier_id)
             JOIN fact_inventory i ON i.sku_id = k.sku_id AND i.store_id = ?
-            WHERE k.sku_id = ?
-            """,
-            [store_id, sku_id],
-        )
-        if row.empty:
-            raise NotFound(f"unknown store/sku {store_id}/{sku_id}")
-        r = row.iloc[0]
-        fc = self.forecast(store_id, sku_id, self.settings.horizon_days)
-        lead = self._lead_time(
-            str(r.supplier_id), float(r.lead_time_mean_days), float(r.lead_time_std_days)
-        )
-        L = float(lead_time_override or lead.mean)
-        cls = self._classes().get((store_id, sku_id))
+        """
+        return self.wh.query(sql + " WHERE k.sku_id = ?", [store_id, sku_id]) if sku_id else self.wh.query(sql, [store_id])
+
+    def _policy_inputs_from_rows(
+        self, store_id: str, sku_id: str, service_level: float | None, lead_time_override: float | None,
+        overrides: PlanningSettings, r: Any, daily: pd.DataFrame, lead: LeadTime, cls: str | None,
+    ) -> PolicyInput:
+        L = float(lead_time_override or overrides.lead_time_days or lead.mean)
         source = "caller"
+        if service_level is None and overrides.service_level is not None:
+            service_level = overrides.service_level
+            source = "planner_settings"
         if service_level is None:
             matrix = self.settings.service_level_matrix
             service_level = matrix.get(cls or "", 0.95)
             source = "abc_xyz_class" if cls in matrix else "default"
-        window = fc["daily"][: max(1, round(L))]
-        d = sum(x["yhat"] for x in window) / len(window)
+        window = daily.head(max(1, round(L)))
+        as_of = pd.Timestamp(daily.date.iloc[0]) + pd.Timedelta(days=L - 1)
+        expiry = overrides.expiry_date
+        expiring = (min(float(r.on_hand_units), overrides.expiring_units or 0)
+                    if expiry and pd.Timestamp(expiry) <= as_of else 0)
+        d = float(window.yhat.mean())
         sig = sum(
-            sigma_from_interval(x["lo"], x["hi"], self.settings.interval_alpha) for x in window
+            sigma_from_interval(lo, hi, self.settings.interval_alpha)
+            for lo, hi in zip(window.lo, window.hi, strict=True)
         ) / len(window)
         return PolicyInput(
             store_id=store_id,
@@ -238,18 +299,21 @@ class ForecastService:
             daily_sigma=sig,
             lead_time_mean=L,
             lead_time_std=lead.std,
-            on_hand=float(r.on_hand_units),
+            on_hand=float(r.on_hand_units) - expiring,
+            expiring_units=expiring,
             on_order=float(r.on_order_units),
             unit_cost=float(r.unit_cost),
             holding_rate_annual=float(r.holding_cost_rate_annual),
-            moq=float(r.moq_units),
+            moq=float(r.moq_units) if overrides.minimum_order is None else overrides.minimum_order,
             service_level=service_level,
-            pack_size=self.settings.sku_pack_sizes.get(sku_id, 1),
-            capacity_units=self.settings.store_capacity_units.get(store_id),
+            pack_size=overrides.pack_size or self.settings.sku_pack_sizes.get(sku_id, 1),
+            capacity_units=(self.settings.store_capacity_units.get(store_id)
+                            if overrides.capacity_units is None else overrides.capacity_units),
             unit_margin=max(float(r.base_price) - float(r.unit_cost), 0.0),
             abc_xyz=cls,
             service_level_source=source,
-            lead_time_source="override" if lead_time_override else lead.source,
+            lead_time_source=("override" if lead_time_override else
+                              "planner_settings" if overrides.lead_time_days else lead.source),
         )
 
     def inventory_policy(
@@ -262,6 +326,7 @@ class ForecastService:
         p = self._policy_input(store_id, sku_id, service_level, lead_time_override)
         return {
             "decision": decide(p).to_dict(),
+            "policy_snapshot": dataclasses.asdict(p),
             "tradeoff": service_level_tradeoff(p),
             "inputs": {
                 "daily_mean": round(p.daily_mean, 2),
@@ -269,6 +334,7 @@ class ForecastService:
                 "lead_time_mean": p.lead_time_mean,
                 "lead_time_std": p.lead_time_std,
                 "lead_time_source": p.lead_time_source,
+                "expiring_units": p.expiring_units,
                 "abc_xyz": p.abc_xyz,
                 "service_level_source": p.service_level_source,
             },
@@ -277,7 +343,7 @@ class ForecastService:
 
     def _check_ranges(self, cur: _Loaded, history: pd.DataFrame, future: pd.DataFrame) -> None:
         assert cur.gbm is not None and cur.gbm.skus is not None
-        frame = build_frame(history, future, cur.gbm.skus, cur.gbm.horizon)
+        frame = build_frame(history, future, cur.gbm.skus, cur.gbm.horizon, cur.gbm.holiday_dates)
         self._record_out_of_range(cur, frame[frame["is_future"]])
 
     def _record_out_of_range(self, cur: _Loaded, served: pd.DataFrame) -> None:
@@ -291,45 +357,36 @@ class ForecastService:
     def what_if_promo(
         self, store_id: str, sku_id: str, start_date: str | None = None, days: int = 7
     ) -> dict[str, Any]:
-        cur = self._current()
-        if cur.gbm is None:
-            raise NotReady(f"what-if unavailable: {cur.gbm_unavailable}")
-        hist = self.wh.sales()
-        series = hist[(hist.store_id == store_id) & (hist.sku_id == sku_id)]
+        from kairos.forecasting.uplift import estimate_uplift
+
+        forecast = self.forecast(store_id, sku_id, self.settings.horizon_days)
+        series = self.wh.sales(store_id, sku_id)
         if series.empty:
             raise NotFound(f"unknown store/sku {store_id}/{sku_id}")
-        H = cur.gbm.horizon
-        first = hist["date"].max() + pd.Timedelta(days=1)
-        start = pd.Timestamp(start_date) if start_date else first
-        start = min(max(start, first), first + pd.Timedelta(days=H - days))
-        promo_days = pd.date_range(start, periods=days, freq="D")
-        plan = pd.DataFrame({"store_id": store_id, "sku_id": sku_id, "date": promo_days})
-
-        base_f = future_frame(hist, H)
-        promo_f = future_frame(hist, H, plan)
-        self._check_ranges(cur, hist, promo_f)
-        base = cur.gbm.predict(hist, base_f)
-        promo = cur.gbm.predict(hist, promo_f)
-        key = (base.store_id == store_id) & (base.sku_id == sku_id)
-        b, p = base[key].set_index("date")["yhat"], promo[key].set_index("date")["yhat"]
-        window = b.index.isin(promo_days)
-        post = (b.index > promo_days[-1]) & (b.index <= promo_days[-1] + pd.Timedelta(days=3))
-        base_units, promo_units = float(b[window].sum()), float(p[window].sum())
-        dip = float(p[post].sum() - b[post].sum())
-        from kairos.forecasting.uplift import estimate_uplift
+        daily = forecast["daily"]
+        days = min(days, len(daily))
+        first = pd.Timestamp(daily[0]["date"])
+        latest = pd.Timestamp(daily[-days]["date"])
+        requested = pd.Timestamp(start_date) if start_date else first
+        start = min(max(requested, first), latest)
+        offset = (start - first).days
+        baseline = sum(row["yhat"] for row in daily[offset:offset + days])
         uplift = estimate_uplift(series)
+        pct = uplift["promo_uplift_pct"]
+        change = baseline * float(pct) / 100 if pct is not None else None
         return {
             "store_id": store_id,
             "sku_id": sku_id,
             "start_date": str(start.date()),
+            "requested_start_date": str(requested.date()) if start_date else None,
             "days": days,
-            "baseline_units": round(base_units, 1),
-            "promo_units": round(promo_units, 1),
-            "uplift_pct": round(100 * (promo_units / base_units - 1), 1) if base_units else None,
-            "post_promo_dip_units": round(dip, 1),
-            "net_incremental_units": round(promo_units - base_units + dip, 1),
+            "baseline_units": round(baseline, 1),
+            "promo_units": round(baseline + change, 1) if change is not None else None,
+            "uplift_pct": pct,
+            "post_promo_dip_units": None,
+            "net_incremental_units": None,
             "uplift_estimate": uplift,
-            "run_id": cur.run_id,
+            "run_id": forecast["run_id"],
         }
 
     def explain(self, store_id: str, sku_id: str, horizon_days: int = 28) -> dict[str, Any]:
@@ -344,13 +401,37 @@ class ForecastService:
         where ``typical_day`` is the geometric mean of the daily predictions.
         """
         cur = self._current()
+        served = self.forecast(store_id, sku_id, horizon_days)
+        name = served["model"]
+        rec = cur.manifest.get("settings", {}).get("reconciliation_method")
+        served_explanation = {
+            "store_id": store_id, "sku_id": sku_id, "horizon_days": len(served["daily"]),
+            "served_units_per_day": round(served["total_units"] / len(served["daily"]), 2),
+            "served_model": name, "reconciliation_method": rec, "run_id": cur.run_id,
+        }
+        simple = {
+            "ets": "ETS smooths historical demand, including level and seasonality where supported.",
+            "croston_tsb": "Croston TSB estimates how often demand occurs and its size when it occurs.",
+            "seasonal_naive": "Seasonal naive repeats recent comparable weekday demand.",
+            "nhits": "N-HiTS learns demand patterns across multiple time scales from the sales history.",
+            "tft": "Temporal Fusion Transformer learns a sequence forecast from the sales history.",
+            "chronos": "Chronos uses a pretrained time-series model to forecast from the observed series.",
+        }
+        if name not in {"lightgbm", "lightgbm_tuned", "stacked", "ensemble"}:
+            return {**served_explanation, "explained_model": name, "drivers": [],
+                    "baseline_units_per_day": None, "model_units_per_day": None,
+                    "note": simple.get(name, f"Served model: {name}.")}
+        weights = cur.manifest.get("stack_weights", {}) if name == "stacked" else {}
+        if name == "ensemble":
+            weights = {"ets": 0.5, "lightgbm": 0.5}
+        served_explanation["components"] = weights
         if cur.gbm is None or cur.gbm.booster is None or cur.gbm.skus is None:
             raise NotReady(f"explanation unavailable: {cur.gbm_unavailable}")
         hist = self.wh.sales(store_id, sku_id)
         if hist.empty:
             raise NotFound(f"unknown store/sku {store_id}/{sku_id}")
         H = cur.gbm.horizon
-        frame = build_frame(hist, future_frame(hist, H), cur.gbm.skus, H)
+        frame = build_frame(hist, future_frame(hist, H), cur.gbm.skus, H, cur.gbm.holiday_dates)
         self._record_out_of_range(cur, frame[frame["is_future"]])
         fut = cur.gbm._align_categories(frame[frame["is_future"]].copy()).head(
             max(1, min(horizon_days, H))
@@ -364,20 +445,13 @@ class ForecastService:
             {"driver": g, "effect_pct": round(100 * (float(np.exp(v)) - 1), 2)}
             for g, v in groups.sort_values(key=np.abs, ascending=False).items()
         ]
-        served = self.forecast(store_id, sku_id, horizon_days)
         return {
-            "store_id": store_id,
-            "sku_id": sku_id,
-            "horizon_days": len(fut),
+            **served_explanation,
             "baseline_units_per_day": round(float(np.exp(bias)), 3),
             "model_units_per_day": round(float(np.exp(bias + per_feature.sum())), 3),
             "drivers": drivers,
             "explained_model": "lightgbm",
-            "served_model": served["model"],
-            "note": None
-            if served["model"] in ("lightgbm", "ensemble")
-            else f"served forecast comes from {served['model']}; drivers explain the gradient-boosting view",
-            "run_id": cur.run_id,
+            "note": "Driver estimates describe the LightGBM component before hierarchy reconciliation.",
         }
 
     def reorder_worklist(
@@ -386,17 +460,35 @@ class ForecastService:
         service_level: float | None = None,
         top_k: int = 10,
         budget: float | None = None,
+        offset: int = 0,
+        view: str = "all",
+        category: str | None = None,
     ) -> dict[str, Any]:
         """Every SKU at a store, ranked by stockout risk: the Monday-morning list."""
-        skus = self.wh.query(
-            "SELECT DISTINCT sku_id FROM fact_forecast WHERE store_id = ? ORDER BY 1", [store_id]
-        ).sku_id.tolist()
-        if not skus:
+        self._current()
+        daily = self.wh.query(
+            "SELECT sku_id, date, yhat, lo, hi FROM fact_forecast WHERE store_id = ? ORDER BY sku_id, date", [store_id]
+        )
+        if daily.empty:
             raise NotFound(f"no forecasts for store {store_id}")
+        daily = daily.round({"yhat": 2, "lo": 2, "hi": 2})
+        rows = {row.sku_id: row for row in self._inventory_inputs(store_id).itertuples(index=False)}
         items: list[dict[str, Any]] = []
         lines: list[dict[str, float]] = []
-        for sku in skus:
-            p = self._policy_input(store_id, sku, service_level, None)
+        overrides = self.policy_settings.list(store_id)
+        classes = self._classes()
+        leads: dict[str, LeadTime] = {}
+        for sku, forecast in daily.groupby("sku_id"):
+            if sku not in rows:
+                continue
+            r = rows[sku]
+            supplier = str(r.supplier_id)
+            if supplier not in leads:
+                leads[supplier] = self._lead_time(supplier, float(r.lead_time_mean_days), float(r.lead_time_std_days))
+            p = self._policy_inputs_from_rows(
+                store_id, str(sku), service_level, None, overrides.get((store_id, str(sku)), PlanningSettings()),
+                r, forecast, leads[supplier], classes.get((store_id, str(sku))),
+            )
             d = decide(p)
             lines.append(
                 {
@@ -407,6 +499,7 @@ class ForecastService:
             items.append(
                 {
                     "sku_id": sku,
+                    "category": r.category,
                     "stockout_probability": round(d.stockout_probability, 3),
                     "should_order": d.should_order,
                     "order_qty": d.order_qty,
@@ -428,17 +521,31 @@ class ForecastService:
                     items[i]["constraints"].append(
                         f"budget {budget:.0f} cut {items[i]['order_qty']:.0f} to 0"
                     )
-                    items[i].update(should_order=False, order_qty=0.0, order_value=0.0)
+                    items[i].update(order_qty=0.0, order_value=0.0)
         items.sort(key=lambda r: (-r["stockout_probability"], r["sku_id"]))
-        top = items[:top_k]
+        cover = [r["days_of_cover"] for r in items if r["days_of_cover"] is not None]
+        filtered = [
+            r for r in items
+            if (category is None or r["category"] == category)
+            and (view != "order" or r["should_order"])
+            and (view != "healthy" or not r["should_order"])
+            and (view != "risk" or r["stockout_probability"] >= 0.5)
+        ]
+        top = filtered[offset:offset + top_k]
         return {
             "store_id": store_id,
             "service_level": service_level,
             "service_level_source": "caller" if service_level else "abc_xyz_class",
             "budget": budget,
             "budget_used": round(sum(i["order_value"] for i in items), 2),
+            "currency": self.settings.currency,
             "skus_checked": len(items),
+            "matched": len(filtered),
+            "categories": sorted({str(r["category"]) for r in items}),
             "to_order": sum(r["should_order"] for r in top),
+            "total_to_order": sum(r["should_order"] for r in items),
+            "total_at_risk": sum(r["stockout_probability"] >= 0.5 for r in items),
+            "mean_days_of_cover": round(sum(cover) / len(cover), 1) if cover else None,
             "items": top,
             "run_id": self.data_version,
         }
@@ -518,6 +625,45 @@ class ForecastService:
             "run_id": self.data_version,
         }
 
+    def compare_reorder_cost(self, store_id: str, sku_id: str) -> dict[str, Any]:
+        """Compare two reorder rules on the same demand and supplier scenarios."""
+        p = self._policy_input(store_id, sku_id, None, None)
+        forecast = self.forecast(store_id, sku_id, self.settings.horizon_days)
+        observations = self.wh.sales(store_id, sku_id).tail(28)
+        uncensored = observations.loc[~observations.stockout.astype(bool), "units_sold"]
+        if uncensored.empty:
+            raise NotReady("no uncensored sales in the last 28 observations")
+        rate = float(uncensored.mean())
+        decision = decide(p)
+        naive_rop = rate * p.lead_time_mean
+        daily = forecast["daily"]
+        scenario = SimInput(
+            daily_mean=np.array([row["yhat"] for row in daily]),
+            daily_sigma=np.array([sigma_from_interval(row["lo"], row["hi"], self.settings.interval_alpha) for row in daily]),
+            on_hand=p.on_hand, on_order=p.on_order, lead_time_mean=p.lead_time_mean, lead_time_std=p.lead_time_std,
+            reorder_point=decision.reorder_point, order_up_to=decision.reorder_point + p.daily_mean * p.review_days,
+            moq=p.moq, service_level=p.service_level, n_paths=self.settings.simulation_paths, seed=self.settings.seed,
+            eoq=decision.eoq, pack_size=p.pack_size, capacity_units=p.capacity_units,
+        )
+        proposed = simulate(scenario)
+        naive = simulate(dataclasses.replace(
+            scenario, reorder_point=naive_rop, order_up_to=naive_rop + rate * p.review_days, eoq=0,
+        ))
+
+        def costs(result: Any) -> dict[str, float]:
+            holding = result.expected_on_hand_unit_days * p.unit_cost * p.holding_rate_annual / 365
+            shortage = result.expected_lost_units * p.unit_margin
+            setup = result.expected_orders * p.order_cost
+            return {"holding": round(holding, 2), "lost_margin": round(shortage, 2),
+                    "ordering": round(setup, 2), "total": round(holding + shortage + setup, 2),
+                    "fill_rate": round(result.fill_rate, 4)}
+
+        base, kairos = costs(naive), costs(proposed)
+        return {"baseline": base, "kairos": kairos, "expected_cost_difference": round(base["total"] - kairos["total"], 2),
+                "horizon_days": len(daily), "paths": scenario.n_paths, "currency": self.settings.currency,
+                "baseline_rule": "Mean uncensored sales over the last 28 observations, with no safety stock or EOQ",
+                "run_id": forecast["run_id"]}
+
     def network_pooling(
         self, sku_id: str, service_level: float | None = None, dc_to_store_days: float | None = None
     ) -> dict[str, Any]:
@@ -535,20 +681,23 @@ class ForecastService:
         out = pooling(
             [NodeDemand(p.store_id, p.daily_mean, p.daily_sigma) for p in inputs],
             corr,
-            first.lead_time_mean,
-            first.lead_time_std,
+            max(p.lead_time_mean for p in inputs),
+            max(p.lead_time_std for p in inputs),
             level,
             dc_to_store_days or self.settings.dc_to_store_days,
             first.unit_cost,
             first.holding_rate_annual,
+            store_service_levels=[p.service_level for p in inputs],
+            store_lead_times=[(p.lead_time_mean, p.lead_time_std) for p in inputs],
         )
         return {"sku_id": sku_id, **out, "run_id": self.data_version}
 
     def model_health(self, top_k: int = 5) -> dict[str, Any]:
         cur = self._current()
-        key = (cur.run_id, top_k)
-        if key in self._health_cache:
-            return self._health_cache[key]
+        key = (cur.run_id, self.wh.data_revision(), top_k)
+        cached = self._health_cache.get(key)
+        if cached is not None:
+            return cached
         fc = self.wh.query("SELECT store_id, sku_id, yhat FROM fact_forecast")
         result = assess(self.wh.sales(), fc, {**cur.manifest, "run_id": cur.run_id}, top_k=top_k)
         self._health_cache = {key: result}

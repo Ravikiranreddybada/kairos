@@ -82,12 +82,14 @@ export function CoverageGauge({ model, health }: { model: Load<ChampionModel>; h
               <dt className="text-[15px] text-text-2">Backtest WAPE</dt>
               <dd className="tnum mt-1.5 text-[18px] font-medium text-text">{wape != null ? fmtPct(wape) : "–"}</dd>
             </div>
-            <a href={hrefFor("forecasts", { focus: "drift" })} className="group text-right">
-              <dt className="text-[15px] text-text-2 transition-colors duration-150 group-hover:text-blue">Series drifting</dt>
+            <div className="text-right">
+              <dt className="text-[15px] text-text-2">
+                <a href={hrefFor("forecasts", { focus: "drift" })} className="hover:text-blue">Series drifting</a>
+              </dt>
               <dd className="tnum mt-1.5 text-[18px] font-medium text-text">
                 {h ? `${h.series_drifting} of ${h.series_checked}` : health.loading ? "…" : "–"}
               </dd>
-            </a>
+            </div>
           </dl>
         </>
       )}

@@ -99,12 +99,9 @@ export function Menu({
   );
 }
 
-/** Stores in the synthetic dataset. The scope only adds "at S0x" to a question that names no store. */
-export const STORES = ["S01", "S02", "S03", "S04"];
-
-export function scopeItems(scope: string | null, setScope: (s: string | null) => void): MenuItem[] {
+export function scopeItems(stores: string[], scope: string | null, setScope: (s: string | null) => void): MenuItem[] {
   return [
     { label: "All stores", checked: scope === null, onSelect: () => setScope(null) },
-    ...STORES.map((s) => ({ label: `Store ${s}`, checked: scope === s, onSelect: () => setScope(s) })),
+    ...stores.map((s) => ({ label: `Store ${s}`, checked: scope === s, onSelect: () => setScope(s) })),
   ];
 }

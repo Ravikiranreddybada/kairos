@@ -7,6 +7,10 @@ from kairos.data.contracts import validate_sales
 
 
 def quality_report(warehouse: Any) -> dict[str, Any]:
+    if not warehouse.has_table("fact_sales"):
+        return {"contract": {"passed": False, "checks": []}, "quarantine_rows": 0,
+                "coverage": {"rows": 0, "skus": 0, "stores": 0, "start": None, "end": None},
+                "ready_to_train": False}
     sales = warehouse.sales()
     contract = validate_sales(sales)
     coverage = {"rows": len(sales), "skus": int(sales.sku_id.nunique()) if not sales.empty else 0,

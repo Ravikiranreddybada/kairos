@@ -1,3 +1,4 @@
+import { skuForQuestion, storeForQuestion } from "../shell/router";
 import {
   ChartLineUp,
   ClockCounterClockwise,
@@ -21,17 +22,6 @@ import { Menu, type MenuItem } from "./parts";
 import { AssistantTurn, UserBubble } from "./Turn";
 import { titleOf, useChat, type Conversation } from "./useChat";
 
-const SUGGESTIONS: { q: string; title: string; caption: string; icon: Icon }[] = [
-  { q: "Should we reorder SKU011 at S01?", title: "Should we reorder SKU011 at S01?", caption: "Reorder check", icon: ChartLineUp },
-  {
-    q: "Which SKUs at S01 carry the most stockout risk?",
-    title: "Which SKUs at S01 carry the most stockout risk?",
-    caption: "Stockout risk",
-    icon: Warning,
-  },
-  { q: "Is the forecast model drifting?", title: "Is the forecast model drifting?", caption: "Model health", icon: Gauge },
-];
-
 function stamp(iso: string): string {
   const d = new Date(iso);
   const t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -53,13 +43,20 @@ const roundGhost =
 
 // --------------------------------------------------------------------------- empty state
 
-function EmptyState({ chat, settings }: { chat: ReturnType<typeof useChat>; settings: MenuItem[] }) {
+function EmptyState({ chat, settings, store, stores, defaultSku }: {
+  chat: ReturnType<typeof useChat>; settings: MenuItem[]; store: string; stores: string[]; defaultSku?: string;
+}) {
+  const suggestions: { question: string; caption: string; icon: Icon }[] = [
+    ...(defaultSku ? [{ question: `Should we reorder ${skuForQuestion(defaultSku)} at ${storeForQuestion(store)}?`, caption: "Reorder check", icon: ChartLineUp }] : []),
+    { question: `Which SKUs at ${storeForQuestion(store)} carry the most stockout risk?`, caption: "Stockout risk", icon: Warning },
+    { question: "Is the forecast model drifting?", caption: "Model health", icon: Gauge },
+  ];
   // No in-panel brand bar or avatar: the shell's top bar already carries the mark, and nobody is
   // signed in (the server proxy holds the API key), so there is no name to greet.
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="chat-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <section className="chat-enter flex flex-col items-center px-6 pt-[clamp(24px,8vh,104px)] text-center">
+        <section className="chat-enter flex flex-col items-center px-6 pt-5 text-center sm:pt-[clamp(24px,8vh,104px)]">
           <span className="max-sm:hidden">
             <LogoMark size={80} />
           </span>
@@ -78,40 +75,43 @@ function EmptyState({ chat, settings }: { chat: ReturnType<typeof useChat>; sett
 
         <div className="min-h-8 flex-1" />
 
-        <div className="mx-auto w-full max-w-[648px] px-4 pb-4 sm:px-0 sm:pb-6">
+        <div className="mx-auto w-full max-w-[648px] px-4 pb-4 sm:px-4 sm:pb-6">
           <ul
             aria-label="Suggested questions"
-            className="chat-snap -mx-4 mb-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:mb-[26px] sm:grid sm:grid-cols-3 sm:gap-[18px] sm:overflow-visible sm:px-0"
+            className="mb-5 grid gap-2 sm:mb-[26px] sm:grid-cols-3 sm:gap-[18px]"
           >
-            {SUGGESTIONS.map(({ q, title, caption, icon: Glyph }, i) => (
-              <li key={q} className="snap-start max-sm:w-[176px] max-sm:shrink-0">
+            {suggestions.map(({ question, caption, icon: Glyph }, i) => (
+              <li key={question}>
                 <button
                   type="button"
                   disabled={chat.busy}
-                  onClick={() => chat.send(q, { exact: true })}
-                  className="chat-card chat-enter flex aspect-[204/192] w-full flex-col items-start rounded-[22px] p-[20px] text-left disabled:opacity-60 sm:p-[22px]"
+                  onClick={() => chat.send(question, { exact: true })}
+                  className="chat-card chat-enter flex w-full flex-col items-start rounded-[22px] p-3 sm:aspect-[204/192] text-left disabled:opacity-60 sm:p-[22px]"
                   style={{ animationDelay: `${60 + i * 40}ms` }}
                 >
-                  <span className="chat-tile grid h-[50px] w-[50px] place-items-center rounded-[14px]">
+                  <span className="chat-tile hidden h-[50px] sm:grid w-[50px] place-items-center rounded-[14px]">
                     <Glyph size={22} weight="bold" aria-hidden />
                   </span>
                   <span className="chat-balance mt-auto text-[16.5px] leading-[1.3] font-medium tracking-[-0.01em] text-text sm:text-[17.5px]">
-                    {title}
+                    {question}
                   </span>
                   <span className="mt-2 text-[13px] text-text-3">{caption}</span>
                 </button>
               </li>
             ))}
           </ul>
-          <HaloComposer
+        </div>
+      </div>
+      <div className="relative z-10 mx-auto w-full max-w-[648px] px-4 pb-3 sm:pb-6">
+        <HaloComposer
             busy={chat.busy}
+            stores={stores}
             scope={chat.scope}
             onScope={chat.setScope}
             onSend={(q) => chat.send(q)}
             onStop={chat.stop}
             settings={settings}
-          />
-        </div>
+        />
       </div>
     </div>
   );
@@ -124,11 +124,15 @@ function ConversationView({
   conv,
   onHistory,
   historyOpen,
+  canPlan,
+  stores,
 }: {
   chat: ReturnType<typeof useChat>;
   conv: Conversation;
   onHistory: () => void;
   historyOpen: boolean;
+  canPlan: boolean;
+  stores: string[];
 }) {
   const end = useRef<HTMLDivElement>(null);
   const last = conv.turns[conv.turns.length - 1];
@@ -187,7 +191,7 @@ function ConversationView({
                   )}
                   <li className="chat-enter grid gap-5">
                     <UserBubble text={t.question} />
-                    <AssistantTurn turn={t} busy={chat.busy} onRetry={() => chat.send(t.question, { exact: true })} />
+                    <AssistantTurn canPlan={canPlan} turn={t} busy={chat.busy} onRetry={() => chat.send(t.question, { exact: true })} />
                   </li>
                 </Fragment>
               );
@@ -200,6 +204,7 @@ function ConversationView({
           <ThreadComposer
             key={conv.id}
             busy={chat.busy}
+            stores={stores}
             scope={chat.scope}
             onScope={chat.setScope}
             onSend={(q) => chat.send(q)}
@@ -214,15 +219,18 @@ function ConversationView({
 
 // --------------------------------------------------------------------------- page
 
-export function CopilotPage({ initialQuestion }: { initialQuestion?: string }) {
-  const chat = useChat();
+export function CopilotPage({ initialQuestion, canPlan, privateSession, store, stores, defaultSku }: {
+  initialQuestion?: string; canPlan: boolean; privateSession: boolean; store: string; stores: string[]; defaultSku?: string;
+}) {
+  const chat = useChat(privateSession, stores);
   const [historyOpen, setHistoryOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const conv = chat.current;
 
   // #/copilot?q=... (from "Ask the copilot" on a page): start a fresh conversation with that question,
   // once, then drop q from the address so a reload does not ask it again.
-  const pending = useRef<string | null>(initialQuestion?.trim() || null);
+  const pending = useRef<string | null>(null);
+  useEffect(() => { pending.current = initialQuestion?.trim() || null; }, [initialQuestion]);
   useEffect(() => {
     if (!pending.current) return;
     if (chat.current) {
@@ -236,10 +244,11 @@ export function CopilotPage({ initialQuestion }: { initialQuestion?: string }) {
       if (!q) return;
       pending.current = null;
       window.history.replaceState(null, "", "#/copilot");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
       void chat.send(q, { exact: true });
     }, 0);
     return () => window.clearTimeout(t);
-  }, [chat.current, chat.busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [initialQuestion, chat.current, chat.busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const closeHistory = useCallback(() => {
     setHistoryOpen(false);
@@ -254,12 +263,12 @@ export function CopilotPage({ initialQuestion }: { initialQuestion?: string }) {
   ];
 
   return (
-    <div className="chat h-full min-h-0">
+    <div className="chat min-h-0 flex-1">
       <div className="chat-frame relative h-full min-h-0 overflow-hidden rounded-[24px] sm:rounded-[32px]">
         {conv ? (
-          <ConversationView chat={chat} conv={conv} onHistory={() => setHistoryOpen((o) => !o)} historyOpen={historyOpen} />
+          <ConversationView stores={stores} canPlan={canPlan} chat={chat} conv={conv} onHistory={() => setHistoryOpen((o) => !o)} historyOpen={historyOpen} />
         ) : (
-          <EmptyState chat={chat} settings={settings} />
+          <EmptyState chat={chat} settings={settings} store={store} stores={stores} defaultSku={defaultSku} />
         )}
 
         <button
@@ -268,7 +277,7 @@ export function CopilotPage({ initialQuestion }: { initialQuestion?: string }) {
           onClick={() => setHistoryOpen((o) => !o)}
           aria-expanded={historyOpen}
           aria-label={historyOpen ? "Hide conversation history" : "Show conversation history"}
-          className={`${roundGhost} absolute bottom-6 left-6 z-10 max-sm:hidden ${conv ? "max-lg:hidden" : ""}`}
+          className={`${roundGhost} absolute left-4 top-4 z-10 max-lg:hidden ${conv ? "max-lg:hidden" : ""}`}
         >
           <SidebarSimple size={18} aria-hidden />
         </button>

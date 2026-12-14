@@ -1,6 +1,6 @@
 import { CheckCircle, XCircle } from "@phosphor-icons/react";
-import { useEffect } from "react";
-import { fetchAccuracy, fetchCatalog, fetchForecast, fetchModelHealth, type Forecast } from "../api";
+import { useEffect, useState } from "react";
+import { fetchAccuracy, fetchCatalog, fetchStoreForecasts, fetchModelHealth } from "../api";
 import { Card, Empty, RowsSkeleton } from "../dashboard/Card";
 import { fmtDay, fmtInt, fmtPct, isoDay } from "../dashboard/format";
 import { modelName, runDate, type ChampionModel } from "../dashboard/model";
@@ -28,6 +28,7 @@ const FEATURE_NAMES: Record<string, string> = {
 const featureName = (k: string) => FEATURE_NAMES[k] ?? titleCase(k);
 
 const patternTone = (p?: string): Tone => (p === "smooth" ? "green" : p === "erratic" ? "amber" : p === "intermittent" ? "violet" : p === "lumpy" ? "red" : "quiet");
+const PAGE_SIZE = 24;
 
 export function ForecastsPage({ store, model, focus }: { store: string; model: Load<ChampionModel>; focus?: string }) {
   const health = useLoad((s) => fetchModelHealth(s, 12), []);
@@ -35,11 +36,17 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
   const accuracy = useLoad((s) => fetchAccuracy(s), []);
   const m = model.data;
   const patterns = (m?.demand_patterns ?? []).filter((p) => p.store_id === store);
-  const skus = patterns.map((p) => p.sku_id);
+  const [index, setIndex] = useState(0);
+  const pageIndex = Math.min(index, Math.max(0, Math.ceil(patterns.length / PAGE_SIZE) - 1));
+  const offset = pageIndex * PAGE_SIZE;
+  const visible = patterns.slice(offset, offset + PAGE_SIZE);
+  const skus = visible.map((p) => p.sku_id);
   const forecasts = useLoad(
-    (s) => Promise.all(skus.map((k) => fetchForecast(store, k, 28, s).catch(() => null))),
-    [store, skus.join(",")],
+    (s) => fetchStoreForecasts(store, skus, s),
+    [store, m?.run_id, JSON.stringify(skus)],
+    skus.length > 0,
   );
+  const bySku = new Map(forecasts.data?.map((row) => [row.sku_id, row]));
 
   const metrics = m?.metrics;
   const nominal = m?.spec?.alpha != null ? 1 - m.spec.alpha : undefined;
@@ -97,16 +104,20 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
         />
       </div>
 
-      <Card id="by-sku" title={`Next 28 days, every SKU at ${store}`} onRefresh={forecasts.reload}>
-        {!m ? (
+      <Card id="by-sku" title={`Next 28 days by SKU at ${store}`} onRefresh={m ? forecasts.reload : model.reload}>
+        {model.error ? (
+          <Empty error title="Champion model unavailable" detail={model.error} onRetry={model.reload} />
+        ) : !m ? (
           <RowsSkeleton rows={3} height={110} />
         ) : !skus.length ? (
           <Empty title="No series for this store" detail="The champion was not trained on this store." />
+        ) : forecasts.error ? (
+          <Empty error title="SKU forecasts unavailable" detail={forecasts.error} onRetry={forecasts.reload} />
         ) : (
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {skus.map((k, i) => {
-              const f: Forecast | null | undefined = forecasts.data?.[i];
-              const p = patterns[i];
+            {visible.map((p) => {
+              const k = p.sku_id;
+              const f = bySku.get(k);
               return (
                 <li key={k}>
                   <a
@@ -131,17 +142,20 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
                       <span>
                         <span className="text-[17px] font-medium text-text">{f ? fmtInt(f.total_units) : "–"}</span> units
                       </span>
-                      {f && (
-                        <span className="text-text-3">
-                          {fmtInt(f.daily.reduce((s, d) => s + d.lo, 0))}–{fmtInt(f.daily.reduce((s, d) => s + d.hi, 0))}
-                        </span>
-                      )}
+
                     </p>
                   </a>
                 </li>
               );
             })}
           </ul>
+        )}
+        {patterns.length > PAGE_SIZE && (
+          <nav aria-label="Forecast pages" className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+            <button type="button" disabled={pageIndex === 0} onClick={() => setIndex(pageIndex - 1)} className="rounded-lg border border-line-2 px-3 py-2 disabled:opacity-50">Previous</button>
+            <span role="status">{offset + 1}–{offset + visible.length} of {patterns.length} SKUs</span>
+            <button type="button" disabled={offset + PAGE_SIZE >= patterns.length} onClick={() => setIndex(pageIndex + 1)} className="rounded-lg border border-line-2 px-3 py-2 disabled:opacity-50">Next</button>
+          </nav>
         )}
       </Card>
 
@@ -178,7 +192,7 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
           ) : health.loading ? (
             <RowsSkeleton rows={6} height={44} />
           ) : (
-            <Empty error title="Drift check unavailable" detail={health.error} />
+            <Empty error title="Drift check unavailable" detail={health.error} onRetry={health.reload} />
           )}
         </Card>
 

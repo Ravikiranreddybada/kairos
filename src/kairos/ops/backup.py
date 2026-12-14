@@ -108,6 +108,7 @@ def backup(settings: Settings, out: Path) -> dict[str, Any]:
             _copy_duckdb(scoped.warehouse_path, place(scoped.warehouse_path))
         for name, backend, path in (
             ("ledger", scoped.ledger_backend, scoped.decisions_path),
+            ("planning settings", scoped.ledger_backend, scoped.policy_path),
             ("memory", scoped.memory_backend, scoped.memory_path),
         ):
             if backend != "local":

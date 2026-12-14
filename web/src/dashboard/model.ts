@@ -3,6 +3,7 @@ import { fetchModel } from "../api";
 // GET /v1/model returns more than the copilot's ModelCard type declares; the overview reads these fields.
 export interface ChampionModel {
   run_id: string;
+  currency?: string;
   spec?: { regular?: string; intermittent?: string; horizon_days?: number; alpha?: number };
   metrics?: { wape?: number; bias?: number; mase?: number; coverage_empirical?: number; interval_width?: number };
   gates?: { name: string; passed: boolean; detail: string }[];

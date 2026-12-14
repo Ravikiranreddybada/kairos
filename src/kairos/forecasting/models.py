@@ -147,8 +147,9 @@ class CrostonTSB:
 class LightGBMGlobal:
     name = "lightgbm"
 
-    def __init__(self, horizon: int, seed: int = 7, **params: object) -> None:
+    def __init__(self, horizon: int, seed: int = 7, holiday_dates: tuple[str, ...] = (), **params: object) -> None:
         self.horizon = horizon
+        self.holiday_dates = holiday_dates
         self.params: dict[str, object] = {
             "objective": "tweedie",           # counts with many zeros, right-skewed
             "tweedie_variance_power": 1.2,
@@ -177,7 +178,7 @@ class LightGBMGlobal:
 
     def fit(self, history: pd.DataFrame, skus: pd.DataFrame) -> LightGBMGlobal:
         self.skus = skus
-        frame = build_frame(history, None, skus, self.horizon)
+        frame = build_frame(history, None, skus, self.horizon, self.holiday_dates)
         cols = self.features = feature_columns(self.horizon)
         train = frame[frame["units_sold"].notna() & ~frame["stockout"].astype(bool)]
         train = train[train["roll_mean_28"].notna()]
@@ -191,7 +192,7 @@ class LightGBMGlobal:
     def predict(self, history: pd.DataFrame, future: pd.DataFrame) -> pd.DataFrame:
         if self.booster is None or self.skus is None:
             raise RuntimeError("fit() first")
-        frame = build_frame(history, future, self.skus, self.horizon)
+        frame = build_frame(history, future, self.skus, self.horizon, self.holiday_dates)
         fut = self._align_categories(frame[frame["is_future"]].copy())
         yhat = np.clip(self.booster.predict(fut[self.features]), 0, None)
         out = fut[["date", "store_id", "sku_id"]].copy()

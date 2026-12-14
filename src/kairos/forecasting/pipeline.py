@@ -91,14 +91,15 @@ def _segment(df: pd.DataFrame, segs: Segments) -> np.ndarray:
 
 
 def _models(settings: Settings, tuned_params: dict[str, Any] | None = None) -> dict[str, Forecaster]:
+    holidays = tuple(str(day) for day in settings.holiday_dates)
     models: dict[str, Forecaster] = {
         "seasonal_naive": SeasonalNaive(),
         "ets": ETSLocal(),
         "croston_tsb": CrostonTSB(),
-        "lightgbm": LightGBMGlobal(settings.horizon_days, seed=settings.seed),
+        "lightgbm": LightGBMGlobal(settings.horizon_days, seed=settings.seed, holiday_dates=holidays),
     }
     if tuned_params:
-        models["lightgbm_tuned"] = LightGBMGlobal(settings.horizon_days, seed=settings.seed, **tuned_params)
+        models["lightgbm_tuned"] = LightGBMGlobal(settings.horizon_days, seed=settings.seed, holiday_dates=holidays, **tuned_params)
     if settings.foundation_model != "none":
         # A pretrained model is one more candidate: it ships only if it wins the backtest and gates (ADR-0018).
         if importlib.util.find_spec("chronos") is None:
@@ -181,7 +182,7 @@ def train(
     if tune:
         from kairos.forecasting.tuning import tune_lightgbm
 
-        tuning = tune_lightgbm(sales, skus, H, settings.backtest_folds, trials, settings.seed)
+        tuning = tune_lightgbm(sales, skus, H, settings.backtest_folds, trials, settings.seed, holidays=tuple(str(day) for day in settings.holiday_dates))
         log.info("tuning finished", fields=tuning)
     models = _models(settings, tuning["params"] if tuning else None)
 
@@ -290,6 +291,7 @@ def train(
         "feature_importance": importance,
         "demand_patterns": patterns.to_dict(orient="records"),
         "tuning": tuning,
+        "stack_weights": stack_weights,
     }
     manifest["data"]["snapshot"] = snapshot.save(
         registry.store, {"fact_sales": sales, "dim_sku": skus}
@@ -298,11 +300,11 @@ def train(
         name: getattr(settings, name)
         for name in (
             "horizon_days", "interval_alpha", "backtest_folds", "seed", "reconciliation_method",
-            "foundation_model", "neural_models", "promotion_min_improvement",
+            "foundation_model", "neural_models", "promotion_min_improvement", "holiday_dates",
         )
     }
     if gbm:
-        frame = build_frame(sales, None, skus, H)
+        frame = build_frame(sales, None, skus, H, gbm.holiday_dates)
         manifest["feature_ranges"] = feature_ranges(frame, gbm.features)
     files: dict[str, str | bytes] = {
         "calibrator.json": json.dumps(
@@ -320,7 +322,7 @@ def train(
     if gbm and gbm.booster is not None:
         files["lightgbm.txt"] = gbm.booster.model_to_string()
         files["lightgbm_meta.json"] = json.dumps(
-            {"categories": gbm.categories, "horizon": H, "features": gbm.features}
+            {"categories": gbm.categories, "horizon": H, "features": gbm.features, "holiday_dates": gbm.holiday_dates}
         )
     registry.save_run(run_id, manifest, files)
 

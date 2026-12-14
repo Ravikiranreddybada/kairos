@@ -41,6 +41,7 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0034](0034-tuning-inside-promotion-gates.md) | Tune only before promotion-gate folds | Accepted |
 | [0035](0035-neural-candidates-and-stacking.md) | Neural candidates and out-of-fold stacking | Accepted |
 | [0036](0036-observational-promotion-uplift.md) | Observational promotion uplift estimates | Accepted |
-| [0037](0037-seeded-saa-multi-echelon-optimisation.md) | Seeded SAA multi-echelon optimiser | Accepted |
+| [0037](0037-seeded-saa-multi-echelon-optimisation.md) | Seeded SAA multi-echelon optimiser | Retired |
 | [0038](0038-planning-defaults-load-gates-and-retraining.md) | Planning defaults, load gates, snapshots, drift retraining | Accepted |
 | [0039](0039-gemini-provider.md) | Gemini as a second real-model provider | Accepted |
+| [0040](0040-planner-scopes-and-workflow.md) | Application permissions, order tracking and persisted settings | Accepted |

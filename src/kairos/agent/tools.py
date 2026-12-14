@@ -23,8 +23,9 @@ from typing import Any
 import pandas as pd
 from pydantic import BaseModel, Field, ValidationError
 
+from kairos.agent.analytics import SalesTotalsIn, sales_totals
 from kairos.agent.sql_guard import UnsafeSQL, guard
-from kairos.anomaly.detector import DetectorConfig, detect, detect_joint
+from kairos.anomaly.detector import detect_joint, recent_anomalies
 from kairos.data.warehouse import SCHEMA_DOC, QueryTimeout, Warehouse
 from kairos.decisions.ledger import DecisionLedger
 from kairos.forecasting.service import ForecastService, NotFound, NotReady
@@ -34,14 +35,20 @@ from kairos.rag.tree import DocTree
 
 log = get_logger(__name__)
 
-StoreId = Field(..., pattern=r"^S\d{2}$", description="Store id, e.g. S01")
-SkuId = Field(..., pattern=r"^SKU\d{3}$", description="SKU id, e.g. SKU002")
+StoreId = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$", description="Store id, e.g. S01")
+SkuId = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$", description="SKU id, e.g. SKU002")
 
 
 class ForecastIn(BaseModel):
     store_id: str = StoreId
     sku_id: str = SkuId
     horizon_days: int = Field(28, ge=1, le=28, description="Days ahead (1-28)")
+
+
+class InventoryStatusIn(BaseModel):
+    store_id: str = StoreId
+    sku_id: str = SkuId
+    include_cover: bool = False
 
 
 class PolicyIn(BaseModel):
@@ -59,8 +66,8 @@ class WhatIfIn(BaseModel):
 
 
 class AnomalyIn(BaseModel):
-    store_id: str | None = Field(None, pattern=r"^S\d{2}$")
-    sku_id: str | None = Field(None, pattern=r"^SKU\d{3}$")
+    store_id: str | None = Field(None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
+    sku_id: str | None = Field(None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     top_k: int = Field(5, ge=1, le=20)
     include_explained: bool = Field(False, description="Also return spikes explained by promo/festival/stockout")
 
@@ -101,8 +108,8 @@ class HealthIn(BaseModel):
 
 
 class DecisionsIn(BaseModel):
-    store_id: str | None = Field(None, pattern=r"^S\d{2}$")
-    sku_id: str | None = Field(None, pattern=r"^SKU\d{3}$")
+    store_id: str | None = Field(None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
+    sku_id: str | None = Field(None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     status: str | None = Field(None, pattern=r"^(pending|approved|rejected)$")
     limit: int = Field(10, ge=1, le=50)
 
@@ -150,15 +157,25 @@ class Tool:
 
 def _forecast(ctx: ToolContext, a: ForecastIn) -> dict[str, Any]:
     r = ctx.forecasts.forecast(a.store_id, a.sku_id, a.horizon_days)
-    # Compact weekly summary instead of 28 daily rows: fewer tokens, same decision value.
+    for key in ("total_lo", "total_hi", "total_bounds_method"):
+        r.pop(key)
     daily = pd.DataFrame(r.pop("daily"))
     daily["week"] = pd.RangeIndex(len(daily)) // 7 + 1
+    r.pop("interval")
+    r["start_date"], r["end_date"] = daily.date.iloc[0], daily.date.iloc[-1]
     r["weekly"] = [
-        {"week": int(w), "units": round(float(g.yhat.sum()), 1), "lo": round(float(g.lo.sum()), 1),
-         "hi": round(float(g.hi.sum()), 1)}
+        {"week": int(w), "units": round(float(g.yhat.sum()), 1)}
         for w, g in daily.groupby("week")
     ]
     return r
+
+
+def _inventory_status(ctx: ToolContext, a: InventoryStatusIn) -> dict[str, Any]:
+    return ctx.forecasts.inventory_status(a.store_id, a.sku_id, a.include_cover)
+
+
+def _sales_totals(ctx: ToolContext, a: SalesTotalsIn) -> dict[str, Any]:
+    return sales_totals(ctx.wh, a)
 
 
 def _policy(ctx: ToolContext, a: PolicyIn) -> dict[str, Any]:
@@ -172,7 +189,9 @@ def _what_if(ctx: ToolContext, a: WhatIfIn) -> dict[str, Any]:
 
 def _anomalies(ctx: ToolContext, a: AnomalyIn) -> dict[str, Any]:
     sales = ctx.wh.sales(a.store_id, a.sku_id)
-    flags = detect(sales[sales["date"] >= sales["date"].max() - pd.Timedelta(days=180)], DetectorConfig(threshold=5.0))
+    if sales.empty:
+        raise NotFound("no sales to scan for anomalies")
+    flags = recent_anomalies(sales)
     if not a.include_explained:
         flags = flags[flags["explained_by"] == ""]
     flags = flags.head(a.top_k).assign(date=lambda d: d["date"].dt.date.astype(str))
@@ -251,15 +270,24 @@ TOOLS: dict[str, Tool] = {
     t.name: t
     for t in [
         Tool("get_forecast",
-             "Probabilistic daily demand forecast for one store and SKU, summarised by week with an 80% "
-             "prediction interval. Use for 'how much will we sell' questions.", ForecastIn, _forecast),
+             "Forecast point totals by week and for the full horizon for one store and SKU. "
+             "Use for future demand questions.", ForecastIn, _forecast),
+        Tool("sales_totals",
+             "Historical sales units or revenue, optionally grouped by category, SKU, store, year or month. "
+             "Use inclusive date bounds or a relative calendar month anchored to the latest loaded sales date. "
+             "Use for total sales, period comparisons and top categories or stores.",
+             SalesTotalsIn, _sales_totals),
+        Tool("inventory_status",
+             "Latest actual stock on hand and on order for one store and SKU, with snapshot date. "
+             "Set include_cover for days of cover. Use for stock counts, never use sales as stock.",
+             InventoryStatusIn, _inventory_status),
         Tool("inventory_policy",
              "Reorder decision for one store and SKU: safety stock, reorder point, order quantity, stockout "
              "probability and the cost of higher service levels. Use for 'should we order / how much' questions.",
              PolicyIn, _policy),
         Tool("what_if_promo",
-             "Simulate running a promotion (15% discount) on a store/SKU: baseline vs promo units, uplift %, "
-             "post-promo dip and net incremental units.", WhatIfIn, _what_if),
+             "Estimate a promotion with a 15% discount using the served baseline and historical sales. "
+             "Returns the uplift estimate and its confidence interval when there is enough history.", WhatIfIn, _what_if),
         Tool("explain_forecast",
              "Why a store/SKU forecast is what it is: baseline units per day and the % effect of each driver "
              "(recent demand level, seasonality, festival, promotion, price). Use for 'why' questions about a "

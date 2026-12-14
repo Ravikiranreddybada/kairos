@@ -3,7 +3,6 @@
 import json
 
 import pytest
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from kairos.api.main import app
@@ -24,6 +23,8 @@ ROUTES = [
     ("GET", "/v1/forecast/{store_id}/{sku_id}", "/v1/forecast/S01/SKU002", None, 200),
     ("GET", "/v1/forecast/{store_id}/{sku_id}/explain", "/v1/forecast/S01/SKU002/explain", None, 200),
     ("GET", "/v1/inventory/worklist/{store_id}", "/v1/inventory/worklist/S01", None, 200),
+    ("GET", "/v1/forecasts/{store_id}", "/v1/forecasts/S01?sku_id=SKU002", None, 200),
+    ("GET", "/v1/inventory/status/{store_id}/{sku_id}", "/v1/inventory/status/S01/SKU002", None, 200),
     ("POST", "/v1/inventory/policy", "/v1/inventory/policy", PAIR, 200),
     ("POST", "/v1/whatif/promo", "/v1/whatif/promo", PAIR, 200),
     ("POST", "/v1/inventory/stress-test", "/v1/inventory/stress-test", PAIR, 200),
@@ -33,7 +34,7 @@ ROUTES = [
     ("GET", "/v1/decisions/proposals", "/v1/decisions/proposals", None, 200),
     ("GET", "/v1/decisions/proposals/{proposal_id}", "/v1/decisions/proposals/PO-missing", None, 404),
     ("POST", "/v1/decisions/proposals/{proposal_id}/approve", "/v1/decisions/proposals/PO-missing/approve", {}, 409),
-    ("POST", "/v1/decisions/proposals/{proposal_id}/reject", "/v1/decisions/proposals/PO-missing/reject", {}, 409),
+    ("POST", "/v1/decisions/proposals/{proposal_id}/reject", "/v1/decisions/proposals/PO-missing/reject", {"reason": "test"}, 409),
     ("POST", "/v1/decisions/proposals/{proposal_id}/outcome", "/v1/decisions/proposals/PO-missing/outcome", {"actual_demand": 1}, 409),
     ("GET", "/v1/decisions/lessons", "/v1/decisions/lessons", None, 200),
     ("GET", "/v1/decisions/audit/verify", "/v1/decisions/audit/verify", None, 200),
@@ -46,6 +47,13 @@ ROUTES = [
     ("POST", "/v1/admin/tenants", "/v1/admin/tenants", {"tenant_id": "acme"}, 403),
     ("POST", "/v1/admin/connectors", "/v1/admin/connectors", {}, 403),
     ("POST", "/v1/admin/ingest/dry-run", "/v1/admin/ingest/dry-run", {}, 403),
+    ("GET", "/v1/inventory/cost-comparison/{store_id}/{sku_id}", "/v1/inventory/cost-comparison/S01/SKU001", None, 200),
+    ("GET", "/v1/inventory/settings/{store_id}/{sku_id}", "/v1/inventory/settings/S01/SKU001", None, 200),
+    ("PUT", "/v1/inventory/settings/{store_id}/{sku_id}", "/v1/inventory/settings/S01/SKU001", {"service_level": 1}, 422),
+    ("GET", "/v1/sales/totals", "/v1/sales/totals?group_by=category", None, 200),
+    ("GET", "/v1/session", "/v1/session", None, 200),
+    ("POST", "/v1/admin/ingest/csv", "/v1/admin/ingest/csv", {"files": [{"name": "sales.csv", "text": "invalid"}]}, 403),
+    ("POST", "/v1/decisions/proposals/{proposal_id}/{stage}", "/v1/decisions/proposals/PO-missing/ordered", {}, 409),
     ("GET", "/v1/decisions/fva", "/v1/decisions/fva", None, 200),
     ("GET", "/v1/forecast/accuracy", "/v1/forecast/accuracy", None, 200),
     ("GET", "/v1/sales/{store_id}/{sku_id}", "/v1/sales/S01/SKU002", None, 200),
@@ -66,8 +74,11 @@ def client(contract_system):
 
 
 def test_every_application_route_is_in_contract_table():
-    actual = {(method, route.path) for route in app.routes if isinstance(route, APIRoute)
-              for method in route.methods}
+    actual = {
+        (method.upper(), path)
+        for path, methods in app.openapi()["paths"].items()
+        for method in methods if method in {"get", "post", "put", "patch", "delete", "head"}
+    }
     assert {(method, path) for method, path, *_ in ROUTES} == actual
 
 
@@ -84,7 +95,7 @@ def test_route_status_and_authentication(client, method, path, url, payload, exp
 
 def test_validation_not_found_and_rate_limit(client):
     assert client.get("/v1/forecast/S09/SKU999", headers=PLANNER).status_code == 404
-    assert client.post("/v1/inventory/policy", json={"store_id": "bad", "sku_id": "SKU002"},
+    assert client.post("/v1/inventory/policy", json={"store_id": "bad store", "sku_id": "SKU002"},
                        headers=PLANNER).status_code == 422
     app.state.limiter = TokenBucket(1)
     assert client.get("/v1/model", headers=PLANNER).status_code == 200
@@ -134,3 +145,27 @@ def test_four_eyes_and_decision_lifecycle_via_http(client, contract_system):
     assert outcome.status_code == 200
     detail = client.get(path, headers=PLANNER)
     assert [entry["action"] for entry in detail.json()["audit"]] == ["proposed", "approved", "outcome"]
+
+
+def test_batched_forecasts_match_single_series(client):
+    batch = client.get("/v1/forecasts/S01?sku_id=SKU002&sku_id=SKU003&horizon_days=7", headers=PLANNER)
+    assert batch.status_code == 200
+    assert [row["sku_id"] for row in batch.json()] == ["SKU002", "SKU003"]
+    for row in batch.json():
+        single = client.get(f"/v1/forecast/S01/{row['sku_id']}?horizon_days=7", headers=PLANNER)
+        assert row == single.json()
+
+
+def test_worklist_filters_before_paging_and_keeps_store_totals(client):
+    path = "/v1/inventory/worklist/S01"
+    base = client.get(path, params={"top_k": 50}, headers=PLANNER).json()
+    due = [row for row in base["items"] if row["should_order"]]
+    assert len(due) > 1
+    second = client.get(path, params={"top_k": 1, "offset": 1, "view": "order"}, headers=PLANNER).json()
+    assert second["items"] == due[1:2]
+    assert second["matched"] == len(due)
+    for field in ("skus_checked", "total_to_order", "total_at_risk", "budget_used"):
+        assert second[field] == base[field]
+    category = due[0]["category"]
+    selected = client.get(path, params={"view": "order", "category": category}, headers=PLANNER).json()
+    assert selected["items"] == [row for row in due if row["category"] == category]

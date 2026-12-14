@@ -1,3 +1,4 @@
+import { skuHref } from "../shell/router";
 import { ArrowClockwise, CaretDown, Check, Copy } from "@phosphor-icons/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { ms, runLabel, toolLabel } from "../format";
@@ -114,7 +115,7 @@ export function UserBubble({ text }: { text: string }) {
   );
 }
 
-export function AssistantTurn({ turn, busy, onRetry }: { turn: Turn; busy: boolean; onRetry: () => void }) {
+export function AssistantTurn({ turn, busy, onRetry, canPlan }: { turn: Turn; busy: boolean; onRetry: () => void; canPlan: boolean }) {
   const [copied, setCopied] = useState(false);
   const [details, setDetails] = useState(false);
   const detailsId = useId();
@@ -182,6 +183,12 @@ export function AssistantTurn({ turn, busy, onRetry }: { turn: Turn; busy: boole
         </div>
       </div>
       {details && <DetailsList r={r} id={detailsId} />}
+      {canPlan && r.tool_calls.filter((tool) => tool.name === "inventory_policy" && !tool.is_error).map((tool, index) => {
+        const store = tool.input?.store_id;
+        const sku = tool.input?.sku_id;
+        if (typeof store !== "string" || typeof sku !== "string") return null;
+        return <a key={index} href={skuHref(store, sku)} className="text-sm text-blue-deep underline">Review order draft for {sku} at {store}</a>;
+      })}
       <Sources turnId={turn.id} calls={r.tool_calls} citations={r.citations} />
     </div>
   );

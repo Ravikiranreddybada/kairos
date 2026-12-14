@@ -83,3 +83,5 @@ step-by-step build guide, and interview notes. Contributor/agent rules:
 Data is synthetic by design (client data is confidential); the generator
 encodes the pathologies real retail data has – see
 [data model and flow](docs/03-system-design/data-model-and-flow.md).
+
+The [December product-readiness report](docs/12-next-level/DELIVERY.md) records the browser workflow, local verification, model comparisons and hosted rollout work.

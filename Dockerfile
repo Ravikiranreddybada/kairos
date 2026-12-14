@@ -40,7 +40,8 @@ FROM base AS runtime
 # ---- demo: warehouse and a promoted champion baked in ------------------------
 # Free hosts have no persistent disk and too little RAM to train at boot.
 FROM base AS demo
-RUN kairos seed && kairos train
+ARG KAIROS_DATA_END=
+RUN KAIROS_DATA_END=${KAIROS_DATA_END:-$(date -u -d yesterday +%F)} kairos seed && kairos train
 
 # ---- default target ---------------------------------------------------------
 FROM ${BUILD_TARGET} AS final

@@ -180,10 +180,16 @@ def test_audit_chain_detects_tampering():
 
 def test_lessons_accumulate_evidence_and_score_override_value_add():
     led = DecisionLedger()
+    snapshot = _snapshot(qty=100, ss=0, ip=30)
+    snapshot["policy_snapshot"] = {
+        "store_id": "S01", "sku_id": "SKU002", "daily_mean": 65, "daily_sigma": 0,
+        "lead_time_mean": 1, "lead_time_std": 0, "review_days": 1,
+        "on_hand": 30, "on_order": 0, "unit_cost": 1, "order_cost": 0,
+    }
     for _ in range(3):  # planners raise 100 -> 130; reality needed ~ 130
-        p = led.propose(_snapshot(qty=100, ss=50, ip=80), actor="planner")
+        p = led.propose(snapshot, actor="planner")
         led.decide(p["id"], True, actor="approver", qty=130, reason="local event")
-        # ideal = actual + ss - ip = 160 + 50 - 80 = 130
+        # ideal = actual - inventory position = 160 - 30 = 130
         led.record_outcome(p["id"], 160, actor="erp")
     lesson = led.lessons("S01", "SKU002")[0]
     assert lesson["decisions"] == 3 and lesson["overrides"] == 3 and lesson["outcomes"] == 3
@@ -191,7 +197,7 @@ def test_lessons_accumulate_evidence_and_score_override_value_add():
     assert lesson["override_value_add_pct"] == pytest.approx(100)  # planner error 0 vs model error 30
     assert lesson["confidence"] == "medium" and len(lesson["evidence"]) == 3
     # New contrary evidence refines the belief instead of overwriting it.
-    p = led.propose(_snapshot(qty=100, ss=50, ip=80), actor="planner")
+    p = led.propose(snapshot, actor="planner")
     led.decide(p["id"], True, actor="approver", qty=130, reason="local event")
     led.record_outcome(p["id"], 130, actor="erp")  # ideal 100: the override was wrong this time
     refined = led.lessons("S01", "SKU002")[0]

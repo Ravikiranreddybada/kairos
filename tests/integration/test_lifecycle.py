@@ -41,7 +41,7 @@ def test_model_serves_with_the_features_it_was_trained_on(system):
     try:
         svc = ForecastService(system.wh, system.settings)
         with pytest.raises(Exception, match="retrain"):
-            svc.what_if_promo("S01", "SKU002", None, 7)
+            svc.explain("S01", "SKU002", 7)
     finally:
         (run_dir / "lightgbm_meta.json").write_text(json.dumps(meta))
 

@@ -81,7 +81,7 @@ export interface Policy {
     safety_stock: number;
     reorder_point: number;
     inventory_position: number;
-    days_of_cover: number;
+    days_of_cover: number | null;
     stockout_probability: number;
     should_order: boolean;
     order_qty: number;
@@ -106,7 +106,7 @@ export interface Worklist {
     order_qty: number;
     inventory_position: number;
     reorder_point: number;
-    days_of_cover: number;
+    days_of_cover: number | null;
   }[];
 }
 
@@ -150,18 +150,19 @@ export interface WhatIf {
   start_date: string;
   days: number;
   baseline_units: number;
-  promo_units: number;
-  uplift_pct: number;
-  post_promo_dip_units: number;
-  net_incremental_units: number;
+  promo_units: number | null;
+  uplift_pct: number | null;
+  uplift_estimate: { promo_ci_low_pct: number | null; promo_ci_high_pct: number | null; uncertainty: string };
 }
 
 export interface Explain {
   store_id: string;
   sku_id: string;
   horizon_days: number;
-  baseline_units_per_day: number;
-  model_units_per_day: number;
+  baseline_units_per_day: number | null;
+  model_units_per_day: number | null;
+  served_units_per_day: number;
+  components?: Record<string, number>;
   drivers: { driver: string; effect_pct: number }[];
   served_model: string;
   note: string | null;

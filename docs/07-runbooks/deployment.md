@@ -31,7 +31,7 @@ The Render demo runs with `KAIROS_ENV=staging`, not `prod`. Prod ignores environ
 so every authenticated route would return 401. Staging accepts them but still refuses the dev keys,
 and `KAIROS_ALLOW_FAKE_LLM=true` lets it serve without an Anthropic key. The web UI is on Vercel
 (`web/vercel.json`): `web/api/proxy.ts` forwards `/v1/*` to `KAIROS_API_URL` with
-`KAIROS_WEB_API_KEY`, which must be one of the API's `KAIROS_API_KEYS`. Set the API's
+`KAIROS_WEB_API_KEY`, which must be one of the API's `KAIROS_READ_ONLY_API_KEYS`. Set the API's
 `KAIROS_CORS_ORIGINS` to `["https://<vercel-domain>"]`.
 
 ### Live demo (deployed 2026-12-08 from the CLI)
@@ -108,3 +108,31 @@ kubectl rollout status deployment/kairos-api --timeout=5m
 The repository must allow the production job token to create release branches;
 protect those branches from other writers. Never manually apply the unresolved
 manifest from the main branch.
+
+## Public demo and private planning workspace
+
+Use a dedicated `KAIROS_READ_ONLY_API_KEYS` entry as the public proxy's `KAIROS_WEB_API_KEY`.
+Change both deployment environments together when migrating the demo. For database-backed auth,
+issue the demonstration credential with just `--scope read`. Existing planner database keys
+previously issued with only `read` need reissuing with `read` and `plan`. Human OIDC tokens for planners
+need both scopes. Approvers use `read` and `approve`.
+
+For a private workspace, run the Docker or Vite web proxy and set a scoped guest read key. For
+persistent local installs, mount the configured data directory. Docker Compose seeds an empty
+warehouse and trains when a champion is missing. With PostgreSQL apply migrations
+`0009_order_tracking` and `0010_policy_overrides` before serving the new code, and give the application
+role access to the new tenant-scoped planning settings table. Back up it with the rest of PostgreSQL.
+Local backups include `policy.sqlite` when present. Keep the workspace and its credentials behind HTTPS.
+
+Configure `KAIROS_OIDC_SIGNUP_URL`, `KAIROS_OIDC_PASSWORD_RESET_URL` and
+`KAIROS_OIDC_MANAGE_USERS_URL` for the identity provider that manages the workspace. The sign-in
+screen accepts access tokens issued by that provider and validates them with the existing issuer,
+audience and JWKS configuration.
+
+Build the refreshable synthetic image with `make docker-demo`. It passes the latest completed UTC
+day as the Docker build argument, so the seed layer refreshes as the date changes. The deployment
+must use the rebuilt image to show the refreshed forecast.
+
+For a private scheduled deployment, the existing `kairos-drift-check` CronJob runs daily and triggers
+training after repeated breaches. Training goes through the registry gates. The free-host demo needs
+a rebuild schedule of its own.

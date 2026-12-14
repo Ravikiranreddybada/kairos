@@ -25,7 +25,7 @@ export function Card({ id, title, className = "", aside, onRefresh, href, hrefLa
       aria-labelledby={`${id}-title`}
       className={`flex min-w-0 scroll-mt-4 flex-col rounded-card bg-card p-5 shadow-[var(--shadow-card)] ${className}`}
     >
-      <header className="flex min-h-[31px] items-center gap-3">
+      <header className={`flex min-h-[31px] items-center gap-3 ${aside ? "flex-wrap" : ""}`}>
         <h2 id={`${id}-title`} className="min-w-0 flex-1 text-[19px] text-balance lg:truncate leading-[26px] font-medium tracking-[-0.005em] text-text">
           {href ? (
             <a href={href} className="rounded-[6px] transition-colors duration-150 hover:text-blue">
@@ -35,7 +35,7 @@ export function Card({ id, title, className = "", aside, onRefresh, href, hrefLa
             title
           )}
         </h2>
-        {aside}
+        {aside && <div className="max-w-full">{aside}</div>}
         {href && !aside && (
           <a
             href={href}
@@ -91,12 +91,15 @@ export function CardMenu({ title, onRefresh, href, ask }: { title: string; onRef
 }
 
 /** Shown inside a card when its endpoint failed or returned nothing. Never fake data. */
-export function Empty({ title, detail, error }: { title: string; detail?: string; error?: boolean }) {
+export function Empty({ title, detail, error, onRetry }: { title: string; detail?: string; error?: boolean; onRetry?: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 py-8 text-center">
-      {error && <WarningCircle size={22} className="mb-1 text-text-3" />}
-      <p className="text-[14px] font-medium text-text">{title}</p>
-      {detail && <p className="max-w-[34ch] text-[12.5px] text-pretty text-text-2">{detail}</p>}
+      {error && <WarningCircle size={22} className="mb-1 text-text-3" aria-hidden />}
+      <div role={error ? "status" : undefined}>
+        <p className="text-[14px] font-medium text-text">{title}</p>
+        {detail && <p className="mt-1 max-w-[34ch] text-[12.5px] text-pretty text-text-2">{detail}</p>}
+      </div>
+      {onRetry && <button type="button" onClick={onRetry} className="rounded-lg px-3 py-1.5 text-sm text-blue underline">Try again</button>}
     </div>
   );
 }

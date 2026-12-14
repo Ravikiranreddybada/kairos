@@ -52,7 +52,7 @@ Over HTTP, only an admin of the process's own tenant (`KAIROS_TENANT_ID`) may ca
 their own tenant's jobs.
 
 ```bash
-kairos keys create --tenant acme --scope read                       # planner key
+kairos keys create --tenant acme --scope read --scope plan          # planner key
 kairos keys create --tenant acme --scope read --scope approve       # a different person
 kairos keys create --tenant acme --scope read --scope admin
 kairos --tenant acme ingest csv /data/incoming/acme/                # or: ingest s3 s3://bucket/acme/

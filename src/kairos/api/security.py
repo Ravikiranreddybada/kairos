@@ -60,7 +60,8 @@ def _env_principal(request: Request, secret: str) -> Principal | None:
         return None
     scopes: set[str] = set()
     groups = (
-        (settings.api_keys, "read"),
+        (settings.api_keys, "plan"),
+        (settings.read_only_api_keys, "read"),
         (settings.admin_api_keys, "admin"),
         (settings.approver_api_keys, "approve"),
     )
@@ -88,7 +89,13 @@ def _authenticate(
                 principal = verifier.verify(authorization.removeprefix("Bearer ").strip())
             except ValueError:
                 principal = None
-    elif x_api_key:
+    elif authorization or x_api_key:
+        if authorization:
+            scheme, _, token = authorization.partition(" ")
+            if scheme.lower() != "kairoskey" or not token:
+                raise HTTPException(status.HTTP_401_UNAUTHORIZED, "unsupported credentials")
+            x_api_key = token
+        assert x_api_key
         store = getattr(request.app.state, "keystore", None)
         if store is not None:
             principal = store.verify(x_api_key, required_scope=None)
@@ -133,6 +140,14 @@ def require_api_key(
     authorization: str | None = Header(None),
 ) -> Principal:
     return _authenticate(request, x_api_key, authorization, "read")
+
+
+def require_planner_key(
+    request: Request,
+    x_api_key: str | None = Header(None),
+    authorization: str | None = Header(None),
+) -> Principal:
+    return _authenticate(request, x_api_key, authorization, "plan")
 
 
 def require_admin_key(

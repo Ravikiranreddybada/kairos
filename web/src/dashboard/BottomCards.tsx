@@ -1,3 +1,4 @@
+import { useMoney } from "../currency";
 import {
   Basket,
   CaretRight,
@@ -16,7 +17,7 @@ import type { Anomaly, ModelHealth, Proposal, Worklist } from "../api";
 import { askHref, hrefFor, skuHref } from "../shell/router";
 import type { Load } from "../shell/useLoad";
 import { Card, Empty, RowsSkeleton } from "./Card";
-import { fmtDay, fmtInt, fmtMoney, fmtPct, fmtStamp, isoDay } from "./format";
+import { fmtDay, fmtInt, fmtPct, fmtStamp, isoDay } from "./format";
 import { modelName, runDate, type ChampionModel } from "./model";
 
 type Tone = "violet" | "amber" | "blue" | "green" | "red";
@@ -186,13 +187,13 @@ export function AlertsCard({
   const alerts: Alert[] = [];
   const w = worklist.data;
   if (w) {
-    const risky = w.items.filter((i) => i.stockout_probability >= 0.5).length;
+    const risky = w.total_at_risk;
     alerts.push({
       key: "stockout",
       icon: Basket,
       tone: "red",
       title: "Stockout risk",
-      sub: risky ? `${risky} SKUs above 50% stockout risk` : "No SKU above 50% stockout risk",
+      sub: risky ? `${risky} SKUs at 50% stockout risk or higher` : "No SKU at 50% stockout risk or higher",
       href: hrefFor("inventory", { view: "risk" }),
     });
     alerts.push({
@@ -200,7 +201,7 @@ export function AlertsCard({
       icon: CheckCircle,
       tone: "green",
       title: "Covered SKUs",
-      sub: `${w.skus_checked - w.to_order} of ${w.skus_checked} above reorder point`,
+      sub: `${w.skus_checked - w.total_to_order} of ${w.skus_checked} covered by policy`,
       href: hrefFor("inventory", { view: "healthy" }),
     });
   }
@@ -275,6 +276,7 @@ export function AlertsCard({
 // ------------------------------------------------------------ reorders
 
 export function ReorderCard({ worklist, store }: { worklist: Load<Worklist>; store: string }) {
+  const fmtMoney = useMoney();
   const w = worklist.data;
   const picks = (w?.items ?? []).filter((i) => i.should_order).slice(0, 3);
   let body: ReactNode;
@@ -300,7 +302,7 @@ export function ReorderCard({ worklist, store }: { worklist: Load<Worklist>; sto
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15.5px] font-medium text-text">{i.sku_id}</p>
               <p className="tnum mt-1.5 text-[13px] text-pretty text-text-2 lg:truncate">
-                {fmtPct(i.stockout_probability, 0)}&nbsp;stockout · {i.days_of_cover.toFixed(1)}&nbsp;days cover
+                {fmtPct(i.stockout_probability, 0)}&nbsp;stockout · {i.days_of_cover == null ? "no forecast demand" : `${i.days_of_cover.toFixed(1)} days cover`}
               </p>
             </div>
             <div className="shrink-0 text-left">

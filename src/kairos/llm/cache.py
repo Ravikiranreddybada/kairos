@@ -31,11 +31,12 @@ from kairos.llm.embeddings import Embedder
 from kairos.observability import CACHE_HITS
 
 _ENTITY = re.compile(r"\b(?:S\d{2}|SKU\d{3}|SUP\d{2}|20\d{2}-\d{2}-\d{2}|\d+(?:\.\d+)?)\b", re.I)
+_TAGGED_ENTITY = re.compile(r"\b(?:sku|store): [a-z0-9](?:[a-z0-9_.-]{0,14}[a-z0-9_-])?", re.I)
 
 
 def entities(question: str) -> frozenset[str]:
     """Ids, dates and numbers in a question: the parts that must match exactly for a cache hit."""
-    return frozenset(m.upper() for m in _ENTITY.findall(question))
+    return frozenset(m.upper() for m in [*_ENTITY.findall(question), *_TAGGED_ENTITY.findall(question)])
 
 
 @dataclass

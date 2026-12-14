@@ -1,16 +1,18 @@
+import type { Session } from "../api";
+import { OrderActions } from "./OrderActions";
 import { LinkSimple, ShieldCheck, ShieldWarning } from "@phosphor-icons/react";
 import { useState } from "react";
 import { fetchAudit, fetchFva, fetchLessons, fetchProposals, type Proposal } from "../api";
 import { Card, Empty, RowsSkeleton } from "../dashboard/Card";
 import { fmtInt, fmtStamp } from "../dashboard/format";
-import { hrefFor, skuHref } from "../shell/router";
+import { hrefFor, skuHref, storeForQuestion } from "../shell/router";
 import { useLoad } from "../shell/useLoad";
 import { DataTable, PageHeader, Pill, Segmented, Stat, titleCase, type Tone } from "./ui";
 
 type Status = "all" | "pending" | "approved" | "rejected";
 const statusTone = (s: string): Tone => (s === "approved" ? "green" : s === "rejected" ? "red" : "amber");
 
-export function DecisionsPage({ store }: { store: string }) {
+export function DecisionsPage({ store, session }: { store: string; session?: Session }) {
   const [scope, setScope] = useState<"store" | "all">("store");
   const [status, setStatus] = useState<Status>("all");
   const proposals = useLoad((s) => fetchProposals(scope === "store" ? store : undefined, 200, s), [store, scope]);
@@ -18,6 +20,7 @@ export function DecisionsPage({ store }: { store: string }) {
   const lessons = useLoad((s) => fetchLessons(s), []);
   const fva = useLoad((s) => fetchFva(s), []);
 
+  const reload = () => { proposals.reload(); audit.reload(); lessons.reload(); fva.reload(); };
   const all = proposals.data?.items ?? [];
   const count = (st: string) => all.filter((p) => p.status === st).length;
   const rows = all.filter((p) => status === "all" || p.status === status);
@@ -28,7 +31,7 @@ export function DecisionsPage({ store }: { store: string }) {
       <PageHeader
         title="Decisions"
         sub="Every order goes through the ledger: a planner proposes it, a different person approves or rejects it, and each step is hash-chained."
-        ask={`Show recent order decisions at ${store}`}
+        ask={`Show recent order decisions at ${storeForQuestion(store)}`}
       >
         <Segmented
           label="Scope"
@@ -80,7 +83,7 @@ export function DecisionsPage({ store }: { store: string }) {
           {!proposals.data && proposals.loading ? (
             <RowsSkeleton rows={5} height={46} />
           ) : !proposals.data ? (
-            <Empty error title="Decision ledger unavailable" detail={proposals.error} />
+            <Empty error title="Decision ledger unavailable" detail={proposals.error} onRetry={proposals.reload} />
           ) : (
             <DataTable<Proposal>
               caption="Order proposals"
@@ -94,7 +97,7 @@ export function DecisionsPage({ store }: { store: string }) {
                   <p className="max-w-[46ch] text-[12.5px] text-pretty text-text-2">
                     Open a SKU that needs an order and choose “Propose this order”. Approval needs an approver key, held by a different person.
                   </p>
-                  <a href={hrefFor("inventory", { view: "order" })} className="inline-flex items-center gap-1.5 rounded-full bg-blue px-4 py-2 text-[13px] font-medium text-white">
+                  <a href={hrefFor("inventory", { view: "order" })} className="inline-flex items-center gap-1.5 rounded-full bg-blue-action px-4 py-2 text-[13px] font-medium text-white">
                     <LinkSimple size={15} />
                     SKUs that need an order
                   </a>
@@ -120,6 +123,7 @@ export function DecisionsPage({ store }: { store: string }) {
                 { key: "approver", label: "Decided by", render: (p) => <span className="text-text-2">{p.decided_by ?? "–"}</span> },
                 { key: "when", label: "Created", render: (p) => <span className="text-text-2">{fmtStamp(new Date(p.created_at * 1000))}</span>, sort: (p) => p.created_at },
                 { key: "status", label: "Status", render: (p) => <Pill tone={statusTone(p.status)}>{titleCase(p.status)}</Pill>, sort: (p) => p.status },
+                { key: "order", label: "Order management", render: (p) => <OrderActions proposal={p} session={session} reload={reload} /> },
               ]}
             />
           )}
@@ -155,19 +159,21 @@ export function DecisionsPage({ store }: { store: string }) {
           )}
         </Card>
 
-        <Card id="fva" title="Forecast value added" onRefresh={fva.reload}>
+        <Card id="fva" title="Order override score" onRefresh={fva.reload}>
           {fva.data ? (
             fva.data.fva.length ? (
               <div className="mt-3">
                 <DataTable
-                  caption="Forecast value added by planner"
+                  caption="Order override score by planner"
                   rows={fva.data.fva}
                   rowKey={(r) => JSON.stringify(r)}
-                  columns={Object.keys(fva.data.fva[0])
-                    .slice(0, 6)
-                    .map((key) => ({
+                  columns={[
+                    ["planner", "Approver"], ["sku_id", "SKU"], ["outcomes", "Outcomes"],
+                    ["model_mae", "Suggested error (units)"], ["planner_mae", "Approved error (units)"],
+                    ["fva_pct", "Error reduction (%)"],
+                  ].map(([key, label]) => ({
                       key,
-                      label: titleCase(key),
+                      label,
                       align: typeof fva.data!.fva[0][key] === "number" ? ("r" as const) : ("l" as const),
                       render: (r: Record<string, unknown>) => {
                         const v = r[key];
@@ -177,12 +183,12 @@ export function DecisionsPage({ store }: { store: string }) {
                 />
               </div>
             ) : (
-              <Empty title="Nothing to score yet" detail="FVA compares planner overrides with the model once outcomes are in." />
+              <Empty title="Nothing to score yet" detail="Scores compare suggested and approved orders with a replay of the original policy using recorded demand." />
             )
           ) : fva.loading ? (
             <RowsSkeleton rows={3} height={44} />
           ) : (
-            <Empty error title="FVA unavailable" detail={fva.error} />
+            <Empty error title="Order scores unavailable" detail={fva.error} />
           )}
         </Card>
       </div>

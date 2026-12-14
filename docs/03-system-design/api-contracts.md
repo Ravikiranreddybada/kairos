@@ -1,13 +1,13 @@
 # API contracts
 
 OpenAPI is served at `/docs` and `/openapi.json`. All `/v1/*` routes need
-`X-API-Key` or an OIDC bearer token; the credential decides the tenant (ADR-0029) and every
+`X-API-Key`, `Authorization: KairosKey <key>` or an OIDC bearer token; the credential decides the tenant (ADR-0029) and every
 answer is limited to that tenant's data. Every response carries `x-trace-id` (send your own to
 correlate: 1-64 of `A-Z a-z 0-9 _ -`, otherwise it is replaced).
 
 ## Idempotency
 
-The six mutating routes (create, approve, reject, outcome, train, rollback) accept
+Mutation endpoints accept
 `Idempotency-Key` (1-255 characters), scoped to the tenant and principal.
 
 | Case | Result |
@@ -23,9 +23,9 @@ Without the header the route behaves as before.
 
 ## Limits and browsers
 
-Request body at most 64 KiB (413), headers at most 16 KiB (431). `kairos serve` also caps headers
+Ordinary request bodies are capped at 64 KiB (413) and headers at 16 KiB (431). CSV upload allows up to `KAIROS_MAX_UPLOAD_BYTES` (10 MiB by default). `kairos serve` also caps headers
 in the server; another ASGI server needs its own limit. Browser access is limited to
-`KAIROS_CORS_ORIGINS`, methods GET and POST, headers `Authorization`, `Content-Type`,
+`KAIROS_CORS_ORIGINS`, methods GET, POST and PUT, headers `Authorization`, `Content-Type`,
 `Idempotency-Key`, `X-API-Key`, `X-Trace-Id`, without cookies.
 
 | Method | Path | Purpose | Notes |
@@ -37,7 +37,9 @@ in the server; another ASGI server needs its own limit. Browser access is limite
 | GET | `/v1/forecast/{store}/{sku}?horizon_days=1..28` | Daily forecast + interval + run_id | 404 unknown series |
 | GET | `/v1/forecast/{store}/{sku}/explain?horizon_days` | Baseline + % effect per driver (TreeSHAP) | 503 if champion has no usable GBM |
 | POST | `/v1/inventory/policy` | Reorder decision + service-level curve; omit `service_level` to use the ABC/XYZ class target | 422 on invalid ids / CSL |
-| GET | `/v1/inventory/worklist/{store}?service_level&top_k&budget` | All SKUs at a store ranked by stockout risk; `budget` funds only the most valuable orders | 404 unknown store |
+| GET | `/v1/forecasts/{store}?sku_id&horizon_days` | Daily published forecasts in one response. Repeat `sku_id` for up to 24 products. SKUs without forecasts are omitted. | 422 invalid query |
+| GET | `/v1/inventory/worklist/{store}?service_level&top_k&budget&offset&view&category` | SKUs ranked by stockout risk. The API applies filters before taking a page and returns store-wide totals independently. `budget` funds the highest-value orders. | 404 unknown store |
+| GET | `/v1/inventory/status/{store}/{sku}?include_cover` | Latest on-hand and on-order quantities with the snapshot date. Includes days of cover on request when a policy is available. | 404 no inventory |
 | POST | `/v1/whatif/promo` | Promotion scenario | |
 | POST | `/v1/inventory/stress-test` | Monte-Carlo policy stress test: as-is vs supplier delay / demand shock | Seeded, repeatable (ADR-0019) |
 | GET | `/v1/inventory/network/{sku}?service_level&dc_to_store_days` | Store-direct vs DC pooled safety stock, verdict | 404 if < 2 stores (ADR-0020) |
@@ -65,7 +67,7 @@ curl -s -H 'X-API-Key: dev-key' 'localhost:8000/v1/forecast/S01/SKU002?horizon_d
 ```
 ```json
 {"store_id":"S01","sku_id":"SKU002","horizon_days":7,"total_units":279.3,
- "total_lo":118.4,"total_hi":440.1,"interval":"80%","model":"lightgbm",
+ "total_bounds_method":"sum_of_daily_endpoints","total_lo":118.4,"total_hi":440.1,"interval":"80%","model":"lightgbm",
  "run_id":"20261018T045047200368Z","daily":[{"date":"2026-10-01","yhat":38.57,"lo":15.59,"hi":61.55}, "..."]}
 ```
 
@@ -108,3 +110,25 @@ should show a subtle badge for `degraded` and `cached`.
 Additive changes (new fields, new endpoints) ship in `/v1`. Removing or
 renaming a field, or changing meaning (e.g. interval width default) is a new
 `/v2`; `/v1` stays for one deprecation cycle with a `Sunset` header.
+
+### Planning and data additions
+
+- `GET /v1/session` returns the authenticated principal's tenant, scopes and configured account links.
+- `GET /v1/sales/totals` supports unit or revenue totals with category, store, SKU, month or year grouping.
+  Relative months are based on the latest loaded sales date. Inventory quantities come from the latest
+  inventory snapshot.
+- `GET` and `PUT /v1/inventory/settings/{store}/{sku}` read and replace series settings. Writes need
+  `plan`. Null means inherit. A dated expiring quantity is excluded from available stock if it
+  expires within the supplier lead time.
+- `GET /v1/inventory/cost-comparison/{store}/{sku}` estimates holding cost, lost margin and ordering cost
+  on matched simulated scenarios for the current policy and a simple historical-rate reorder rule.
+  Values are denominated in the dataset's configured currency.
+- `POST /v1/decisions/proposals/{id}/ordered` and `/received` record manual fulfillment events with
+  `plan` scope. Approval requires a separate approver. Proposal and outcome routes also require `plan`.
+- `POST /v1/admin/ingest/csv` accepts JSON `{"files":[{"name":"sales.csv","text":"…"}]}` from an
+  administrator and returns per-file load and quarantine results alongside the tenant data-quality report.
+- The percentage in a forecast payload is nominal daily interval coverage. The compatibility
+  fields `total_lo` and `total_hi` are summed daily endpoints. There is no calibrated interval for
+  the full-horizon total in this payload.
+- Promotion estimates use the same historical regression and 95% confidence interval in the API, UI
+  and copilot. Sparse or unidentifiable histories return an unavailable estimate.

@@ -16,6 +16,7 @@ blocks). The agent never imports a provider SDK; it depends on ``LLMClient``.
 
 from __future__ import annotations
 
+import calendar
 import json
 import re
 import time
@@ -256,8 +257,9 @@ class AnthropicClient:
 # ----------------------------------------------------------------------------
 # Deterministic fake
 # ----------------------------------------------------------------------------
-_STORE = re.compile(r"\bS\d{2}\b", re.I)
-_SKU = re.compile(r"\bSKU\d{3}\b", re.I)
+_TAGGED_ID = r"[A-Z0-9](?:[A-Z0-9_.-]{0,14}[A-Z0-9_-])?"
+_STORE = re.compile(rf"(?<=\bstore: ){_TAGGED_ID}|\bS\d{{2,5}}\b", re.I)
+_SKU = re.compile(rf"(?<=\bsku: ){_TAGGED_ID}|\bSKU\d{{3,8}}\b", re.I)
 _PCT = re.compile(r"(\d{2}(?:\.\d+)?)\s*%")
 _DATE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 _DELAY = re.compile(r"(\d+(?:\.\d+)?)\s*(?:-\s*)?days?\b")
@@ -285,8 +287,24 @@ class FakeLLM:
 
     model = "fake-llm"
 
-    def plan(self, question: str) -> list[ToolCall]:
+    def plan(self, question: str, history: list[str] | None = None) -> list[ToolCall]:
+        if question.startswith("[planner preferences:"):
+            question = question.partition("\n")[2]
         q = question.lower()
+        followup = re.match(r"^(?:and |what about |how about |why\??$|run that )", q.strip())
+        if followup and history:
+            store_id = next((match[0] for turn in [question, *reversed(history)] if (match := _STORE.search(turn))), None)
+            sku_id = next((match[0] for turn in [question, *reversed(history)] if (match := _SKU.search(turn))), None)
+            for previous in reversed(history):
+                if store_id and sku_id and _SKU.search(previous) and _STORE.search(previous):
+                    suffix = followup.string[followup.end():]
+                    remainder = _SKU.sub("", _STORE.sub("", suffix))
+                    if not re.sub(r"\b(?:at|for|in|and|store|sku)\b|[\s?.!,:]", "", remainder):
+                        question = _SKU.sub(sku_id, _STORE.sub(store_id, previous))
+                    else:
+                        question = f"{question}\nStore {store_id}, SKU {sku_id}."
+                    q = question.lower()
+                    break
         store = (_STORE.search(question) or [None])[0]
         sku = (_SKU.search(question) or [None])[0]
         store = store.upper() if store else None
@@ -332,8 +350,27 @@ class FakeLLM:
             "supplier is late",
             "days late",
         )
-        if any(w in q for w in ("drop table", "delete from", "truncate", "update ", "insert into")):
+        if re.search(r"\b(drop table|delete from|truncate table|insert into)\b", q):
             add("run_sql", query=question)
+        elif self._write_request(q):
+            return []
+        elif re.search(r"\b(on hand|on-hand|on order|days of cover|stock levels?)\b", q):
+            if store and sku:
+                add("inventory_status", store_id=store, sku_id=sku, include_cover="days of cover" in q)
+        elif any(w in q for w in ("what did we decide", "what did we order", "decisions were made")):
+            add("decision_history", store_id=store, sku_id=sku)
+        elif re.search(r"\b(compare|riskier|versus)\b", q) and not re.search(r"\b(sales|revenue|sold)\b", q):
+            stores = list(dict.fromkeys(v.upper() for v in _STORE.findall(question)))
+            skus = list(dict.fromkeys(v.upper() for v in _SKU.findall(question)))
+            for location in stores[:2]:
+                for product in skus[:2]:
+                    if "demand" in q or "forecast" in q:
+                        add("get_forecast", store_id=location, sku_id=product, horizon_days=_horizon(q))
+                    else:
+                        add("inventory_policy", store_id=location, sku_id=product)
+        elif (sales_args := self._sales_args(q)) is not None:
+            for args in sales_args:
+                add("sales_totals", store_id=store, sku_id=sku, **args)
         elif any(w in q for w in ("outline", "table of contents", "browse", "what documents")):
             node = re.search(
                 r"\b(inventory_policy|supplier_contracts|promotion_playbook|escalation_sop|vendor_portal_note)\b",
@@ -363,7 +400,7 @@ class FakeLLM:
             w in q for w in ("drift", "model health", "stale", "still valid", "trust the forecast")
         ):
             add("model_health", top_k=5)
-        elif "what if" in q or ("promo" in q and ("run" in q or "launch" in q) and (store or sku)):
+        elif "promo" in q and store and sku and any(word in q for word in ("what if", "run", "launch")):
             date = (_DATE.search(question) or [None])[0]
             add(
                 "what_if_promo",
@@ -400,9 +437,10 @@ class FakeLLM:
         elif ("forecast" in q or ("next" in q and ("week" in q or "days" in q))) and store and sku:
             add("get_forecast", store_id=store, sku_id=sku, horizon_days=_horizon(q))
         elif any(w in q for w in doc_words):
-            add("search_docs", query=question)
+            if "returns policy" not in q:
+                add("search_docs", query=question)
         elif any(
-            w in q for w in ("how many", "total", "sum", "average", "top", "which", "list", "count")
+            w in q for w in ("supplier", "stockout days", "top selling", "top ", "total units did")
         ):
             add("run_sql", query=self._nl_to_sql(q, store, sku))
         if (
@@ -412,6 +450,46 @@ class FakeLLM:
         ):
             add("search_docs", query=question)
         return calls
+
+    @staticmethod
+    def _write_request(q: str) -> bool:
+        return bool(re.search(
+            r"\b(create|draft|place|approve|reject|cancel)\b.{0,40}\b(order|proposal)\b"
+            r"|\b(update|change|edit)\b.{0,35}\b(inventory|stock)\b"
+            r"|\bsend\b.{0,25}\b(email|order)\b", q,
+        ))
+
+    @staticmethod
+    def _sales_args(q: str) -> list[dict[str, Any]] | None:
+        sales = re.search(r"\b(sales|revenue|sold|sell|sells)\b", q)
+        if not sales:
+            return None
+        group = next((g for g, terms in (
+            ("category", r"categor(?:y|ies)"),
+            ("store", r"by store|which store"),
+            ("sku", r"by sku"),
+            ("month", r"by month"),
+            ("year", r"by year"),
+        ) if re.search(terms, q)), None)
+        year = re.search(r"\b(20\d{2})\b", q)
+        months = [(i, name) for i, name in enumerate(calendar.month_name) if name]
+        named = [i for i, name in months if re.search(rf"\b{name.lower()}\b", q)]
+        if not (group or year or named or "month" in q or "revenue" in q or "total" in q):
+            return None
+        args: dict[str, Any] = {"group_by": group, "metric": "revenue" if "revenue" in q else "units"}
+        if "last month" in q or "previous month" in q:
+            return [{**args, "period": "last_month"}]
+        if "this month" in q:
+            return [{**args, "period": "this_month"}]
+        if year and named:
+            y = int(year[0])
+            return [{**args, "start": f"{y}-{m:02d}-01", "end": f"{y}-{m:02d}-{calendar.monthrange(y, m)[1]}"}
+                    for m in named[:2]]
+        if year:
+            return [{**args, "start": f"{year[0]}-01-01", "end": f"{year[0]}-12-31"}]
+        if named:
+            return [{**args, "month": m} for m in named[:2]]
+        return [args]
 
     @staticmethod
     def _nl_to_sql(q: str, store: str | None, sku: str | None) -> str:
@@ -443,10 +521,25 @@ class FakeLLM:
                 continue
             if name == "get_forecast":
                 lines.append(
-                    f"Forecast for {r['store_id']}/{r['sku_id']} over the next {r['horizon_days']} days: "
-                    f"{r['total_units']} units (80% interval {r['total_lo']}–{r['total_hi']}), "
+                    f"Forecast for {r['store_id']}/{r['sku_id']} over {r['horizon_days']} days ({r['start_date']} to {r['end_date']}): "
+                    f"{r['total_units']} units, "
                     f"model {r['model']}, run {r['run_id']}."
                 )
+            elif name == "inventory_status":
+                summary = f"{r['store_id']}/{r['sku_id']} as of {r['as_of']}: {r['on_hand_units']} units on hand, {r['on_order_units']} units on order."
+                if "days_of_cover" in r:
+                    cover = r["days_of_cover"]
+                    summary += f" Forecast cover: {cover} days." if cover is not None else " Days of cover is unavailable."
+                lines.append(summary)
+            elif name == "sales_totals":
+                window = (f" from {r['start']} through {r['end']}" if r["start"] and r["end"]
+                          else f" through {r['data_as_of']}")
+                if r["rows"]:
+                    displays = [(row["group"], f"{row['total']:.2f}".rstrip("0").rstrip(".")) for row in r["rows"]]
+                    values = ", ".join(f"{group}: {value}" if group else value for group, value in displays)
+                    lines.append(f"Sales {r['metric']}{window}: {values}.")
+                else:
+                    lines.append(f"No sales records{window}.")
             elif name == "inventory_policy":
                 d = r["decision"]
                 act = f"order {d['order_qty']} units" if d["should_order"] else "no order needed"
@@ -458,14 +551,18 @@ class FakeLLM:
             elif name == "explain_forecast":
                 drivers = ", ".join(f"{d['driver']} {d['effect_pct']:+}%" for d in r["drivers"][:3])
                 lines.append(
-                    f"For {r['store_id']}/{r['sku_id']} a typical day is {r['model_units_per_day']} units against "
-                    f"a baseline of {r['baseline_units_per_day']}. Biggest drivers: {drivers}. Run {r['run_id']}."
+                    f"The published {r['served_model']} forecast for {r['store_id']}/{r['sku_id']} averages "
+                    f"{r['served_units_per_day']} units/day. {r['note']}"
                 )
+                if drivers:
+                    lines.append(f"Biggest drivers: {drivers}.")
             elif name == "reorder_worklist":
                 top = [i for i in r["items"] if i["should_order"]]
+                if any(word in question.lower() for word in ("cost", "budget", "money", "spend")):
+                    lines.append(f"The worklist for {r['store_id']} totals {r['budget_used']} {r.get('currency', 'USD')}.")
                 lines.append(
                     f"{r['to_order']} of the top {len(r['items'])} SKUs at {r['store_id']} need an order "
-                    f"(service level {r['service_level'] or 'set by each SKU class'}):"
+                    f"(service level {r['service_level'] or 'set by saved policy and SKU class'}):"
                 )
                 for i in top or r["items"][:3]:
                     act = f"order {i['order_qty']} units" if i["should_order"] else "no order"
@@ -473,11 +570,19 @@ class FakeLLM:
                         f"- {i['sku_id']}: stockout probability {i['stockout_probability']}, {act}."
                     )
             elif name == "what_if_promo":
-                lines.append(
-                    f"Running a {r['days']}-day promotion on {r['store_id']}/{r['sku_id']} from {r['start_date']} "
-                    f"changes expected units from {r['baseline_units']} to {r['promo_units']} "
-                    f"(uplift {r['uplift_pct']}%)."
-                )
+                estimate = r["uplift_estimate"]
+                summary = f"Promotion for {r['store_id']}/{r['sku_id']} from {r['start_date']}, over {r['days']} days."
+                if r["requested_start_date"] and r["requested_start_date"] != r["start_date"]:
+                    summary += f" Requested {r['requested_start_date']}, outside the available forecast window."
+                if r["uplift_pct"] is None:
+                    summary += " The available history does not support an uplift estimate."
+                else:
+                    summary += (
+                        f" Baseline {r['baseline_units']} units, estimated promo {r['promo_units']} units, "
+                        f"uplift {r['uplift_pct']}% (interval {estimate['promo_ci_low_pct']}% to "
+                        f"{estimate['promo_ci_high_pct']}%)."
+                    )
+                lines.append(summary)
             elif name == "detect_anomalies":
                 items = r.get("anomalies", [])[:3]
                 if not items:
@@ -558,9 +663,19 @@ class FakeLLM:
                     lines.append(
                         f"{h['text'][:220].strip()} [source: {h['source']}#{h['section']}]"
                     )
+        policies = [out["decision"] for name, out in results if name == "inventory_policy" and "decision" in out]
+        if "riskier" in question.lower() and len(policies) > 1:
+            ranked = sorted(policies, key=lambda decision: decision["stockout_probability"], reverse=True)
+            if ranked[0]["stockout_probability"] == ranked[1]["stockout_probability"]:
+                lines.append("The highest estimated stockout risks are tied.")
+            else:
+                higher = ranked[0]
+                lines.append(f"{higher['sku_id']} at {higher['store_id']} has the higher estimated stockout risk.")
         if not lines:
+            if self._write_request(question.lower()):
+                return "The copilot is read-only. A planner can propose an order from the SKU page. Approvers review it in Decisions."
             return (
-                "I can answer questions about forecasts, inventory policy, anomalies, what-if promotions, "
+                "I can’t answer that from the information given. I can answer questions about forecasts, inventory policy, anomalies, what-if promotions, "
                 "sales data and supply policies. Please name a store (e.g. S01) and SKU (e.g. SKU002)."
             )
         return "\n".join(lines)
@@ -576,13 +691,13 @@ class FakeLLM:
     ) -> LLMResponse:
         start = time.perf_counter()
         # Last user turn is the newest question (history may precede it).
-        question = [
+        *history, question = [
             m["content"] for m in messages if m["role"] == "user" and isinstance(m["content"], str)
-        ][-1]
+        ]
         tool_results = _collect_tool_results(messages)
         usage = Usage(input_tokens=_approx_tokens([system, messages, tools]))
         if not tool_results:
-            calls = self.plan(question)
+            calls = self.plan(question, history)
             if calls:
                 content = [
                     {"type": "tool_use", "id": c.id, "name": c.name, "input": c.input}

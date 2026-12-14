@@ -2,6 +2,39 @@ import type { ChatResult, Explain, Health, ModelCard, Network, NodeEvent, Policy
 
 // The Vite proxy adds X-API-Key; the browser only ever talks to /v1 on its own origin.
 
+export interface Session {
+  subject: string;
+  tenant: string;
+  scopes: string[];
+  account?: { signup?: string; reset?: string; manage?: string };
+}
+
+let authorization: string | undefined;
+
+function withSession(init?: RequestInit): RequestInit {
+  const headers = new Headers(init?.headers);
+  if (authorization && !headers.has("Authorization")) headers.set("Authorization", authorization);
+  return { ...init, headers };
+}
+
+export async function fetchSession(signal?: AbortSignal) {
+  return getJson<Session>("/v1/session", undefined, signal);
+}
+
+export async function signIn(secret: string, oidc: boolean): Promise<Session> {
+  const credential = `${oidc ? "Bearer" : "KairosKey"} ${secret.trim()}`;
+  const session = await getJson<Session>("/v1/session", { headers: { Authorization: credential }, cache: "no-store" });
+  if (!session.scopes.some((scope) => ["plan", "approve", "admin"].includes(scope))) {
+    throw new ApiError("This workspace or credential has read-only access.", 403);
+  }
+  authorization = credential;
+  return session;
+}
+
+export function signOut() {
+  authorization = undefined;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -21,19 +54,19 @@ async function readError(res: Response): Promise<ApiError> {
   }
   if (res.status === 429) {
     const retry = res.headers.get("Retry-After");
-    detail = `Rate limit reached. Try again in ${retry ?? "a few"} seconds.`;
+    detail = `Rate limit reached. Try again in ${retry ?? "a few"} ${retry === "1" ? "second" : "seconds"}.`;
   }
-  if (res.status === 401) detail = "The API rejected the key. Check KAIROS_WEB_API_KEY for the dev proxy.";
+  if (res.status === 401) detail = "The API rejected these credentials. Sign in again or check the workspace key.";
   return new ApiError(detail, res.status);
 }
 
 async function getJson<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { ...init, signal });
+    res = await fetch(path, { ...withSession(init), signal });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
-    throw new ApiError("The Kairos API is not reachable. Start it with `kairos serve`.", 0);
+    throw new ApiError("Kairos is temporarily unreachable. Check your connection and try again.", 0);
   }
   if (!res.ok) throw await readError(res);
   return (await res.json()) as T;
@@ -56,10 +89,10 @@ export async function streamChat(
 ): Promise<ChatResult> {
   let res: Response;
   try {
-    res = await fetch("/v1/agent/chat/stream", { ...post({ message, session_id: sessionId }), signal });
+    res = await fetch("/v1/agent/chat/stream", { ...withSession(post({ message, session_id: sessionId })), signal });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
-    throw new ApiError("The Kairos API is not reachable. Start it with `kairos serve`.", 0);
+    throw new ApiError("Kairos is temporarily unreachable. Check your connection and try again.", 0);
   }
   if (!res.ok || !res.body) throw await readError(res);
 
@@ -122,6 +155,14 @@ export function evidenceFor(call: ToolCall): EvidenceSource | null {
       const path = `/v1/forecast/${store}/${sku}/explain${qs({ horizon_days: a.horizon_days })}`;
       return { endpoint: `GET ${path}`, load: (s) => getJson(path, undefined, s) };
     }
+    case "sales_totals": {
+      const path = `/v1/sales/totals${qs(a)}`;
+      return { endpoint: `GET ${path}`, load: (signal) => getJson(path, undefined, signal) };
+    }
+    case "inventory_status": {
+      const path = `/v1/inventory/status/${encodeURIComponent(store ?? "")}/${encodeURIComponent(sku ?? "")}${qs({ include_cover: a.include_cover })}`;
+      return { endpoint: `GET ${path}`, load: (signal) => getJson(path, undefined, signal) };
+    }
     case "inventory_policy": {
       const body = { store_id: store, sku_id: sku, service_level: a.service_level ?? undefined,
         lead_time_override_days: a.lead_time_override_days ?? undefined };
@@ -167,12 +208,13 @@ export function evidenceFor(call: ToolCall): EvidenceSource | null {
 
 export interface WorklistItem {
   sku_id: string;
+  category: string;
   stockout_probability: number;
   should_order: boolean;
   order_qty: number;
   inventory_position: number;
   reorder_point: number;
-  days_of_cover: number;
+  days_of_cover: number | null;
   service_level: number;
   abc_xyz: string;
   order_value: number;
@@ -183,6 +225,11 @@ export interface Worklist {
   skus_checked: number;
   to_order: number;
   budget_used: number | null;
+  total_to_order: number;
+  total_at_risk: number;
+  mean_days_of_cover: number | null;
+  matched: number;
+  categories: string[];
   items: WorklistItem[];
 }
 
@@ -231,11 +278,14 @@ export interface Proposal {
   reason?: string | null;
   run_id?: string | null;
   actual_demand?: number | null;
+  ordered_at?: number | null;
+  received_at?: number | null;
+  outcome_window_days?: number | null;
 }
 
-export const fetchWorklist = (store: string, signal?: AbortSignal, serviceLevel?: number) =>
+export const fetchWorklist = (store: string, signal?: AbortSignal, serviceLevel?: number, filters?: { offset: number; view: string; category?: string }) =>
   getJson<Worklist>(
-    `/v1/inventory/worklist/${encodeURIComponent(store)}${qs({ top_k: 50, service_level: serviceLevel })}`,
+    `/v1/inventory/worklist/${encodeURIComponent(store)}${qs({ top_k: 50, service_level: serviceLevel, ...filters })}`,
     undefined,
     signal,
   );
@@ -246,6 +296,9 @@ export const fetchForecast = (store: string, sku: string, horizon: number, signa
     undefined,
     signal,
   );
+
+export const fetchStoreForecasts = (store: string, skus: string[], signal?: AbortSignal) =>
+  getJson<Forecast[]>(`/v1/forecasts/${encodeURIComponent(store)}?${new URLSearchParams(skus.map((sku) => ["sku_id", sku]))}`, undefined, signal);
 
 export const fetchAnomalies = (store: string, limit: number, signal?: AbortSignal) =>
   getJson<{ count: number; anomalies: Anomaly[] }>(`/v1/anomalies${qs({ store_id: store, limit })}`, undefined, signal);
@@ -335,8 +388,8 @@ export const fetchStress = (
 export const fetchWhatIf = (store: string, sku: string, days: number, signal?: AbortSignal) =>
   getJson<WhatIf>("/v1/whatif/promo", post({ store_id: store, sku_id: sku, days }), signal);
 
-export const fetchNetwork = (sku: string, signal?: AbortSignal) =>
-  getJson<Network & { lead_time_days?: number }>(`/v1/inventory/network/${encodeURIComponent(sku)}`, undefined, signal);
+export const fetchNetwork = (sku: string, signal?: AbortSignal, serviceLevel?: number) =>
+  getJson<Network & { lead_time_days?: number }>(`/v1/inventory/network/${encodeURIComponent(sku)}${qs({ service_level: serviceLevel })}`, undefined, signal);
 
 export const fetchSkuAnomalies = (store: string, sku: string, signal?: AbortSignal) =>
   getJson<{ count: number; anomalies: Anomaly[] }>(`/v1/anomalies${qs({ store_id: store, sku_id: sku, limit: 20 })}`, undefined, signal);
@@ -356,3 +409,66 @@ export function proposeOrder(store: string, sku: string): Promise<Proposal> {
     headers: { "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() },
   });
 }
+
+export function decideOrder(
+  id: string,
+  action: "approve" | "reject" | "outcome" | "ordered" | "received",
+  body: Record<string, string | number>,
+  key: string,
+): Promise<Proposal> {
+  return getJson<Proposal>(`/v1/decisions/proposals/${encodeURIComponent(id)}/${action}`, {
+    ...post(body),
+    headers: { "content-type": "application/json", "Idempotency-Key": key },
+  });
+}
+
+export interface UploadReport {
+  files: { source: string; status: string; rows_loaded: number; rows_quarantined: number; reasons: Record<string, number>; detail: string }[];
+  quality: { ready_to_train: boolean; coverage: { rows: number; stores: number; skus: number } };
+}
+
+export function uploadCsv(body: string, key: string) {
+  return getJson<UploadReport>("/v1/admin/ingest/csv", {
+    method: "POST",
+    headers: { "content-type": "application/json", "Idempotency-Key": key },
+    body,
+  });
+}
+
+export function startTraining() {
+  return getJson<{ job_id?: string; detail: string }>("/v1/admin/train", {
+    method: "POST",
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
+}
+
+export type PlanningSettings = Record<"lead_time_days" | "minimum_order" | "pack_size" | "capacity_units" | "service_level" | "expiring_units", number | null> & { expiry_date: string | null };
+const planningSettingsPath = (store: string, sku: string) =>
+  `/v1/inventory/settings/${encodeURIComponent(store)}/${encodeURIComponent(sku)}`;
+
+export const fetchPlanningSettings = (store: string, sku: string, signal?: AbortSignal) =>
+  getJson<PlanningSettings>(planningSettingsPath(store, sku), undefined, signal);
+
+export function savePlanningSettings(store: string, sku: string, settings: PlanningSettings) {
+  return getJson<PlanningSettings>(planningSettingsPath(store, sku), {
+    ...post(settings),
+    method: "PUT",
+    headers: { "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+  });
+}
+
+export interface CostComparison {
+  expected_cost_difference: number;
+  horizon_days: number;
+  paths: number;
+  currency: string;
+  baseline_rule: string;
+  baseline: { total: number; fill_rate: number };
+  kairos: { total: number; fill_rate: number };
+}
+
+export const fetchCostComparison = (store: string, sku: string, signal?: AbortSignal) =>
+  getJson<CostComparison>(`/v1/inventory/cost-comparison/${encodeURIComponent(store)}/${encodeURIComponent(sku)}`, undefined, signal);
+
+export const fetchTrainingJob = (id: string, signal?: AbortSignal) =>
+  getJson<{ status: string; error?: string }>(`/v1/admin/jobs/${encodeURIComponent(id)}`, undefined, signal);

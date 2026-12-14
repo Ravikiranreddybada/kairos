@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AnyHttpUrl, BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from kairos.tenancy import DEFAULT_TENANT, validate_tenant_id
@@ -94,12 +94,14 @@ class Settings(BaseSettings):
     # --- Data ---------------------------------------------------------------
     n_stores: int = 4
     n_skus: int = 12
+    currency: str = Field("USD", pattern=r"^[A-Z]{3}$")
     history_days: int = 730
     data_end: date | None = Field(None, description="last day of synthetic data; unset = yesterday")
     seed: int = 7
 
     # --- Forecasting --------------------------------------------------------
     horizon_days: int = 28
+    holiday_dates: tuple[date, ...] = ()
     backtest_folds: int = 3
     interval_alpha: float = Field(0.2, description="1-alpha = nominal interval coverage")
     promotion_min_improvement: float = Field(
@@ -155,7 +157,7 @@ class Settings(BaseSettings):
     llm_breaker_failures: int = Field(5, ge=1, description="consecutive failures that open a tier")
     llm_breaker_cooldown_s: float = Field(30.0, gt=0, description="open time before one probe")
     llm_daily_budget_usd: float | None = Field(
-        None, ge=0, description="UTC-day spend cap across all tenants; unset = no cap"
+        1.0, ge=0, description="UTC-day spend cap across all tenants"
     )
     llm_budget_backend: Literal["auto", "memory", "redis"] = "auto"
     request_timeout_s: float = Field(65.0, gt=0)
@@ -177,6 +179,15 @@ class Settings(BaseSettings):
     cache_max_items: int = Field(2000, ge=1)
     sql_timeout_s: float = Field(5.0, description="wall-clock cap for one LLM-written SQL query")
 
+    # --- Stockout digest ----------------------------------------------------
+    smtp_host: str | None = None
+    smtp_port: int = Field(465, ge=1, le=65535)
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_password_file: Path | None = None
+    alert_from: str | None = None
+    alert_to: list[str] = Field(default_factory=list)
+
     # --- Observability ------------------------------------------------------
     # Unset keeps OpenTelemetry entirely optional (and avoids importing its extra).
     otlp_endpoint: str | None = None
@@ -184,6 +195,8 @@ class Settings(BaseSettings):
     # --- API ----------------------------------------------------------------
     api_keys: list[str] = Field(default_factory=lambda: ["dev-key"])
     api_keys_file: Path | None = None
+    read_only_api_keys: list[str] = Field(default_factory=lambda: ["dev-read-key"])
+    read_only_api_keys_file: Path | None = None
     # Retrain / rollback change what every planner sees: separate, smaller key set.
     admin_api_keys: list[str] = Field(default_factory=lambda: ["dev-admin-key"])
     admin_api_keys_file: Path | None = None
@@ -194,6 +207,9 @@ class Settings(BaseSettings):
     oidc_issuer: str | None = None
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
+    oidc_signup_url: AnyHttpUrl | None = None
+    oidc_password_reset_url: AnyHttpUrl | None = None
+    oidc_manage_users_url: AnyHttpUrl | None = None
     rate_limit_per_min: int = 120
     limiter_backend: Literal["memory", "redis"] = "memory"
     limiter_fail_closed: bool = False
@@ -201,6 +217,7 @@ class Settings(BaseSettings):
         default_factory=list,
         description="browser origins allowed to call the API; dev default: Vite",
     )
+    max_upload_bytes: int = Field(10 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024)
     max_body_bytes: int = Field(64 * 1024, ge=1024)
     max_header_bytes: int = Field(16 * 1024, ge=1024)
     idempotency_backend: Literal["auto", "memory", "redis", "postgres"] = "auto"
@@ -228,13 +245,14 @@ class Settings(BaseSettings):
             "s3_secret_key",
             "anthropic_api_key",
             "gemini_api_key",
+            "smtp_password",
             "redis_url",
         )
         for field in scalar_fields:
             value = _secret_file(getattr(self, f"{field}_file"))
             if value is not None:
                 setattr(self, field, value)
-        for field in ("api_keys", "admin_api_keys", "approver_api_keys"):
+        for field in ("api_keys", "read_only_api_keys", "admin_api_keys", "approver_api_keys"):
             values = _secret_list(getattr(self, f"{field}_file"))
             if values is not None:
                 setattr(self, field, values)
@@ -274,8 +292,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _no_dev_keys_in_prod(self) -> Settings:
-        dev = {"dev-key", "dev-admin-key", "dev-approver-key"}
-        used = dev & {*self.api_keys, *self.admin_api_keys, *self.approver_api_keys}
+        dev = {"dev-key", "dev-read-key", "dev-admin-key", "dev-approver-key"}
+        if self.env in {"staging", "prod"} and "read_only_api_keys" not in self.model_fields_set:
+            self.read_only_api_keys = []
+        writers = {*self.api_keys, *self.admin_api_keys, *self.approver_api_keys}
+        if writers.intersection(self.read_only_api_keys):
+            raise ValueError("read-only API keys must be distinct from write credentials")
+        used = dev & (writers | set(self.read_only_api_keys))
         if self.env in {"staging", "prod"} and used:
             raise ValueError(f"dev API keys not allowed when KAIROS_ENV=prod: {sorted(used)}")
         if self.env in {"staging", "prod"}:
@@ -334,6 +357,10 @@ class Settings(BaseSettings):
     @property
     def decisions_path(self) -> Path:
         return self.tenant_dir / "decisions.sqlite"
+
+    @property
+    def policy_path(self) -> Path:
+        return self.tenant_dir / "policy.sqlite"
 
 
 @lru_cache(maxsize=1)

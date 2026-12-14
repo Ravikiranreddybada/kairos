@@ -59,7 +59,7 @@ flowchart LR
 
 One transaction per file, dimensions first. Natural keys: `supplier_id`, `store_id`, `sku_id`,
 (date, store, SKU) for sales and (store, SKU) for inventory, which keeps the newest `as_of`.
-Store ids look like `S01`, SKU ids like `SKU001`.
+Store and SKU IDs accept 1–16 characters, starting with a letter or digit. Periods, hyphens and underscores are allowed in the remaining positions. Ingestion normalizes the IDs to uppercase. The synthetic data uses IDs such as `S01` and `SKU001`.
 
 ## Tenancy (ADR-0029)
 

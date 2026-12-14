@@ -6,10 +6,10 @@ key:
 columns:
 - name: store_id
   kind: str
-  pattern: S\d{2}
+  pattern: '[A-Z0-9][A-Z0-9_.-]{0,15}'
 - name: sku_id
   kind: str
-  pattern: SKU\d{3}
+  pattern: '[A-Z0-9][A-Z0-9_.-]{0,15}'
 - name: as_of
   kind: date
 - name: on_hand_units

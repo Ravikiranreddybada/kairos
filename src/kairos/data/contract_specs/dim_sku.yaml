@@ -5,7 +5,7 @@ key:
 columns:
 - name: sku_id
   kind: str
-  pattern: SKU\d{3}
+  pattern: '[A-Z0-9][A-Z0-9_.-]{0,15}'
 - name: category
   kind: str
 - name: supplier_id

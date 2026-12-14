@@ -108,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--session", default="cli")
     e = sub.add_parser("eval")
     e.add_argument("--gate", action="store_true")
-    e.add_argument("--out", default="var/eval_report.json")
+    e.add_argument("--require-real", action="store_true", help="require a configured live provider and reject degraded runs")
+    e.add_argument("--out", type=Path, help="report path (defaults to the configured data directory)")
     s = sub.add_parser("serve")
     s.add_argument("--host", default="0.0.0.0")
     s.add_argument("--port", type=int, default=8000)
@@ -117,6 +118,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("health")
     sub.add_parser("accuracy-refresh")
     sub.add_parser("drift-check")
+    alerts = sub.add_parser("alerts", help="print or email a stockout risk digest")
+    alerts.add_argument("store_id")
+    alerts.add_argument("--threshold", type=float, default=0.5)
+    alerts.add_argument("--send", action="store_true", help="send to configured recipients over SMTP")
+
     rep = sub.add_parser("reproduce")
     rep.add_argument("run_id")
     rep.add_argument("--tolerance", type=float, default=0.01)
@@ -150,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     create = key_sub.add_parser("create")
     create.add_argument("--tenant", required=True)
     create.add_argument(
-        "--scope", action="append", required=True, choices=("read", "admin", "approve")
+        "--scope", action="append", required=True, choices=("read", "plan", "admin", "approve")
     )
     create.add_argument("--expires-in-hours", type=float)
     revoke = key_sub.add_parser("revoke")
@@ -229,9 +235,15 @@ def main(argv: list[str] | None = None) -> int:
         from kairos.bootstrap import build
         from kairos.evals.runner import run
 
-        report = run(build(settings, use_cache=False), out_path=args.out)
+        if args.require_real:
+            key = {"anthropic": settings.anthropic_api_key, "gemini": settings.gemini_api_key}.get(settings.llm_provider)
+            if not key or settings.llm_daily_budget_usd is None or settings.llm_daily_budget_usd <= 0:
+                print("Real eval requires a provider credential and a positive daily spend limit.", file=sys.stderr)
+                return 2
+        report = run(build(settings, use_cache=False), out_path=args.out or settings.data_dir / "eval_report.json",
+                     require_real=args.require_real)
         print(json.dumps(report["summary"], indent=2))
-        if args.gate and not report["summary"]["gate_passed"]:
+        if (args.gate or args.require_real) and not report["summary"]["gate_passed"]:
             print("EVAL GATE FAILED", file=sys.stderr)
             return 1
     elif args.cmd == "serve":
@@ -252,6 +264,26 @@ def main(argv: list[str] | None = None) -> int:
         if args.as_tenant:
             server.use_tenant(args.as_tenant)
         server.mcp.run("stdio")
+    elif args.cmd == "alerts":
+        import smtplib
+
+        from kairos.bootstrap import build
+        from kairos.forecasting.service import NotFound, NotReady
+        from kairos.ops.alerts import send_digest, stockout_digest
+
+        if not 0 <= args.threshold <= 1:
+            p.error("alert threshold must be between 0 and 1")
+        system = build(settings, use_cache=False)
+        store = args.store_id.upper()
+        try:
+            body = stockout_digest(system, store, args.threshold)
+            if args.send:
+                send_digest(system, f"Kairos stockout digest for {store}", body)
+            else:
+                print(body)
+        except (OSError, ValueError, NotFound, NotReady, smtplib.SMTPException) as exc:
+            print(f"Alert delivery failed ({type(exc).__name__}).", file=sys.stderr)
+            return 1
     elif args.cmd == "rollback":
         from kairos.bootstrap import build_registry, build_warehouse
         from kairos.forecasting.pipeline import rollback

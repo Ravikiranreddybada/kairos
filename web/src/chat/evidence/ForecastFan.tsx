@@ -41,7 +41,7 @@ export function ForecastFan({ f }: { f: Forecast }) {
           <span className="text-text-3">units over {f.horizon_days} days</span>
         </span>
         <span className="tabular-nums text-[12px] text-text" aria-live="polite">
-          {h ? `${day(h.date)}: ${units(h.yhat)} (${units(h.lo)} to ${units(h.hi)})` : `${f.interval} interval ${units(f.total_lo)} to ${units(f.total_hi)}`}
+          {h ? `${day(h.date)}: ${units(h.yhat)} (${units(h.lo)} to ${units(h.hi)})` : `${f.interval} daily prediction intervals`}
         </span>
       </div>
       <svg

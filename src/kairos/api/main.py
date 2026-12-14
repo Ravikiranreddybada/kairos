@@ -13,125 +13,73 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-import threading
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager, suppress
-from functools import partial
-from typing import Annotated, Any, TypeVar
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated, Any, Literal, TypeVar
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from kairos import __version__
-from kairos.anomaly.detector import DetectorConfig, detect
+from kairos.agent.analytics import SalesTotalsIn, sales_totals
+from kairos.anomaly.detector import recent_anomalies
+from kairos.api.admin_routes import router as admin_router
+from kairos.api.agent_routes import router as agent_router
+from kairos.api.decision_routes import router as decision_router
+from kairos.api.dependencies import (
+    SkuId,
+    StoreId,
+    idempotent_write,
+    on_query_pool,
+    read_system,
+    system,
+)
+from kairos.api.dependencies import (
+    admin_system as admin_system,
+)
+from kairos.api.dependencies import (
+    job_store as job_store,
+)
 from kairos.api.executors import Executors, Saturated
-from kairos.api.idempotency import IdempotencyStore, IdempotentCall, build_store, fingerprint
-from kairos.api.keystore import JWTVerifier, KeyStore, Principal
+from kairos.api.idempotency import IdempotentCall, build_store
+from kairos.api.keystore import JWTVerifier, KeyStore
 from kairos.api.middleware import RequestLimitMiddleware
 from kairos.api.problems import problem
 from kairos.api.schemas import (
-    ChatRequest,
-    ChatResponse,
-    ConnectorCreateRequest,
-    DecideRequest,
-    DryRunRequest,
-    OutcomeRequest,
     PolicyRequest,
-    ProposalRequest,
     StressRequest,
-    TenantCreateRequest,
-    TrainResponse,
     WhatIfRequest,
 )
 from kairos.api.security import (
     TokenBucket,
-    require_admin_key,
-    require_api_key,
-    require_approver_key,
 )
-from kairos.bootstrap import System, TenantSystems, TooManyTenants, build
+from kairos.bootstrap import System, build
 from kairos.config import Settings, get_settings
 from kairos.decisions.ledger import LedgerError
 from kairos.forecasting.service import NotFound, NotReady
+from kairos.inventory.settings import PlanningSettings
 from kairos.observability import (
-    DECISION_FVA,
     HTTP_LATENCY,
     configure_logging,
     configure_otel,
-    current_trace_id,
     current_traceparent,
     extract_otel_context,
     get_logger,
     new_trace_id,
-    record_chain_check,
     span,
     trace,
 )
-from kairos.ops.locks import TrainLock, build_train_lock
-from kairos.tenancy import RequestContext
 
 log = get_logger(__name__)
 T = TypeVar("T")
 
 _TRACE_ID = re.compile(r"[A-Za-z0-9_\-]{1,64}")
-_lazy = threading.Lock()  # app.state objects created outside the lifespan (tests, mounts)
 
-StoreId = Annotated[str, Path(max_length=16)]
-SkuId = Annotated[str, Path(max_length=16)]
-ProposalId = Annotated[str, Path(max_length=64)]
-
-
-# -------------------------------------------------------------- app-wide state
-def executors(app: FastAPI) -> Executors:
-    pools: Executors | None = getattr(app.state, "executors", None)
-    if pools is None or pools.closed:
-        with _lazy:
-            pools = getattr(app.state, "executors", None)
-            if pools is None or pools.closed:
-                pools = Executors.from_settings(app.state.system.settings)
-                app.state.executors = pools
-    return pools
-
-
-def tenant_systems(app: FastAPI) -> TenantSystems:
-    router: TenantSystems | None = getattr(app.state, "tenants", None)
-    if router is None or router.base is not app.state.system:
-        with _lazy:
-            router = getattr(app.state, "tenants", None)
-            if router is None or router.base is not app.state.system:
-                router = TenantSystems(app.state.system)
-                app.state.tenants = router
-    return router
-
-
-def idempotency_store(app: FastAPI) -> IdempotencyStore:
-    store: IdempotencyStore | None = getattr(app.state, "idempotency", None)
-    if store is None:
-        with _lazy:
-            store = getattr(app.state, "idempotency", None)
-            if store is None:
-                store = build_store(app.state.system.settings)
-                app.state.idempotency = store
-    return store
-
-
-def _training_lock(app: FastAPI, tenant_id: str) -> TrainLock:
-    """One training or rollback at a time per tenant, across replicas when configured."""
-    locks: dict[str, TrainLock] | None = getattr(app.state, "training", None)
-    if locks is None:
-        locks = app.state.training = {}
-    return locks.setdefault(tenant_id, build_train_lock(app.state.system.settings, tenant_id))
-
-
-def job_store(app: FastAPI) -> Any:
-    if not hasattr(app.state, "job_store"):
-        from kairos.ops.jobs import JobStore
-
-        app.state.job_store = JobStore()
-    return app.state.job_store
+def _series_id(value: str) -> str:
+    return value.upper() if re.fullmatch(r"(?:s|sku)\d+", value, re.IGNORECASE) else value
 
 
 def _warm(system: Any, pools: Executors) -> None:
@@ -265,7 +213,7 @@ if _cors_origins:
         CORSMiddleware,
         allow_origins=_cors_origins,
         allow_credentials=False,  # credentials travel in headers, never cookies
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PUT"],
         allow_headers=[
             "Authorization",
             "Content-Type",
@@ -298,70 +246,6 @@ async def _saturated(_: Request, exc: Saturated) -> JSONResponse:
     return JSONResponse({"detail": str(exc)}, status_code=503, headers={"Retry-After": "1"})
 
 
-# --------------------------------------------------------------- dependencies
-def system(request: Request) -> System:
-    """The process's own system: health checks only. ``/v1`` routes use the ones below."""
-    sys_: System = request.app.state.system
-    return sys_
-
-
-def _system_for(request: Request, principal: Principal) -> System:
-    try:
-        return tenant_systems(request.app).get(principal.tenant_id)
-    except TooManyTenants as exc:
-        raise HTTPException(503, str(exc)) from exc
-
-
-def read_system(request: Request, principal: Principal = Depends(require_api_key)) -> System:
-    return _system_for(request, principal)
-
-
-def approver_system(
-    request: Request, principal: Principal = Depends(require_approver_key)
-) -> System:
-    return _system_for(request, principal)
-
-
-def admin_system(request: Request, principal: Principal = Depends(require_admin_key)) -> System:
-    return _system_for(request, principal)
-
-
-def _is_platform_tenant(request: Request, s: System) -> bool:
-    """Only admins of the process's own tenant may act on other tenants."""
-    return bool(s.settings.tenant_id == request.app.state.system.settings.tenant_id)
-
-
-def _idempotent(auth: Callable[..., Principal]) -> Callable[..., Awaitable[IdempotentCall]]:
-    async def dependency(
-        request: Request,
-        principal: Principal = Depends(auth),
-        idempotency_key: str | None = Header(None, min_length=1, max_length=255),
-    ) -> IdempotentCall:
-        settings = request.app.state.system.settings
-        body = await request.body() if idempotency_key else b""
-        target = f"{request.url.path}?{request.url.query}"
-        return IdempotentCall(
-            RequestContext(principal.tenant_id, principal.id, principal.subject),
-            idempotency_key,
-            fingerprint(request.method, target, body),
-            partial(idempotency_store, request.app),
-            settings.idempotency_ttl_s,
-            settings.idempotency_lock_s,
-        )
-
-    return dependency
-
-
-idempotent_write = _idempotent(require_api_key)
-idempotent_approval = _idempotent(require_approver_key)
-idempotent_admin = _idempotent(require_admin_key)
-
-
-async def on_query_pool(request: Request, fn: Callable[..., T], *args: Any) -> T:
-    return await executors(request.app).query.run(fn, *args)
-
-
-# ---------------------------------------------------------------- health / ops
 @app.get("/healthz", tags=["ops"])
 async def healthz() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
@@ -403,74 +287,6 @@ def metrics() -> PlainTextResponse:
     return PlainTextResponse(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-@app.post("/v1/admin/tenants", status_code=201, tags=["admin"])
-async def create_tenant(
-    request: Request,
-    req: TenantCreateRequest,
-    s: System = Depends(admin_system),
-    call: IdempotentCall = Depends(idempotent_admin),
-) -> Any:
-    if not _is_platform_tenant(request, s):
-        raise HTTPException(403, "only a platform admin may create tenants")
-
-    def operation() -> dict[str, Any]:
-        from kairos.tenancy import validate_tenant_id
-
-        tenant_id = validate_tenant_id(req.tenant_id)
-        configured = dict(s.settings.tenant_regions)
-        if req.region:
-            configured[tenant_id] = req.region
-        # Settings remains the source of truth; register Postgres RLS tenant when available.
-        if s.settings.pg_dsn:
-            from kairos.infra.pg import register_tenant
-
-            register_tenant(s.settings.pg_dsn, tenant_id)
-        store = getattr(request.app.state, "keystore", None)
-        key = store.create(tenant_id, {"read", "admin", "approve"}) if store else None
-        return {
-            "tenant_id": tenant_id,
-            "region": req.region,
-            "first_key": key.secret if key else None,
-            "key_issuance": "database auth required" if key is None else "issued",
-        }
-
-    return await on_query_pool(request, call.execute, operation, 201)
-
-
-@app.post("/v1/admin/connectors", status_code=201, tags=["admin"])
-async def register_connector(
-    request: Request,
-    req: ConnectorCreateRequest,
-    s: System = Depends(admin_system),
-    call: IdempotentCall = Depends(idempotent_admin),
-) -> Any:
-    def operation() -> dict[str, Any]:
-        connectors = getattr(request.app.state, "connector_configs", {})
-        connectors[(s.settings.tenant_id, req.name)] = req.model_dump()
-        request.app.state.connector_configs = connectors
-        return {
-            "registered": req.name,
-            "tenant_id": s.settings.tenant_id,
-            "secret_ref": req.secret_ref,
-        }
-
-    return await on_query_pool(request, call.execute, operation, 201)
-
-
-@app.post("/v1/admin/ingest/dry-run", tags=["admin"])
-async def ingest_dry_run(
-    request: Request, req: DryRunRequest, s: System = Depends(admin_system)
-) -> dict[str, Any]:
-    from kairos.ingest.report import quality_report
-
-    target = s
-    if req.tenant_id and req.tenant_id != s.settings.tenant_id:
-        if not _is_platform_tenant(request, s):
-            raise HTTPException(403, "only a platform admin may inspect another tenant")
-        target = tenant_systems(request.app).get(req.tenant_id)
-    return await on_query_pool(request, quality_report, target.wh)
-
-
 # ------------------------------------------------------------------ decisions
 @app.get("/v1/model", tags=["forecast"])
 async def model_card(request: Request, s: System = Depends(read_system)) -> dict[str, Any]:
@@ -486,7 +302,7 @@ async def forecast(
     s: System = Depends(read_system),
 ) -> dict[str, Any]:
     return await on_query_pool(
-        request, s.forecasts.forecast, store_id.upper(), sku_id.upper(), horizon_days
+        request, s.forecasts.forecast, _series_id(store_id), _series_id(sku_id), horizon_days
     )
 
 
@@ -499,7 +315,20 @@ async def explain(
     s: System = Depends(read_system),
 ) -> dict[str, Any]:
     return await on_query_pool(
-        request, s.forecasts.explain, store_id.upper(), sku_id.upper(), horizon_days
+        request, s.forecasts.explain, _series_id(store_id), _series_id(sku_id), horizon_days
+    )
+
+
+@app.get("/v1/forecasts/{store_id}", tags=["forecast"])
+async def store_forecasts(
+    request: Request,
+    store_id: StoreId,
+    sku_id: Annotated[list[Annotated[str, Query(max_length=16)]], Query(min_length=1, max_length=24)],
+    horizon_days: int = Query(28, ge=1, le=90),
+    s: System = Depends(read_system),
+) -> list[dict[str, Any]]:
+    return await on_query_pool(
+        request, s.forecasts.forecasts_for_skus, _series_id(store_id), [_series_id(sku) for sku in sku_id], horizon_days
     )
 
 
@@ -511,9 +340,22 @@ async def worklist(
     top_k: int = Query(10, ge=1, le=50),
     s: System = Depends(read_system),
     budget: float | None = Query(None, gt=0),
+    offset: int = Query(0, ge=0),
+    view: Literal["all", "order", "risk", "healthy"] = "all",
+    category: str | None = Query(None, max_length=128),
 ) -> dict[str, Any]:
     return await on_query_pool(
-        request, s.forecasts.reorder_worklist, store_id.upper(), service_level, top_k, budget
+        request, s.forecasts.reorder_worklist, _series_id(store_id), service_level, top_k, budget,
+        offset, view, category,
+    )
+
+
+@app.get("/v1/inventory/status/{store_id}/{sku_id}", tags=["inventory"])
+async def inventory_status(
+    request: Request, store_id: StoreId, sku_id: SkuId, include_cover: bool = False, s: System = Depends(read_system),
+) -> dict[str, Any]:
+    return await on_query_pool(
+        request, s.forecasts.inventory_status, _series_id(store_id), _series_id(sku_id), include_cover
     )
 
 
@@ -536,7 +378,7 @@ async def what_if(
     request: Request, req: WhatIfRequest, s: System = Depends(read_system)
 ) -> dict[str, Any]:
     return await on_query_pool(
-        request, s.forecasts.what_if_promo, req.store_id, req.sku_id, req.start_date, req.days
+        request, s.forecasts.what_if_promo, req.store_id, req.sku_id, req.start_date.isoformat() if req.start_date else None, req.days
     )
 
 
@@ -555,6 +397,37 @@ async def stress_test(
     )
 
 
+@app.get("/v1/inventory/cost-comparison/{store_id}/{sku_id}", tags=["inventory"])
+async def reorder_cost_comparison(
+    request: Request, store_id: StoreId, sku_id: SkuId, s: System = Depends(read_system),
+) -> dict[str, Any]:
+    return await on_query_pool(request, s.forecasts.compare_reorder_cost, _series_id(store_id), _series_id(sku_id))
+
+
+@app.get("/v1/inventory/settings/{store_id}/{sku_id}", tags=["inventory"])
+async def read_planning_settings(
+    request: Request, store_id: StoreId, sku_id: SkuId, s: System = Depends(read_system),
+) -> PlanningSettings:
+    key = (_series_id(store_id), _series_id(sku_id))
+    saved = await on_query_pool(request, s.forecasts.policy_settings.list, key[0])
+    return saved.get(key, PlanningSettings())
+
+
+@app.put("/v1/inventory/settings/{store_id}/{sku_id}", tags=["inventory"])
+async def write_planning_settings(
+    request: Request, store_id: StoreId, sku_id: SkuId, settings: PlanningSettings,
+    s: System = Depends(read_system), call: IdempotentCall = Depends(idempotent_write),
+) -> Any:
+    def operation() -> dict[str, Any]:
+        store, sku = _series_id(store_id), _series_id(sku_id)
+        rows = s.wh.query("SELECT sku_id FROM fact_inventory WHERE store_id=? AND sku_id=?", [store, sku])
+        if rows.empty:
+            raise HTTPException(404, f"unknown inventory series {store}/{sku}")
+        return s.forecasts.policy_settings.save(store, sku, settings).model_dump()
+
+    return await on_query_pool(request, call.execute, operation)
+
+
 @app.get("/v1/inventory/network/{sku_id}", tags=["inventory"])
 async def network(
     request: Request,
@@ -564,7 +437,7 @@ async def network(
     s: System = Depends(read_system),
 ) -> dict[str, Any]:
     return await on_query_pool(
-        request, s.forecasts.network_pooling, sku_id.upper(), service_level, dc_to_store_days
+        request, s.forecasts.network_pooling, _series_id(sku_id), service_level, dc_to_store_days
     )
 
 
@@ -575,6 +448,13 @@ async def model_health(
     s: System = Depends(read_system),
 ) -> dict[str, Any]:
     return await on_query_pool(request, s.forecasts.model_health, top_k)
+
+
+@app.get("/v1/sales/totals", tags=["forecast"])
+async def sales_summary(
+    request: Request, filters: Annotated[SalesTotalsIn, Query()], s: System = Depends(read_system),
+) -> dict[str, Any]:
+    return await on_query_pool(request, sales_totals, s.wh, filters)
 
 
 @app.get("/v1/sales/{store_id}/{sku_id}", tags=["forecast"])
@@ -588,7 +468,7 @@ async def sales_history(
     """Recent daily sales for one series (read-only): the actuals the web UI draws behind a forecast."""
 
     def read() -> dict[str, Any]:
-        df = s.wh.sales(store_id.upper(), sku_id.upper())
+        df = s.wh.sales(_series_id(store_id), _series_id(sku_id))
         if df.empty:
             raise HTTPException(status_code=404, detail=f"no sales for {store_id}/{sku_id}")
         df = df.tail(days)
@@ -604,7 +484,7 @@ async def sales_history(
                 df["date"], df["units_sold"], df["price"], df["on_promo"], df["stockout"], strict=True
             )
         ]
-        return {"store_id": store_id.upper(), "sku_id": sku_id.upper(), "days": len(rows), "daily": rows}
+        return {"store_id": _series_id(store_id), "sku_id": _series_id(sku_id), "days": len(rows), "daily": rows}
 
     return await on_query_pool(request, read)
 
@@ -614,16 +494,18 @@ async def catalog(request: Request, s: System = Depends(read_system)) -> dict[st
     """Store and SKU master data with each SKU's supplier terms (read-only)."""
 
     def read() -> dict[str, Any]:
-        skus = s.wh.query(
-            "SELECT k.sku_id, k.category, k.supplier_id, p.name AS supplier, k.base_price, k.unit_cost,"
-            " k.is_intermittent, p.lead_time_mean_days, p.lead_time_std_days, p.moq_units, p.on_time_rate"
-            " FROM dim_sku k LEFT JOIN dim_supplier p USING (supplier_id) ORDER BY k.sku_id"
-        )
-        stores = s.wh.query("SELECT store_id, region, size_factor FROM dim_store ORDER BY store_id")
-        return {
-            "skus": json.loads(skus.to_json(orient="records")),
-            "stores": json.loads(stores.to_json(orient="records")),
-        }
+        result: dict[str, Any] = {"skus": [], "stores": []}
+        if s.wh.has_table("dim_store"):
+            stores = s.wh.query("SELECT store_id, region, size_factor FROM dim_store ORDER BY store_id")
+            result["stores"] = json.loads(stores.to_json(orient="records"))
+        if s.wh.has_table("dim_sku") and s.wh.has_table("dim_supplier"):
+            skus = s.wh.query(
+                "SELECT k.sku_id, k.category, k.supplier_id, p.name AS supplier, k.base_price, k.unit_cost,"
+                " k.is_intermittent, p.lead_time_mean_days, p.lead_time_std_days, p.moq_units, p.on_time_rate"
+                " FROM dim_sku k LEFT JOIN dim_supplier p USING (supplier_id) ORDER BY k.sku_id"
+            )
+            result["skus"] = json.loads(skus.to_json(orient="records"))
+        return result
 
     return await on_query_pool(request, read)
 
@@ -640,124 +522,6 @@ async def forecast_accuracy(
     return await on_query_pool(request, read)
 
 
-# ------------------------------------------------------------- decisions (HITL)
-# The copilot only reads the ledger. Humans write it: a planner proposes, a *different*
-# approver signs off (four-eyes), outcomes feed lessons. Every event is hash-chained.
-# Writes accept an ``Idempotency-Key`` so a retried request happens once.
-@app.post("/v1/decisions/proposals", status_code=201, tags=["decisions"])
-async def propose(
-    request: Request,
-    req: ProposalRequest,
-    s: System = Depends(read_system),
-    principal: Principal = Depends(require_api_key),
-    call: IdempotentCall = Depends(idempotent_write),
-) -> Any:
-    def operation() -> dict[str, Any]:
-        snapshot = s.forecasts.inventory_policy(req.store_id, req.sku_id, req.service_level)
-        if not snapshot["decision"]["should_order"]:
-            raise HTTPException(409, f"no order recommended: {snapshot['decision']['rationale']}")
-        return s.ledger.propose(snapshot, actor=principal.subject)
-
-    return await on_query_pool(request, call.execute, operation, 201)
-
-
-@app.get("/v1/decisions/proposals", tags=["decisions"])
-async def proposals(
-    request: Request,
-    store_id: str | None = Query(None, max_length=16),
-    sku_id: str | None = Query(None, max_length=16),
-    status: str | None = Query(None, pattern="^(pending|approved|rejected)$"),
-    limit: int = Query(20, ge=1, le=200),
-    s: System = Depends(read_system),
-) -> dict[str, Any]:
-    items = await on_query_pool(request, s.ledger.find, store_id, sku_id, status, limit)
-    return {"count": len(items), "items": items}
-
-
-@app.get("/v1/decisions/proposals/{proposal_id}", tags=["decisions"])
-async def proposal(
-    request: Request, proposal_id: ProposalId, s: System = Depends(read_system)
-) -> dict[str, Any]:
-    def operation() -> dict[str, Any]:
-        try:
-            return {**s.ledger.get(proposal_id), "audit": s.ledger.audit_log(proposal_id)}
-        except LedgerError as e:
-            raise HTTPException(404, str(e)) from e
-
-    return await on_query_pool(request, operation)
-
-
-@app.post("/v1/decisions/proposals/{proposal_id}/approve", tags=["decisions"])
-async def approve(
-    request: Request,
-    proposal_id: ProposalId,
-    req: DecideRequest,
-    s: System = Depends(approver_system),
-    principal: Principal = Depends(require_approver_key),
-    call: IdempotentCall = Depends(idempotent_approval),
-) -> Any:
-    operation = partial(
-        s.ledger.decide, proposal_id, True, actor=principal.subject, qty=req.qty, reason=req.reason
-    )
-    return await on_query_pool(request, call.execute, operation)
-
-
-@app.post("/v1/decisions/proposals/{proposal_id}/reject", tags=["decisions"])
-async def reject(
-    request: Request,
-    proposal_id: ProposalId,
-    req: DecideRequest,
-    s: System = Depends(approver_system),
-    principal: Principal = Depends(require_approver_key),
-    call: IdempotentCall = Depends(idempotent_approval),
-) -> Any:
-    operation = partial(
-        s.ledger.decide, proposal_id, False, actor=principal.subject, reason=req.reason
-    )
-    return await on_query_pool(request, call.execute, operation)
-
-
-@app.post("/v1/decisions/proposals/{proposal_id}/outcome", tags=["decisions"])
-async def outcome(
-    request: Request,
-    proposal_id: ProposalId,
-    req: OutcomeRequest,
-    s: System = Depends(read_system),
-    principal: Principal = Depends(require_api_key),
-    call: IdempotentCall = Depends(idempotent_write),
-) -> Any:
-    operation = partial(
-        s.ledger.record_outcome, proposal_id, req.actual_demand, actor=principal.subject
-    )
-    return await on_query_pool(request, call.execute, operation)
-
-
-@app.get("/v1/decisions/lessons", tags=["decisions"])
-async def lessons(
-    request: Request,
-    store_id: str | None = Query(None, max_length=16),
-    sku_id: str | None = Query(None, max_length=16),
-    s: System = Depends(read_system),
-) -> dict[str, Any]:
-    return {"lessons": await on_query_pool(request, s.ledger.lessons, store_id, sku_id)}
-
-
-@app.get("/v1/decisions/fva", tags=["decisions"])
-async def fva(request: Request, s: System = Depends(read_system)) -> dict[str, Any]:
-    rows = await on_query_pool(request, s.ledger.fva)
-    values = [r["fva_pct"] for r in rows if r["fva_pct"] is not None]
-    if values:
-        DECISION_FVA.set(sum(values) / len(values))
-    return {"fva": rows}
-
-
-@app.get("/v1/decisions/audit/verify", tags=["decisions"])
-async def verify_audit(request: Request, s: System = Depends(read_system)) -> dict[str, Any]:
-    result = await on_query_pool(request, s.ledger.verify_chain)
-    record_chain_check(s.settings.tenant_id, bool(result["ok"]))
-    return result
-
-
 @app.get("/v1/anomalies", tags=["anomaly"])
 async def anomalies(
     request: Request,
@@ -769,7 +533,11 @@ async def anomalies(
 ) -> dict[str, Any]:
     def operation() -> dict[str, Any]:
         sales = s.wh.sales(store_id, sku_id)
-        flags = detect(sales, DetectorConfig(threshold=threshold)).head(limit)
+        if sales.empty:
+            if store_id or sku_id:
+                raise NotFound("no sales for this store or SKU")
+            return {"count": 0, "anomalies": []}
+        flags = recent_anomalies(sales, threshold).head(limit).copy()
         flags["date"] = flags["date"].dt.date.astype(str)
         rows = json.loads(flags.round(3).to_json(orient="records"))
         return {"count": len(flags), "anomalies": rows}
@@ -777,161 +545,7 @@ async def anomalies(
     return await on_query_pool(request, operation)
 
 
-# --------------------------------------------------------------------- agent
-async def _agent_turn(app: FastAPI, fn: Callable[[], T]) -> asyncio.Future[T]:
-    """Start ``fn`` on an agent worker. The concurrency slot is freed when it really ends."""
-    semaphore: asyncio.Semaphore = app.state.llm_semaphore
-    if semaphore.locked():
-        raise HTTPException(
-            status_code=429, detail="LLM concurrency limit reached", headers={"Retry-After": "1"}
-        )
-    await semaphore.acquire()
-    try:
-        work = executors(app).agent.submit(fn)
-    except BaseException:
-        semaphore.release()
-        raise
-    future = asyncio.wrap_future(work)
 
-    def finished(done: asyncio.Future[T]) -> None:
-        semaphore.release()
-        if not done.cancelled():
-            done.exception()  # mark retrieved: after a timeout nobody else will
-
-    future.add_done_callback(finished)
-    return future
-
-
-@app.post("/v1/agent/chat", response_model=ChatResponse, tags=["agent"])
-async def chat(req: ChatRequest, request: Request, s: System = Depends(read_system)) -> Any:
-    turn = await _agent_turn(request.app, partial(s.copilot.ask, req.message, req.session_id))
-    try:
-        async with asyncio.timeout(s.settings.request_timeout_s):
-            res = await asyncio.shield(turn)  # the worker cannot be interrupted, only abandoned
-    except TimeoutError:
-        return JSONResponse(
-            {
-                "type": "about:blank",
-                "title": "Chat request timed out",
-                "status": 504,
-                "detail": "The chat request exceeded its deadline.",
-            },
-            status_code=504,
-        )
-    return ChatResponse(
-        **{k: v for k, v in res.to_dict().items() if k in ChatResponse.model_fields}
-    )
-
-
-def _sse(event: dict[str, Any]) -> str:
-    return f"event: {event['event']}\ndata: {json.dumps(event, default=str)}\n\n"
-
-
-@app.post("/v1/agent/chat/stream", tags=["agent"])
-async def chat_stream(
-    req: ChatRequest, request: Request, s: System = Depends(read_system)
-) -> StreamingResponse:
-    """Server-sent events: one event per graph step, then the final result."""
-    loop = asyncio.get_running_loop()
-    queue: asyncio.Queue[str | None] = asyncio.Queue()
-    gone = threading.Event()
-
-    def emit(item: str | None) -> None:
-        with suppress(RuntimeError):  # the loop closed while we were still working
-            loop.call_soon_threadsafe(queue.put_nowait, item)
-
-    def produce() -> None:
-        try:
-            for event in s.copilot.stream(req.message, req.session_id):
-                if gone.is_set():
-                    return
-                emit(_sse(event))
-        except Exception:
-            log.exception("chat stream failed")
-            emit(
-                _sse({"event": "error", "detail": "internal error", "trace_id": current_trace_id()})
-            )
-        finally:
-            emit(None)
-
-    turn = await _agent_turn(request.app, produce)
-    turn.add_done_callback(lambda done: queue.put_nowait(None) if done.cancelled() else None)
-
-    async def events() -> AsyncIterator[str]:
-        try:
-            while (item := await queue.get()) is not None:
-                yield item
-        finally:
-            gone.set()
-
-    return StreamingResponse(
-        events(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
-
-
-# --------------------------------------------------------------------- admin
-@app.post("/v1/admin/train", response_model=TrainResponse, status_code=202, tags=["admin"])
-async def trigger_train(
-    request: Request,
-    s: System = Depends(admin_system),
-    call: IdempotentCall = Depends(idempotent_admin),
-) -> Any:
-    async def start() -> TrainResponse:
-        from kairos.forecasting.pipeline import train
-
-        lock = _training_lock(request.app, s.settings.tenant_id)
-        if not await lock.acquire():
-            raise HTTPException(409, "training already running")
-        from kairos.ops.jobs import InProcessLauncher
-
-        run = job_store(request.app).create(s.settings.tenant_id)
-
-        def work() -> None:
-            try:
-                train(s.wh, s.settings, registry=s.forecasts.registry)
-            finally:
-                asyncio.run(lock.release())
-
-        InProcessLauncher().launch(run, work)
-        return TrainResponse(accepted=True, detail="training started", job_id=run.id)
-
-    return await call.execute_async(start, 202)
-
-
-@app.get("/v1/admin/jobs/{job_id}", tags=["admin"])
-async def get_job(job_id: str, request: Request, s: System = Depends(admin_system)) -> Any:
-    run = job_store(request.app).get(job_id)
-    if run is None or run.tenant_id != s.settings.tenant_id:
-        raise HTTPException(404, "job not found")
-    return run.__dict__
-
-
-@app.post("/v1/admin/rollback", tags=["admin"])
-async def trigger_rollback(
-    request: Request,
-    s: System = Depends(admin_system),
-    call: IdempotentCall = Depends(idempotent_admin),
-) -> Any:
-    """Restore the previous champion and re-serve its forecasts (not just flip the pointer)."""
-
-    async def operation() -> dict[str, str]:
-        from kairos.forecasting.pipeline import rollback
-
-        lock = _training_lock(request.app, s.settings.tenant_id)
-        if not await lock.acquire():
-            raise HTTPException(409, "training running; roll back after it finishes")
-        try:
-            champion = await on_query_pool(
-                request, partial(rollback, s.wh, s.settings, registry=s.forecasts.registry)
-            )
-        except Saturated:
-            raise
-        except (RuntimeError, FileNotFoundError) as e:
-            raise HTTPException(409, str(e)) from e
-        finally:
-            await lock.release()
-        return {"champion": champion}
-
-    return await call.execute_async(operation)
+app.include_router(decision_router)
+app.include_router(agent_router)
+app.include_router(admin_router)

@@ -96,7 +96,7 @@ def validate_sales(df: pd.DataFrame, max_gap_days: int = 3) -> QualityReport:
     gaps = (
         df.sort_values("date")
         .groupby(["store_id", "sku_id"])["date"]
-        .apply(lambda s: int(s.diff().dt.days.max() or 1))
+        .apply(lambda s: int(s.diff().dt.days.fillna(1).max()))
     )
     worst = int(gaps.max()) if len(gaps) else 0
     sev: Severity = "error" if worst > max_gap_days else ("warn" if worst > 1 else "ok")

@@ -29,6 +29,8 @@ export function runLabel(runId: string): string {
 export const toolLabel: Record<string, string> = {
   get_forecast: "Demand forecast",
   inventory_policy: "Reorder policy",
+  inventory_status: "Inventory snapshot",
+  sales_totals: "Sales totals",
   what_if_promo: "Promotion what-if",
   explain_forecast: "Forecast drivers",
   reorder_worklist: "Reorder worklist",

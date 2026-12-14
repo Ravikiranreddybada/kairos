@@ -23,6 +23,8 @@ const ICON: Record<string, { icon: Icon; tone: string }> = {
   get_forecast: { icon: ChartLineUp, tone: "text-blue bg-blue-soft" },
   explain_forecast: { icon: ChartLineUp, tone: "text-blue bg-blue-soft" },
   inventory_policy: { icon: Package, tone: "text-violet bg-violet-soft" },
+  inventory_status: { icon: Package, tone: "text-violet bg-violet-soft" },
+  sales_totals: { icon: ChartLineUp, tone: "text-blue bg-blue-soft" },
   reorder_worklist: { icon: ListChecks, tone: "text-violet bg-violet-soft" },
   simulate_supply_risk: { icon: Warning, tone: "text-amber bg-amber-soft" },
   network_pooling: { icon: TreeStructure, tone: "text-cyan bg-blue-soft" },
@@ -89,7 +91,7 @@ function Evidence({ cacheKey, call, citations }: { cacheKey: string; call: ToolC
         <EvidenceView name={call.name} data={null} input={call.input} citations={citations} />
       )}
       <p className="mt-3 text-[11.5px] text-text-3">
-        Read-only tool, {ms(call.latency_ms)}.{src ? " Re-read just now from the endpoint above." : ""}
+        Read-only tool, {ms(call.latency_ms)}.{state.kind === "ok" ? " Shows the data returned when this source was opened." : ""}
       </p>
     </div>
   );

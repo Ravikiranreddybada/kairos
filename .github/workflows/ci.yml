@@ -18,10 +18,10 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4 # major version
+      - uses: actions/checkout@v5 # major version
       - name: Scan tracked files for secrets
         uses: gitleaks/gitleaks-action@v2
-      - uses: actions/setup-python@v5 # major version
+      - uses: actions/setup-python@v6 # major version
         with: { python-version: "3.12", cache: pip }
       - run: pip install uv==0.13.10
       - run: uv lock --check
@@ -60,9 +60,39 @@ jobs:
           kairos seed
           kairos train
           kairos eval --gate --out var/eval_report.json
-      - uses: actions/upload-artifact@v4 # major version
+      - uses: actions/upload-artifact@v6 # major version
         if: always()
         with: { name: eval-report, path: var/eval_report.json }
+
+  web:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    env:
+      KAIROS_LLM_PROVIDER: fake
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: pip install uv==0.13.10
+      - run: uv sync --frozen --extra dev --extra mcp --extra llm --extra prod --extra tune
+      - run: |
+          echo "KAIROS_DATA_DIR=$(mktemp -d)" >> "$GITHUB_ENV"
+      - run: make seed train
+      - working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with: { name: browser-results, path: web/test-results/ }
 
   nightly-real-model-eval:
     if: github.event_name == 'schedule'
@@ -70,15 +100,16 @@ jobs:
     env:
       KAIROS_LLM_PROVIDER: anthropic
       KAIROS_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      KAIROS_LLM_DAILY_BUDGET_USD: "5"
       KAIROS_DATA_DIR: var
     steps:
       # Without the ANTHROPIC_API_KEY secret there is no real model to evaluate: skip, don't fail.
       - name: Skip without an API key
         if: env.KAIROS_ANTHROPIC_API_KEY == ''
         run: echo "::notice::ANTHROPIC_API_KEY is not set; real-model eval skipped."
-      - uses: actions/checkout@v4 # major version
+      - uses: actions/checkout@v5 # major version
         if: env.KAIROS_ANTHROPIC_API_KEY != ''
-      - uses: actions/setup-python@v5 # major version
+      - uses: actions/setup-python@v6 # major version
         if: env.KAIROS_ANTHROPIC_API_KEY != ''
         with: { python-version: "3.12" }
       - run: pip install uv==0.13.10
@@ -89,17 +120,17 @@ jobs:
         if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
         if: env.KAIROS_ANTHROPIC_API_KEY != ''
-      - run: kairos seed && kairos train && kairos eval --gate --out var/eval_report.json
+      - run: kairos seed && kairos train && kairos eval --gate --require-real --out var/eval_report.json
         if: env.KAIROS_ANTHROPIC_API_KEY != ''
-      - uses: actions/upload-artifact@v4 # major version
+      - uses: actions/upload-artifact@v6 # major version
         if: always() && env.KAIROS_ANTHROPIC_API_KEY != ''
         with: { name: nightly-eval, path: var/eval_report.json }
 
   image:
-    needs: quality
+    needs: [quality, web]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4 # major version
+      - uses: actions/checkout@v5 # major version
       - uses: docker/setup-buildx-action@v3 # major version
       - uses: docker/build-push-action@v6 # major version
         with: { context: ., target: runtime, push: false, load: true, tags: "kairos:ci", cache-from: type=gha, cache-to: "type=gha,mode=max" }
@@ -112,7 +143,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [quality, image]
+    needs: [quality, web, image]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -122,7 +153,7 @@ jobs:
       image: ${{ steps.image.outputs.name }}
       digest: ${{ steps.build.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4 # major version
+      - uses: actions/checkout@v5 # major version
       - name: Compute image name
         id: image
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
@@ -171,7 +202,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4 # major version
+      - uses: actions/checkout@v5 # major version
       - name: Deploy published digest
         env:
           KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}

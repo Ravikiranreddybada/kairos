@@ -1,14 +1,18 @@
-import { useEffect, useState } from "react";
-import { fetchWorklist } from "./api";
+import { Currency } from "./currency";
+import { useCallback, useEffect, useState } from "react";
+import { fetchCatalog, fetchWorklist, signOut, type Session } from "./api";
 import { CopilotPage } from "./chat/CopilotPage";
 import { Dashboard } from "./dashboard/Dashboard";
 import { fetchChampion, storesOf } from "./dashboard/model";
+import { LandingPage } from "./pages/LandingPage";
+import { UploadPage } from "./pages/UploadPage";
 import { DecisionsPage } from "./pages/DecisionsPage";
 import { ForecastsPage } from "./pages/ForecastsPage";
 import { InventoryPage, type View } from "./pages/InventoryPage";
 import { SkuPage } from "./pages/SkuPage";
+import { SignIn } from "./shell/SignIn";
 import { Shell } from "./shell/Shell";
-import { go, hrefFor, useHashRoute } from "./shell/router";
+import { go, hrefFor, skuHref, useHashRoute } from "./shell/router";
 import { useLoad } from "./shell/useLoad";
 
 const DEFAULT_STORE = "S01";
@@ -28,64 +32,87 @@ const TITLES: Record<string, string> = {
   inventory: "Inventory",
   decisions: "Decisions",
   copilot: "Copilot",
+  "sign-in": "Sign in",
+  upload: "Upload data",
+  landing: "Inventory planning",
 };
 
 export function App() {
   const route = useHashRoute();
-  const [store, setStore] = useState(initialStore);
-  const model = useLoad((s) => fetchChampion(s), []);
-  const worklist = useLoad((s) => fetchWorklist(store, s), [store]);
+  const [session, setSession] = useState<Session>();
+  const [preferredStore, setStore] = useState(initialStore);
+  const landing = route.page === "landing";
+  const model = useLoad((s) => fetchChampion(s), [session, landing], !landing);
+  const catalog = useLoad(fetchCatalog, [session, landing], !landing);
+  const stores = catalog.data?.stores.length ? catalog.data.stores.map(({ store_id }) => store_id) : storesOf(model.data);
+  const store = route.store ?? (stores.length && !stores.includes(preferredStore) ? stores[0] : preferredStore);
+  const worklist = useLoad((s) => fetchWorklist(store, s), [store, session, landing], !landing);
+  const refreshCatalog = catalog.reload;
+  const refreshModel = model.reload;
+  const refreshWorklist = worklist.reload;
+  const refreshWorkspace = useCallback(() => {
+    refreshCatalog();
+    refreshModel();
+    refreshWorklist();
+  }, [refreshCatalog, refreshModel, refreshWorklist]);
 
   useEffect(() => {
+    if (route.store && stores.length && !stores.includes(route.store)) return;
+    if (route.store) setStore(route.store);
     try {
       localStorage.setItem("kairos.store", store);
     } catch {
       // storage blocked: the choice lasts for this tab
     }
-  }, [store]);
-
-  // A SKU link for another store makes that store the one being planned.
-  useEffect(() => {
-    if (route.page === "sku" && route.store && route.store !== store) setStore(route.store);
-  }, [route.page, route.store]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [store, route.store, stores.length]);
 
   useEffect(() => {
     if (route.page !== "sku") document.title = route.page === "copilot" ? "Copilot · Kairos" : `${TITLES[route.page]} · ${store} · Kairos`;
   }, [route.page, store]);
 
-  const alerting = (worklist.data?.items ?? []).some((i) => i.stockout_probability >= 0.5);
+  const alerting = (worklist.data?.total_at_risk ?? 0) > 0;
   const view = (VIEWS as string[]).includes(route.params.get("view") ?? "") ? (route.params.get("view") as View) : "all";
 
   // Switching store on a SKU page keeps the SKU and moves to that store.
   const onStore = (s: string) => {
     setStore(s);
-    if (route.page === "sku" && route.sku) go(`#/sku/${s}/${route.sku}`);
+    if (route.page === "sku" && route.sku) go(skuHref(s, route.sku));
   };
+
+  if (landing) return <LandingPage />;
 
   let page;
   switch (route.page) {
+    case "upload":
+      page = session?.scopes.includes("admin") ? <UploadPage onDataChanged={refreshWorkspace} /> : <SignIn onSignIn={(user) => { setSession(user); if (!user.scopes.includes("admin")) go(hrefFor("decisions")); }} />;
+      break;
+    case "sign-in":
+      page = <SignIn onSignIn={(user) => { setSession(user); go(hrefFor("decisions")); }} />;
+      break;
     case "copilot":
-      page = <CopilotPage initialQuestion={route.params.get("q") ?? undefined} />;
+      page = <CopilotPage stores={stores} store={store} defaultSku={worklist.data?.items[0]?.sku_id} privateSession={!!session} canPlan={session?.scopes.includes("plan") ?? false} initialQuestion={route.params.get("q") ?? undefined} />;
       break;
     case "forecasts":
-      page = <ForecastsPage store={store} model={model} focus={route.params.get("focus") ?? undefined} />;
+      page = <ForecastsPage key={store} store={store} model={model} focus={route.params.get("focus") ?? undefined} />;
       break;
     case "inventory":
-      page = <InventoryPage store={store} view={view} onView={(v) => go(hrefFor("inventory", { view: v }))} />;
+      page = <InventoryPage key={store} store={store} categories={[...new Set(catalog.data?.skus.map((sku) => sku.category))].sort()} view={view} onView={(v) => go(hrefFor("inventory", { view: v }))} />;
       break;
     case "decisions":
-      page = <DecisionsPage store={store} />;
+      page = <DecisionsPage store={store} session={session} />;
       break;
     case "sku":
-      page = <SkuPage key={`${route.store}/${route.sku}`} store={route.store!} sku={route.sku!} />;
+      page = <SkuPage onPolicySaved={worklist.reload} key={`${route.store}/${route.sku}`} store={route.store!} sku={route.sku!} canPlan={session?.scopes.includes("plan") ?? false} />;
       break;
     default:
       page = <Dashboard store={store} model={model} worklist={worklist} />;
   }
 
   return (
-    <Shell page={route.page} store={store} stores={storesOf(model.data)} onStore={onStore} model={model.data} alerting={alerting}>
+    <Currency.Provider value={model.data?.currency ?? "USD"}>
+      <Shell key={session ? JSON.stringify([session.tenant, session.subject, session.scopes]) : "guest"} page={route.page} store={store} stores={stores} onStore={onStore} model={model.data} alerting={alerting} session={session} onSignOut={() => { signOut(); setSession(undefined); go(hrefFor("sign-in")); }}>
       {page}
-    </Shell>
+      </Shell>
+    </Currency.Provider>
   );
 }

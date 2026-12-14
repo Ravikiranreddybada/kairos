@@ -50,6 +50,9 @@ class SimInput:
     lead_time_delay_days: float = 0.0
     n_paths: int = 2000
     seed: int = 0
+    eoq: float = 0.0
+    pack_size: int = 1
+    capacity_units: float | None = None
 
 
 def _extend(x: np.ndarray, n: int) -> np.ndarray:
@@ -91,6 +94,7 @@ class SimResult:
     ending_on_hand_p50: float
     ending_on_hand_p90: float
     expected_orders: float
+    expected_on_hand_unit_days: float
     first_stockout_day_median: float | None
     quantile_reorder_point: float  # service-level quantile of simulated lead-time demand
     horizon_days: int
@@ -122,6 +126,8 @@ def simulate(p: SimInput) -> SimResult:
     pipeline = np.full(n, float(p.on_order))
     lost = np.zeros((n, H))
     orders = np.zeros(n)
+    unit_days = np.zeros(n)
+    lead_times = sample_lead_times(rng, lt_mean, p.lead_time_std, (H, n)).clip(max=max_lt)
 
     for t in range(H):
         on_hand += arrivals[:, t]
@@ -130,14 +136,20 @@ def simulate(p: SimInput) -> SimResult:
         served = np.minimum(on_hand, d)
         lost[:, t] = d - served
         on_hand -= served
+        unit_days += on_hand
         position = on_hand + pipeline
-        need = position <= p.reorder_point
+        need = (position <= p.reorder_point) & (p.order_up_to > 0)
         if need.any():
-            qty = np.where(need, np.maximum(np.ceil(p.order_up_to - position), p.moq), 0.0)
-            lt = sample_lead_times(rng, lt_mean, p.lead_time_std, n)
-            np.add.at(arrivals, (rows[need], t + lt[need]), qty[need])
+            qty = np.where(need, np.maximum(np.ceil(p.order_up_to - position), max(p.moq, p.eoq)), 0.0)
+            qty = np.ceil(qty / p.pack_size) * p.pack_size
+            if p.capacity_units is not None:
+                room = np.floor(np.maximum(p.capacity_units - position, 0) / p.pack_size) * p.pack_size
+                qty = np.minimum(qty, room)
+                qty[qty < p.moq] = 0
+            ordered = qty > 0
+            np.add.at(arrivals, (rows[ordered], t + lead_times[t, ordered]), qty[ordered])
             pipeline += qty
-            orders += need
+            orders += ordered
 
     demand_h = demand[:, :H]
     stockout_days = (lost > 0).sum(axis=1)
@@ -160,6 +172,7 @@ def simulate(p: SimInput) -> SimResult:
         ending_on_hand_p50=float(np.percentile(on_hand, 50)),
         ending_on_hand_p90=float(np.percentile(on_hand, 90)),
         expected_orders=float(orders.mean()),
+        expected_on_hand_unit_days=float(unit_days.mean()),
         first_stockout_day_median=float(np.median(first_out)) if len(first_out) else None,
         quantile_reorder_point=float(np.quantile(ltd, p.service_level)),
         horizon_days=H,

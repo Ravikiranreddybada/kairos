@@ -1,5 +1,5 @@
 import { ArrowLeft, CaretDown, CaretUp, ChatCircleText } from "@phosphor-icons/react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { askHref } from "../shell/router";
 
 // Building blocks shared by the detail pages. Same tokens and radii as the overview cards.
@@ -81,7 +81,7 @@ export function Stat({
   const body = (
     <>
       <p className="text-[13px] text-text-2">{label}</p>
-      <p className="mt-2 flex items-baseline gap-2">
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="tnum text-[23px] leading-7 font-medium tracking-[-0.01em] text-text">{value}</span>
         {note != null && (
           <span className="tnum text-[12.5px] font-medium" style={{ color: toneVar[tone] }}>
@@ -126,23 +126,19 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   label: string;
 }) {
+  const name = useId();
   return (
-    <div role="radiogroup" aria-label={label} className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-card p-1 shadow-[var(--shadow-card)]">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full flex-wrap rounded-2xl bg-card p-1 shadow-[var(--shadow-card)]">
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => onChange(o.value)}
-            className={`h-8 shrink-0 rounded-full px-3.5 text-[13px] whitespace-nowrap transition-[background-color,color] duration-150 ${
-              on ? "bg-blue font-medium text-white" : "text-text-2 hover:text-text"
-            }`}
-          >
+          <label key={o.value} className={`relative flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[13px]
+            whitespace-nowrap transition-[background-color,color] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-blue ${
+              on ? "bg-blue-action font-medium text-white" : "text-text-2 hover:text-text"
+            }`}>
+            <input className="absolute inset-0 h-full w-full cursor-pointer opacity-0" type="radio" name={name} value={o.value} checked={on} onChange={() => onChange(o.value)} />
             {o.label}
-          </button>
+          </label>
         );
       })}
     </div>
@@ -179,6 +175,8 @@ export function Slider({
         max={max}
         step={step}
         value={value}
+        aria-label={label}
+        aria-valuetext={format(value)}
         onChange={(e) => onChange(Number(e.target.value))}
         className="range mt-2 w-full"
         style={{ ["--fill" as string]: `${pct}%` }}
@@ -239,7 +237,7 @@ export function DataTable<T>({
   if (!rows.length && empty) return <>{empty}</>;
 
   return (
-    <div className="-mx-2 overflow-x-auto">
+    <div className="-mx-2 overflow-x-auto focus-visible:outline-offset-[-2px]" tabIndex={0} role="region" aria-label={`${caption}, scrollable table`}>
       <table className="w-full min-w-[640px] border-separate border-spacing-y-1.5 px-2 text-[13.5px]">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -291,7 +289,7 @@ export function DataTable<T>({
                       } ${align} ${edge} ${c.className ?? ""}`}
                     >
                       {i === 0 && href ? (
-                        <a href={href} className="font-medium text-text outline-none" onClick={(e) => e.stopPropagation()}>
+                        <a href={href} className="font-medium text-text" onClick={(e) => e.stopPropagation()}>
                           {c.render(r)}
                         </a>
                       ) : (

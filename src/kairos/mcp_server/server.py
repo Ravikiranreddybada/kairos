@@ -12,11 +12,13 @@ Claude Code:  claude mcp add kairos -- kairos mcp
 from __future__ import annotations
 
 import json
+from datetime import date
 from functools import cache
-from typing import Any
+from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 
+from kairos.agent.analytics import SalesGroup, SalesPeriod
 from kairos.agent.tools import TOOLS, execute
 from kairos.bootstrap import System, build
 from kairos.config import get_settings
@@ -57,6 +59,19 @@ def _call(name: str, args: dict[str, Any]) -> str:
 @mcp.tool(description=TOOLS["get_forecast"].description)
 def get_forecast(store_id: str, sku_id: str, horizon_days: int = 28) -> str:
     return _call("get_forecast", locals())
+
+
+@mcp.tool(description=TOOLS["sales_totals"].description)
+def sales_totals(store_id: str | None = None, sku_id: str | None = None,
+                 group_by: SalesGroup | None = None, metric: Literal["units", "revenue"] = "units",
+                 start: date | None = None, end: date | None = None,
+                 period: SalesPeriod | None = None, month: int | None = None) -> str:
+    return _call("sales_totals", locals())
+
+
+@mcp.tool(description=TOOLS["inventory_status"].description)
+def inventory_status(store_id: str, sku_id: str, include_cover: bool = False) -> str:
+    return _call("inventory_status", locals())
 
 
 @mcp.tool(description=TOOLS["inventory_policy"].description)

@@ -71,3 +71,38 @@ def test_concurrent_postgres_appends_keep_one_chain(pg_dsn):
     assert len(set(ids)) == 2
     assert chain["ok"] is True
     assert chain["entries"] == 2
+
+
+@pytest.mark.service
+def test_order_tracking_and_settings_persist_across_reopen(pg_dsn, tmp_path):
+    import uuid
+
+    from kairos.config import Settings
+    from kairos.inventory.settings import PlanningSettings, PolicySettingsStore
+
+    sku = "TEST-" + uuid.uuid4().hex[:8]
+    ledger = PgDecisionLedger(pg_dsn)
+    try:
+        proposal = ledger.propose({
+            "decision": {"store_id": "S01", "sku_id": sku, "order_qty": 14},
+        }, "planner-a")
+        pid = proposal["id"]
+        ledger.decide(pid, True, "approver-b")
+        with pytest.raises(LedgerError, match="mark the order placed"):
+            ledger.track_order(pid, True, "planner-a")
+        ledger.track_order(pid, False, "planner-a")
+    finally:
+        ledger.close()
+    reopened = PgDecisionLedger(pg_dsn)
+    try:
+        assert reopened.get(pid)["ordered_at"]
+        assert reopened.track_order(pid, True, "planner-a")["received_at"]
+        assert reopened.verify_chain()["ok"]
+    finally:
+        reopened.close()
+
+    settings = Settings(env="test", data_dir=tmp_path, pg_dsn=pg_dsn, ledger_backend="postgres")
+    value = PlanningSettings(lead_time_days=7, pack_size=4, service_level=.975)
+    PolicySettingsStore(settings).save("S01", sku, value)
+    assert PolicySettingsStore(settings).list("S01")[("S01", sku)] == value
+    assert ("S01", sku) not in PolicySettingsStore(settings.for_tenant("settings-other")).list("S01")

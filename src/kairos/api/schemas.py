@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -27,16 +28,16 @@ class ChatResponse(BaseModel):
 
 
 class PolicyRequest(BaseModel):
-    store_id: str = Field(..., pattern=r"^S\d{2}$")
-    sku_id: str = Field(..., pattern=r"^SKU\d{3}$")
+    store_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
+    sku_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     service_level: float | None = Field(None, ge=0.5, lt=1.0)
     lead_time_override_days: float | None = Field(None, gt=0, le=60)
 
 
 class WhatIfRequest(BaseModel):
-    store_id: str = Field(..., pattern=r"^S\d{2}$")
-    sku_id: str = Field(..., pattern=r"^SKU\d{3}$")
-    start_date: str | None = Field(None, max_length=32)
+    store_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
+    sku_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
+    start_date: date | None = None
     days: int = Field(7, ge=1, le=14)
 
 
@@ -47,16 +48,16 @@ class TrainResponse(BaseModel):
 
 
 class StressRequest(BaseModel):
-    store_id: str = Field(..., pattern=r"^S\d{2}$")
-    sku_id: str = Field(..., pattern=r"^SKU\d{3}$")
+    store_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
+    sku_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     service_level: float | None = Field(None, ge=0.5, lt=1.0)
     lead_time_delay_days: float = Field(0, ge=0, le=60)
     demand_shock_pct: float = Field(0, ge=-90, le=300)
 
 
 class ProposalRequest(BaseModel):
-    store_id: str = Field(..., pattern=r"^S\d{2}$")
-    sku_id: str = Field(..., pattern=r"^SKU\d{3}$")
+    store_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
+    sku_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     service_level: float | None = Field(None, ge=0.5, lt=1.0)
 
 

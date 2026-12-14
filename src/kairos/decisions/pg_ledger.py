@@ -20,7 +20,14 @@ from typing import Any, cast
 from psycopg import Connection, errors
 from psycopg.rows import dict_row
 
-from kairos.decisions.ledger import GENESIS, LedgerError, _canon, _confidence, _hindsight
+from kairos.decisions.ledger import (
+    GENESIS,
+    LedgerError,
+    _canon,
+    _confidence,
+    _hindsight,
+    _order_transition,
+)
 from kairos.infra.pg import acquire_pool, release_pool, tenant_transaction
 from kairos.infra.retry import retry
 from kairos.tenancy import DEFAULT_TENANT
@@ -68,11 +75,18 @@ class PgDecisionLedger:
 
         return retry(run, transient=(errors.SerializationFailure, errors.DeadlockDetected))
 
-    def propose(self, snapshot: dict[str, Any], actor: str) -> dict[str, Any]:
+    def propose(self, snapshot: dict[str, Any], actor: str, *, reuse_pending: bool = False) -> dict[str, Any]:
         decision = snapshot["decision"]
         proposal_id = f"PO-{uuid.uuid4().hex[:10]}"
 
-        def operation(conn: Connection[Any]) -> None:
+        def operation(conn: Connection[Any]) -> str:
+            if reuse_pending:
+                pending = conn.execute(
+                    "SELECT id FROM proposals WHERE store_id=%s AND sku_id=%s AND status='pending' "
+                    "ORDER BY created_at DESC LIMIT 1", [decision["store_id"], decision["sku_id"]],
+                ).fetchone()
+                if pending is not None:
+                    return str(pending["id"])
             conn.execute(
                 "INSERT INTO proposals(id, created_at, store_id, sku_id, run_id, proposed_by, "
                 "recommended_qty, snapshot, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'pending')",
@@ -95,8 +109,9 @@ class PgDecisionLedger:
                 {"recommended_qty": decision["order_qty"], "run_id": snapshot.get("run_id")},
             )
 
-        self._write(operation)
-        return self.get(proposal_id)
+            return proposal_id
+
+        return self.get(self._write(operation))
 
     def decide(
         self,
@@ -156,6 +171,16 @@ class PgDecisionLedger:
         self._write(operation)
         return self.get(proposal_id)
 
+    def track_order(self, proposal_id: str, received: bool, actor: str) -> dict[str, Any]:
+        def operation(conn: Connection[Any]) -> None:
+            column, action = _order_transition(self._row(conn, proposal_id, lock=True), received)
+            stamp = time.time()
+            conn.execute(f"UPDATE proposals SET {column}=%s WHERE id=%s", [stamp, proposal_id])
+            self._append(conn, proposal_id, action, actor, {column: stamp})
+
+        self._write(operation)
+        return self.get(proposal_id)
+
     @staticmethod
     def _row(conn: Connection[Any], proposal_id: str, lock: bool = False) -> dict[str, Any]:
         suffix = " FOR UPDATE" if lock else ""
@@ -181,7 +206,7 @@ class PgDecisionLedger:
                 "rationale",
             )
         }
-        out.update(_hindsight(out, decision))
+        out.update(_hindsight(out, snapshot.get("policy_snapshot")))
         return out
 
     def get(self, proposal_id: str) -> dict[str, Any]:

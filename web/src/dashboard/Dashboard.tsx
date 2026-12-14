@@ -25,9 +25,9 @@ export function Dashboard({ store, model, worklist }: Props) {
 
   const w = worklist.data;
   const subline = w
-    ? w.to_order > 0
-      ? `${w.to_order} of ${w.skus_checked} SKUs at ${store} need an order today`
-      : `All ${w.skus_checked} SKUs at ${store} are above their reorder point`
+    ? w.total_to_order > 0
+      ? `${w.total_to_order} of ${w.skus_checked} SKUs at ${store} are due for replenishment`
+      : `All ${w.skus_checked} SKUs at ${store} are covered by the current policy`
     : worklist.error
       ? `The worklist for ${store} did not load`
       : `Loading the worklist for ${store}`;
@@ -40,6 +40,7 @@ export function Dashboard({ store, model, worklist }: Props) {
             Store {store}
           </h1>
           <p className="mt-2 text-[13.5px] text-pretty text-text-2 lg:mt-3">{subline}</p>
+          {worklist.error && <button type="button" className="mt-2 text-blue-deep underline" onClick={worklist.reload}>Retry worklist</button>}
         </div>
         <Kpis worklist={worklist} store={store} />
       </div>

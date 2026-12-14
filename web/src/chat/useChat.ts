@@ -1,3 +1,4 @@
+import { storeForQuestion } from "../shell/router";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { streamChat } from "../api";
 import type { ChatResult, NodeEvent, Phase } from "../types";
@@ -41,7 +42,7 @@ type Action =
   | { type: "clear" }
   | { type: "scope"; scope: string | null };
 
-const newSession = () => `chat-${Math.random().toString(36).slice(2, 10)}`;
+const newSession = () => `chat-${crypto.randomUUID()}`;
 const INTERRUPTED = "Interrupted before the answer arrived.";
 
 function interrupt(t: Turn): Turn {
@@ -83,7 +84,7 @@ function load(): State {
       const s = JSON.parse(raw) as State;
       // A turn interrupted by a reload never got its answer.
       s.conversations = s.conversations.map((c) => ({ ...c, turns: c.turns.map(interrupt) }));
-      return { conversations: s.conversations, openId: null, scope: s.scope ?? null };
+      return { conversations: s.conversations, openId: s.openId ?? null, scope: s.scope ?? null };
     }
   } catch {
     // storage blocked or corrupt: start fresh
@@ -134,32 +135,37 @@ function reduce(s: State, a: Action): State {
 const HAS_STORE = /\bS\d{2}\b/i;
 
 /** The question as sent: a store scope is added only when the question names no store. */
-export function scoped(question: string, scope: string | null): string {
+export function scoped(question: string, scope: string | null, stores: string[] = []): string {
   const q = question.trim();
-  if (!scope || HAS_STORE.test(q)) return q;
-  return `${q.replace(/[?.!]+$/, "")} at ${scope}${/[?.!]$/.test(q) ? q.slice(-1) : ""}`;
+  const tokens: string[] = q.toUpperCase().match(/[A-Z0-9_-]+/g) ?? [];
+  if (!scope || HAS_STORE.test(q) || stores.some((store) => tokens.includes(store.toUpperCase()))) return q;
+  return `${q.replace(/[?.!]+$/, "")} at ${storeForQuestion(scope)}${/[?.!]$/.test(q) ? q.slice(-1) : ""}`;
 }
 
-export function useChat() {
-  const [state, dispatch] = useReducer(reduce, undefined, load);
+export function useChat(privateSession: boolean, stores: string[]) {
+  const [state, dispatch] = useReducer(reduce, privateSession, (privateMode) =>
+    privateMode ? { conversations: [], openId: null, scope: null } : load(),
+  );
   const inflight = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (privateSession) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch {
       // storage full or blocked; history still works for this tab
     }
-  }, [state]);
+  }, [state, privateSession]);
 
   useEffect(() => () => inflight.current?.abort(), []);
 
   const current = state.conversations.find((c) => c.id === state.openId) ?? null;
+  const scope = state.scope && stores.includes(state.scope) ? state.scope : null;
   const busy = state.conversations.some((c) => c.turns.some((t) => t.phase === "routing"));
 
   const send = useCallback(
     async (question: string, opts?: { exact?: boolean }) => {
-      const q = opts?.exact ? question.trim() : scoped(question, state.scope);
+      const q = opts?.exact ? question.trim() : scoped(question, scope, stores);
       if (!q || inflight.current) return;
       const conversationId = current?.id ?? crypto.randomUUID();
       const sessionId = current?.sessionId ?? newSession();
@@ -178,7 +184,7 @@ export function useChat() {
         inflight.current = null;
       }
     },
-    [current, state.scope],
+    [current, scope, stores],
   );
 
   const stop = useCallback(() => inflight.current?.abort(), []);
@@ -190,7 +196,7 @@ export function useChat() {
   }, []);
   const setScope = useCallback((scope: string | null) => dispatch({ type: "scope", scope }), []);
 
-  return { conversations: state.conversations, current, scope: state.scope, busy, send, stop, open, remove, clear, setScope };
+  return { conversations: state.conversations, current, scope, busy, send, stop, open, remove, clear, setScope };
 }
 
 /** A short title for a conversation: its first question. */

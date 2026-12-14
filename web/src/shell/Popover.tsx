@@ -35,14 +35,26 @@ export function Popover({ label, button, buttonClassName, panelClassName = "", a
     };
   }, [open]);
 
+  function moveInMenu(event: React.KeyboardEvent<HTMLDivElement>) {
+    const menu = root.current?.querySelector("[role='menu']");
+    if (!menu || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const items = [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 :
+      event.key === "ArrowDown" ? (current + 1) % items.length : (current <= 0 ? items.length - 1 : current - 1);
+    event.preventDefault();
+    items[next].focus();
+  }
+
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative" onKeyDown={moveInMenu}>
       <button
         ref={trigger}
         type="button"
         aria-label={label}
         aria-expanded={open}
-        aria-controls={id}
+        aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
         className={buttonClassName}
       >
@@ -54,7 +66,7 @@ export function Popover({ label, button, buttonClassName, panelClassName = "", a
           className={`pop-in absolute top-[calc(100%+8px)] z-30 min-w-[200px] rounded-[18px] border border-line bg-card p-1.5
             shadow-[var(--shadow-float)] ${align === "right" ? "right-0" : "left-0"} ${panelClassName}`}
         >
-          {children(() => setOpen(false))}
+          {children(() => { setOpen(false); trigger.current?.focus(); })}
         </div>
       )}
     </div>

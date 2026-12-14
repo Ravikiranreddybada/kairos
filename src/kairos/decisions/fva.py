@@ -10,10 +10,10 @@ def aggregate(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if row.get("model_error") is not None:
             groups.setdefault((row.get("decided_by") or "unknown", row["sku_id"]), []).append(row)
     result = []
-    for (planner, category), items in sorted(groups.items()):
+    for (planner, sku_id), items in sorted(groups.items()):
         model = sum(float(item["model_error"]) for item in items)
         human = sum(float(item["planner_error"]) for item in items)
-        result.append({"planner": planner, "category": category, "outcomes": len(items),
+        result.append({"planner": planner, "category": sku_id, "sku_id": sku_id, "outcomes": len(items),
                        "model_mae": round(model / len(items), 2), "planner_mae": round(human / len(items), 2),
                        "fva_pct": round(100 * (model - human) / model, 1) if model else None})
     return result

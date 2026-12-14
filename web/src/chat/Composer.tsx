@@ -5,6 +5,7 @@ import { Menu, scopeItems, type MenuItem } from "./parts";
 interface Props {
   busy: boolean;
   scope: string | null;
+  stores: string[];
   onScope: (s: string | null) => void;
   onSend: (q: string) => void;
   onStop: () => void;
@@ -38,7 +39,7 @@ function useDraft(onSend: (q: string) => void, busy: boolean) {
 }
 
 /** Empty-state composer: dark round settings button, then a long white pill with Send inside. */
-export function HaloComposer({ busy, scope, onScope, onSend, onStop, autoFocus, settings }: Props & { settings: MenuItem[] }) {
+export function HaloComposer({ busy, stores, scope, onScope, onSend, onStop, autoFocus, settings }: Props & { settings: MenuItem[] }) {
   const d = useDraft(onSend, busy);
   const hint = useId();
   useEffect(() => {
@@ -74,7 +75,7 @@ export function HaloComposer({ busy, scope, onScope, onSend, onStop, autoFocus, 
           label="Store scope"
           title="Ask about"
           side="top"
-          items={scopeItems(scope, onScope)}
+          items={scopeItems(stores, scope, onScope)}
           trigger={(p) => (
             <button
               type="button"
@@ -101,7 +102,7 @@ export function HaloComposer({ busy, scope, onScope, onSend, onStop, autoFocus, 
           onKeyDown={d.onKeyDown}
           placeholder={PLACEHOLDER}
           aria-describedby={hint}
-          className="min-w-0 flex-1 resize-none bg-transparent py-[9px] text-[15px] leading-[22px] text-text outline-none placeholder:text-text-3"
+          className="min-w-0 flex-1 resize-none bg-transparent py-[9px] text-[15px] leading-[22px] text-text placeholder:text-text-3"
         />
         <span id={hint} className="sr-only">
           Enter sends, Shift+Enter adds a line.
@@ -119,8 +120,8 @@ export function HaloComposer({ busy, scope, onScope, onSend, onStop, autoFocus, 
           <button
             type="submit"
             disabled={!d.text.trim()}
-            className="chat-press inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-blue px-[13px] sm:px-4 text-[14.5px] font-semibold text-white
-              shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(27_111_196/0.3)] hover:bg-blue-deep disabled:cursor-default disabled:hover:bg-blue"
+            className="chat-press inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-blue-action px-[13px] sm:px-4 text-[14.5px] font-semibold text-white
+              shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(27_111_196/0.3)] hover:bg-blue-action-hover disabled:cursor-default disabled:hover:bg-blue-action"
           >
             <span className="max-sm:sr-only">Send</span>
             <ArrowUpRight size={15} weight="bold" aria-hidden />
@@ -132,7 +133,7 @@ export function HaloComposer({ busy, scope, onScope, onSend, onStop, autoFocus, 
 }
 
 /** Conversation composer: a "Find in" scope pill above an input with a round send arrow. */
-export function ThreadComposer({ busy, scope, onScope, onSend, onStop, autoFocus }: Props) {
+export function ThreadComposer({ busy, stores, scope, onScope, onSend, onStop, autoFocus }: Props) {
   const d = useDraft(onSend, busy);
   const hint = useId();
   useEffect(() => {
@@ -152,7 +153,7 @@ export function ThreadComposer({ busy, scope, onScope, onSend, onStop, autoFocus
           label="Store scope"
           title="Find in"
           side="top"
-          items={scopeItems(scope, onScope)}
+          items={scopeItems(stores, scope, onScope)}
           trigger={(p) => (
             <button
               type="button"
@@ -180,7 +181,7 @@ export function ThreadComposer({ busy, scope, onScope, onSend, onStop, autoFocus
           onKeyDown={d.onKeyDown}
           placeholder="Ask a follow-up..."
           aria-describedby={hint}
-          className="min-w-0 flex-1 resize-none bg-transparent py-[5px] text-[15px] leading-[22px] text-text outline-none placeholder:text-text-3"
+          className="min-w-0 flex-1 resize-none bg-transparent py-[5px] text-[15px] leading-[22px] text-text placeholder:text-text-3"
         />
         <span id={hint} className="sr-only">
           Enter sends, Shift+Enter adds a line.
@@ -199,7 +200,7 @@ export function ThreadComposer({ busy, scope, onScope, onSend, onStop, autoFocus
             type="submit"
             disabled={!d.text.trim()}
             aria-label="Send"
-            className="chat-press grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue text-white hover:bg-blue-deep disabled:bg-line-2"
+            className="chat-press grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-action text-white hover:bg-blue-action-hover disabled:bg-line-2"
           >
             <ArrowUp size={16} weight="bold" aria-hidden />
           </button>

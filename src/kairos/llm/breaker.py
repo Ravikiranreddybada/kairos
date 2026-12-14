@@ -9,12 +9,13 @@
   the new model cannot read).
 * **Budget**: once the UTC day's spend reaches the cap, calls raise
   ``LLMUnavailable``. The graph then answers from tool results (degraded mode).
-  The cap is checked before a call, so calls already in flight can overshoot it.
+  Calls reserve estimated maximum spend before dispatch; reported usage settles the reservation.
 """
 
 from __future__ import annotations
 
 import copy
+import json
 import threading
 import time
 from collections.abc import Callable
@@ -96,6 +97,8 @@ class BudgetStore(Protocol):
 
     def add(self, key: str, amount: float) -> float: ...
 
+    def reserve(self, limits: list[tuple[str, float | None]], amount: float) -> bool: ...
+
 
 class MemoryBudgetStore:
     def __init__(self) -> None:
@@ -114,6 +117,18 @@ class MemoryBudgetStore:
             return self._spent[key]
 
 
+    def reserve(self, limits: list[tuple[str, float | None]], amount: float) -> bool:
+        with self._lock:
+            day = limits[0][0].partition(":")[0]
+            self._spent = {k: v for k, v in self._spent.items() if k.partition(":")[0] >= day}
+            if any(limit is not None and (limit == 0 or self._spent.get(key, 0.0) + amount > limit)
+                   for key, limit in limits):
+                return False
+            for key, _ in limits:
+                self._spent[key] = self._spent.get(key, 0.0) + amount
+            return True
+
+
 class RedisBudgetStore:
     def __init__(self, client: Any) -> None:
         self.client = client
@@ -130,6 +145,28 @@ class RedisBudgetStore:
         pipeline.incrbyfloat(self._key(key), amount)
         pipeline.expire(self._key(key), _BUDGET_TTL_S)
         return float(pipeline.execute()[0])
+
+
+    def reserve(self, limits: list[tuple[str, float | None]], amount: float) -> bool:
+        script = """
+        local amount = tonumber(ARGV[1])
+        for i = 1, #KEYS do
+            local cap = tonumber(ARGV[i + 2])
+            local existing = tonumber(redis.call('GET', KEYS[i]) or '0')
+            if cap == 0 or (cap > 0 and existing + amount > cap) then
+                return 0
+            end
+        end
+        for i = 1, #KEYS do
+            redis.call('INCRBYFLOAT', KEYS[i], ARGV[1])
+            redis.call('EXPIRE', KEYS[i], ARGV[2])
+        end
+        return 1
+        """
+        return bool(self.client.eval(
+            script, len(limits), *(self._key(key) for key, _ in limits),
+            amount, _BUDGET_TTL_S, *(limit if limit is not None else -1 for _, limit in limits),
+        ))
 
 
 def build_budget_store(settings: Settings) -> BudgetStore:
@@ -196,24 +233,35 @@ class ResilientLLM:
             (f"{day}:{self.tenant_id}", quota.llm_daily_budget_usd if quota else None),
         ]
 
-    def _check_budget(self) -> None:
-        for key, limit in self._limits():
-            if limit is None:
-                continue
-            try:
-                spent = self.budget.spent(key)
-            except Exception as exc:
-                # Fail closed: degraded answers are still answers; uncapped spend is not.
-                log.warning("llm budget store failed", fields={"error": type(exc).__name__})
-                raise LLMUnavailable("LLM budget cannot be checked") from exc
-            if spent >= limit:
-                scope = "all tenants" if key.endswith(_ALL_TENANTS) else "this tenant"
-                raise LLMUnavailable(f"daily LLM budget spent for {scope}")
+    def _reserve(
+        self, tier: Tier, system: str, messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]], max_tokens: int,
+    ) -> tuple[list[tuple[str, float | None]], float]:
+        limits = self._limits()
+        if all(limit is None for _, limit in limits):
+            return limits, 0.0
+        prices = (
+            (self.settings.gemini_price_fast, self.settings.gemini_price_strong)
+            if self.settings.llm_provider == "gemini"
+            else (self.settings.llm_price_fast, self.settings.llm_price_strong)
+        )
+        pin, pout = prices[tier == "strong"]
+        # UTF-8 bytes bound payload tokens conservatively. Include provider framing and cache writes.
+        tokens = len(json.dumps([system, messages, tools], ensure_ascii=False, default=str).encode()) + 4096
+        amount = (1.25 * pin * tokens + pout * max_tokens) * (1 + self.settings.llm_max_retries) / 1_000_000
+        try:
+            allowed = self.budget.reserve(limits, amount)
+        except Exception as exc:
+            log.warning("llm budget store failed", fields={"error": type(exc).__name__})
+            raise LLMUnavailable("LLM budget cannot be checked") from exc
+        if not allowed:
+            raise LLMUnavailable("daily LLM budget cannot cover another request")
+        return limits, amount
 
-    def _charge(self, cost: float) -> None:
-        if cost <= 0:
+    def _charge(self, limits: list[tuple[str, float | None]], cost: float) -> None:
+        if not cost:
             return
-        total_key, tenant_key = (key for key, _ in self._limits())
+        total_key, tenant_key = (key for key, _ in limits)
         try:
             LLM_BUDGET_SPENT.set(self.budget.add(total_key, cost))
             self.budget.add(tenant_key, cost)
@@ -238,9 +286,13 @@ class ResilientLLM:
         tools: list[dict[str, Any]],
         max_tokens: int = 16000,
     ) -> LLMResponse:
-        self._check_budget()
         used = self._route(tier)
         breaker = self.breakers[used]
+        try:
+            limits, reserved = self._reserve(used, system, messages, tools, max_tokens)
+        except LLMUnavailable:
+            breaker.release()
+            raise
         try:
             response = self.inner.complete(
                 tier=used, system=system, messages=messages, tools=tools, max_tokens=max_tokens
@@ -252,7 +304,7 @@ class ResilientLLM:
             breaker.release()
             raise
         breaker.success()
-        self._charge(response.cost_usd)
+        self._charge(limits, response.cost_usd - reserved)
         return response
 
     async def acomplete(
@@ -264,9 +316,13 @@ class ResilientLLM:
         tools: list[dict[str, Any]],
         max_tokens: int = 16000,
     ) -> LLMResponse:
-        self._check_budget()
         used = self._route(tier)
         breaker = self.breakers[used]
+        try:
+            limits, reserved = self._reserve(used, system, messages, tools, max_tokens)
+        except LLMUnavailable:
+            breaker.release()
+            raise
         try:
             response = await self.inner.acomplete(
                 tier=used, system=system, messages=messages, tools=tools, max_tokens=max_tokens
@@ -278,7 +334,7 @@ class ResilientLLM:
             breaker.release()
             raise
         breaker.success()
-        self._charge(response.cost_usd)
+        self._charge(limits, response.cost_usd - reserved)
         return response
 
     def status(self) -> dict[str, Any]:

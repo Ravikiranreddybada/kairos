@@ -1,8 +1,9 @@
+import { useMoney } from "../currency";
 import { useState } from "react";
-import { fetchCatalog, fetchWorklist, type WorklistItem } from "../api";
+import { fetchWorklist } from "../api";
 import { Card, Empty, RowsSkeleton } from "../dashboard/Card";
-import { fmtInt, fmtMoney, fmtPct } from "../dashboard/format";
-import { hrefFor, skuHref } from "../shell/router";
+import { fmtInt, fmtPct } from "../dashboard/format";
+import { hrefFor, skuHref, storeForQuestion } from "../shell/router";
 import { useLoad } from "../shell/useLoad";
 import { DataTable, Meter, PageHeader, Pill, Segmented, Stat, titleCase, type Tone } from "./ui";
 
@@ -16,32 +17,22 @@ const VIEWS: { value: View; label: string }[] = [
   { value: "healthy", label: "Covered" },
 ];
 
-const keep: Record<View, (i: WorklistItem) => boolean> = {
-  all: () => true,
-  order: (i) => i.should_order,
-  risk: (i) => i.stockout_probability >= 0.5,
-  healthy: (i) => !i.should_order,
-};
-
 const riskTone = (p: number): Tone => (p >= 0.5 ? "red" : p >= 0.2 ? "amber" : "green");
 
-export function InventoryPage({ store, view, onView }: { store: string; view: View; onView: (v: View) => void }) {
+export function InventoryPage({ store, view, onView, categories }: { store: string; view: View; categories: string[]; onView: (v: View) => void }) {
+  const fmtMoney = useMoney();
   const [level, setLevel] = useState<Level>("class");
   const sl = level === "class" ? undefined : Number(level);
-  const worklist = useLoad((s) => fetchWorklist(store, s, sl), [store, sl]);
-  const catalog = useLoad((s) => fetchCatalog(s), []);
-  const [category, setCategory] = useState("all");
-
-  const items = worklist.data?.items ?? [];
-  const cat = new Map((catalog.data?.skus ?? []).map((k) => [k.sku_id, k]));
-  const categories = [...new Set((catalog.data?.skus ?? []).map((k) => k.category))].sort();
-  const rows = items.filter(keep[view]).filter((i) => category === "all" || cat.get(i.sku_id)?.category === category);
-
-  const due = items.filter((i) => i.should_order);
-  const risky = items.filter((i) => i.stockout_probability >= 0.5);
-  const dueValue = due.reduce((s, i) => s + i.order_value, 0);
-  const meanCover = items.length ? items.reduce((s, i) => s + i.days_of_cover, 0) / items.length : 0;
+  const [category, setCategory] = useState<string>();
+  const [cursor, setCursor] = useState({ view, offset: 0 });
+  const offset = cursor.view === view ? cursor.offset : 0;
+  const worklist = useLoad(
+    (signal) => fetchWorklist(store, signal, sl, { offset, view, category }),
+    [store, sl, offset, view, category],
+  );
   const w = worklist.data;
+  const value = (number: number | null | undefined) =>
+    number != null ? fmtInt(number) : worklist.loading ? "…" : "–";
 
   return (
     <div className="rise flex flex-col gap-4 lg:gap-[22px]">
@@ -49,61 +40,66 @@ export function InventoryPage({ store, view, onView }: { store: string; view: Vi
         title={`Inventory at ${store}`}
         sub={
           w
-            ? `${w.to_order} of ${w.skus_checked} SKUs are below their reorder point. Service targets: ${
-                sl ? `${fmtPct(sl, 0)} for every SKU` : "set per ABC/XYZ class"
+            ? `${w.total_to_order} of ${w.skus_checked} SKUs are due for replenishment. Service targets: ${
+                sl ? `${fmtPct(sl, 0)} for every SKU` : "saved targets and ABC/XYZ defaults"
               }.`
-            : "Loading the reorder worklist"
+            : worklist.error ? "The reorder worklist did not load." : "Loading the reorder worklist"
         }
-        ask={`Which SKUs at ${store} carry the most stockout risk?`}
+        ask={`Which SKUs at ${storeForQuestion(store)} carry the most stockout risk?`}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Stat label="SKUs tracked" value={w ? fmtInt(w.skus_checked) : "…"} href={hrefFor("inventory", { view: "all" })} active={view === "all"} sub="Click to show all" />
+        <Stat label="SKUs tracked" value={value(w?.skus_checked)} href={hrefFor("inventory", { view: "all" })} active={view === "all"} sub="Click to show all" />
         <Stat
           label="Order now"
-          value={w ? fmtInt(due.length) : "…"}
-          note={w ? fmtMoney(dueValue) : undefined}
+          value={value(w?.total_to_order)}
+          note={w ? fmtMoney(w.budget_used ?? 0) : undefined}
           tone="violet"
           href={hrefFor("inventory", { view: "order" })}
           active={view === "order"}
-          sub="Below reorder point"
+          sub="At or below reorder point"
         />
         <Stat
-          label="Stockout risk above 50%"
-          value={w ? fmtInt(risky.length) : "…"}
+          label="Stockout risk 50% or higher"
+          value={value(w?.total_at_risk)}
           tone="red"
-          note={w && items.length ? fmtPct(risky.length / items.length, 0) : undefined}
+          note={w?.skus_checked ? fmtPct(w.total_at_risk / w.skus_checked, 0) : undefined}
           href={hrefFor("inventory", { view: "risk" })}
           active={view === "risk"}
           sub="Within the lead time"
         />
         <Stat
           label="Mean days of cover"
-          value={w ? meanCover.toFixed(1) : "…"}
+          value={w?.mean_days_of_cover?.toFixed(1) ?? (worklist.loading ? "…" : "–")}
           href={hrefFor("inventory", { view: "healthy" })}
           active={view === "healthy"}
-          sub="Across tracked SKUs"
+          sub="SKUs with forecast demand"
         />
       </div>
 
       <Card id="worklist" title="Reorder worklist" onRefresh={worklist.reload}>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Segmented label="Filter" value={view} onChange={onView} options={VIEWS} />
+          <Segmented label="Filter" value={view} onChange={(next) => { setCursor({ view: next, offset: 0 }); onView(next); }} options={VIEWS} />
           {categories.length > 0 && (
-            <Segmented
-              label="Category"
-              value={category}
-              onChange={setCategory}
-              options={[{ value: "all", label: "Every category" }, ...categories.map((c) => ({ value: c, label: titleCase(c) }))]}
-            />
+            <label className="inline-flex items-center gap-2 text-sm text-text-2">
+              Category
+              <select
+                className="min-w-0 rounded-xl border border-line-2 bg-card px-3 py-2 text-text"
+                value={category ?? ""}
+                onChange={(event) => { setCategory(event.target.value || undefined); setCursor({ view, offset: 0 }); }}
+              >
+                <option value="">Every category</option>
+                {categories.map((name) => <option key={name} value={name}>{titleCase(name)}</option>)}
+              </select>
+            </label>
           )}
           <span className="ml-auto" />
           <Segmented
             label="Service level"
             value={level}
-            onChange={setLevel}
+            onChange={(next) => { setLevel(next); setCursor({ view, offset: 0 }); }}
             options={[
-              { value: "class", label: "Class targets" },
+              { value: "class", label: "Saved targets" },
               { value: "0.9", label: "90%" },
               { value: "0.95", label: "95%" },
               { value: "0.98", label: "98%" },
@@ -115,11 +111,11 @@ export function InventoryPage({ store, view, onView }: { store: string; view: Vi
           {!w && worklist.loading ? (
             <RowsSkeleton rows={8} height={46} />
           ) : !w ? (
-            <Empty error title="Worklist unavailable" detail={worklist.error} />
+            <Empty error title="Worklist unavailable" detail={worklist.error} onRetry={worklist.reload} />
           ) : (
             <DataTable
               caption={`Reorder worklist for ${store}`}
-              rows={rows}
+              rows={w.items}
               rowKey={(r) => r.sku_id}
               rowHref={(r) => skuHref(store, r.sku_id)}
               initialSort={{ key: "risk", dir: "desc" }}
@@ -129,8 +125,8 @@ export function InventoryPage({ store, view, onView }: { store: string; view: Vi
                 {
                   key: "cat",
                   label: "Category",
-                  render: (r) => <span className="text-text-2">{cat.get(r.sku_id) ? titleCase(cat.get(r.sku_id)!.category) : "–"}</span>,
-                  sort: (r) => cat.get(r.sku_id)?.category ?? "",
+                  render: (r) => <span className="text-text-2">{titleCase(r.category)}</span>,
+                  sort: (r) => r.category,
                 },
                 { key: "class", label: "Class", render: (r) => <span className="text-text-2">{r.abc_xyz}</span>, sort: (r) => r.abc_xyz },
                 {
@@ -148,7 +144,7 @@ export function InventoryPage({ store, view, onView }: { store: string; view: Vi
                 },
                 { key: "pos", label: "Position", align: "r", render: (r) => fmtInt(r.inventory_position), sort: (r) => r.inventory_position },
                 { key: "rop", label: "Reorder point", align: "r", render: (r) => fmtInt(r.reorder_point), sort: (r) => r.reorder_point },
-                { key: "cover", label: "Days cover", align: "r", render: (r) => r.days_of_cover.toFixed(1), sort: (r) => r.days_of_cover },
+                { key: "cover", label: "Days cover", align: "r", render: (r) => r.days_of_cover?.toFixed(1) ?? "–", sort: (r) => r.days_of_cover ?? -1 },
                 { key: "sl", label: "Service", align: "r", render: (r) => fmtPct(r.service_level, 0), sort: (r) => r.service_level },
                 { key: "qty", label: "Order qty", align: "r", render: (r) => (r.should_order ? fmtInt(r.order_qty) : "–"), sort: (r) => r.order_qty },
                 {
@@ -162,12 +158,19 @@ export function InventoryPage({ store, view, onView }: { store: string; view: Vi
                   key: "status",
                   label: "",
                   render: (r) =>
-                    r.should_order ? <Pill tone="red">Order</Pill> : r.stockout_probability >= 0.2 ? <Pill tone="amber">Watch</Pill> : <Pill tone="green">Covered</Pill>,
+                    r.should_order ? <Pill tone="red">{r.order_qty > 0 ? "Order" : "Blocked"}</Pill> : r.stockout_probability >= 0.2 ? <Pill tone="amber">Watch</Pill> : <Pill tone="green">Covered</Pill>,
                 },
               ]}
             />
           )}
         </div>
+        {w && (w.matched > 50 || offset > 0) && (
+          <nav aria-label="Worklist pages" className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+            <button type="button" disabled={offset === 0} onClick={() => setCursor({ view, offset: Math.max(0, offset - 50) })} className="rounded-lg border border-line-2 px-3 py-2 disabled:opacity-50">Previous</button>
+            <span role="status">{w.items.length ? offset + 1 : 0}–{offset + w.items.length} of {w.matched} SKUs</span>
+            <button type="button" disabled={offset + 50 >= w.matched} onClick={() => setCursor({ view, offset: offset + 50 })} className="rounded-lg border border-line-2 px-3 py-2 disabled:opacity-50">Next</button>
+          </nav>
+        )}
       </Card>
     </div>
   );

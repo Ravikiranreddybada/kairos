@@ -16,20 +16,22 @@
   /* type */
   --text: #0b0c0d;
   --text-2: #45494c;
-  --text-3: #8a8e93;
+  --text-3: #60666c;
 
   /* accent */
-  --blue: #2f95dc;
+  --blue: #176a9f;
   --blue-deep: #1a73bf;
+  --blue-action: #176a9f;
+  --blue-action-hover: #155d8d;
   --blue-soft: #e5f2fc;
-  --violet: #8b5cf0;
+  --violet: #6742b3;
   --violet-soft: #ebe9fa;
   --cyan: #26b0d4;
-  --amber: #efb21a;
+  --amber: #805909;
   --amber-soft: #fff5e4;
-  --green: #13a83a;
+  --green: #16713a;
   --green-soft: #e4f5ec;
-  --red: #d93036;
+  --red: #ad232a;
   --red-soft: #fde9e5;
 
   /* chart hatching */
@@ -59,18 +61,20 @@
   --chip: #22262c;
   --text: #f1f3f5;
   --text-2: #b3b9c0;
-  --text-3: #7d848c;
+  --text-3: #a6adb5;
   --blue: #4aa6e8;
-  --blue-deep: #2f8fd6;
+  --blue-deep: #7cc9ff;
+  --blue-action: #246693;
+  --blue-action-hover: #2c709f;
   --blue-soft: #16293a;
-  --violet: #a283f5;
+  --violet: #b49afa;
   --violet-soft: #241f3a;
   --cyan: #45c2e0;
   --amber: #f2bf45;
   --amber-soft: #2c2412;
   --green: #3cc565;
   --green-soft: #13281b;
-  --red: #f0646a;
+  --red: #ff8187;
   --red-soft: #321a1b;
   --hatch: #2c3138;
   --halo-a: #171b26;
@@ -97,6 +101,8 @@
   --color-text-3: var(--text-3);
   --color-blue: var(--blue);
   --color-blue-deep: var(--blue-deep);
+  --color-blue-action: var(--blue-action);
+  --color-blue-action-hover: var(--blue-action-hover);
   --color-blue-soft: var(--blue-soft);
   --color-violet: var(--violet);
   --color-violet-soft: var(--violet-soft);

@@ -21,8 +21,14 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 
 from scipy.stats import norm
+
+
+@lru_cache(maxsize=128)
+def _normal_quantile(probability: float) -> float:
+    return float(norm.ppf(probability))
 
 
 @dataclass(frozen=True)
@@ -47,6 +53,7 @@ class PolicyInput:
     abc_xyz: str | None = None
     service_level_source: str = "caller"
     lead_time_source: str = "master_data"
+    expiring_units: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -75,7 +82,7 @@ class PolicyDecision:
 
 def sigma_from_interval(lo: float, hi: float, alpha: float) -> float:
     """Back out a Gaussian-equivalent std from a (1-alpha) interval."""
-    z = norm.ppf(1 - alpha / 2)
+    z = _normal_quantile(1 - alpha / 2)
     return max((hi - lo) / (2 * z), 1e-6)
 
 
@@ -118,7 +125,7 @@ def allocate(lines: list[dict[str, float]], budget: float) -> set[int]:
 def decide(p: PolicyInput) -> PolicyDecision:
     if not 0.5 <= p.service_level < 1:
         raise ValueError("service_level must be in [0.5, 1)")
-    z = float(norm.ppf(p.service_level))
+    z = _normal_quantile(p.service_level)
     d, L = max(p.daily_mean, 0.0), max(p.lead_time_mean, 0.0)
     lt_var = L * p.daily_sigma**2 + d**2 * p.lead_time_std**2
     ss = z * math.sqrt(lt_var)
@@ -131,7 +138,7 @@ def decide(p: PolicyInput) -> PolicyDecision:
 
     # P(lead-time demand > inventory position) under Normal approximation.
     sd = math.sqrt(lt_var) if lt_var > 0 else 1e-6
-    p_stockout = float(1 - norm.cdf((ip - d * L) / sd)) if d > 0 else 0.0
+    p_stockout = 0.5 * math.erfc((ip - d * L) / (sd * math.sqrt(2))) if d > 0 else 0.0
 
     should_order = d > 0 and ip <= rop  # never order an item nobody is forecast to buy
     qty = 0.0
@@ -156,6 +163,8 @@ def decide(p: PolicyInput) -> PolicyDecision:
         reason += f" Class {p.abc_xyz} sets the {p.service_level:.0%} service level."
     if p.lead_time_source == "estimated":
         reason += " Lead time is estimated from receipts."
+    if p.expiring_units:
+        reason += f" Excludes {p.expiring_units:g} units expiring before lead time ends."
     if constraints:
         reason += f" Constraints applied: {'; '.join(constraints)}."
     return PolicyDecision(

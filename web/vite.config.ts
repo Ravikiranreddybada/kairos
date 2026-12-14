@@ -6,7 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "KAIROS_");
   const target = env.KAIROS_API_URL ?? "http://localhost:8000";
-  const apiKey = env.KAIROS_WEB_API_KEY ?? "dev-key";
+  const apiKey = env.KAIROS_WEB_API_KEY ?? "dev-read-key";
   return {
     plugins: [react(), tailwindcss()],
     server: {

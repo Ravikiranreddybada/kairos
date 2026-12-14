@@ -51,6 +51,13 @@ def score(sales: pd.DataFrame, cfg: DetectorConfig | None = None) -> pd.DataFram
     return out
 
 
+def recent_anomalies(sales: pd.DataFrame, threshold: float = 5.0) -> pd.DataFrame:
+    if sales.empty:
+        return pd.DataFrame()
+    cutoff = sales["date"].max() - pd.Timedelta(days=180)
+    return detect(sales[sales["date"] >= cutoff], DetectorConfig(threshold=threshold))
+
+
 def detect(sales: pd.DataFrame, cfg: DetectorConfig | None = None) -> pd.DataFrame:
     cfg = cfg or DetectorConfig()
     s = score(sales, cfg)

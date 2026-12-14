@@ -12,7 +12,7 @@ FROM nginx:1.27-alpine
 # The image runs envsubst on /etc/nginx/templates/*.template at start.
 # Only KAIROS_* variables are substituted, so nginx's own $host etc. are left alone.
 ENV KAIROS_API_URL=http://api:8000 \
-    KAIROS_WEB_API_KEY=dev-key \
+    KAIROS_WEB_API_KEY=dev-read-key \
     NGINX_ENVSUBST_FILTER=^KAIROS_
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /web/dist /usr/share/nginx/html

@@ -96,7 +96,7 @@ def test_api_end_to_end(system):
         assert client.get("/v1/forecast/S09/SKU999", headers=h).status_code == 404
         pol = client.post("/v1/inventory/policy", json={"store_id": "S01", "sku_id": "SKU002"}, headers=h)
         assert pol.status_code == 200
-        bad = client.post("/v1/inventory/policy", json={"store_id": "x", "sku_id": "SKU002"}, headers=h)
+        bad = client.post("/v1/inventory/policy", json={"store_id": "x?", "sku_id": "SKU002"}, headers=h)
         assert bad.status_code == 422
         chat = client.post("/v1/agent/chat", json={"message": "Should we reorder SKU002 at S01?"}, headers=h)
         assert chat.status_code == 200 and chat.json()["tool_calls"][0]["name"] == "inventory_policy"

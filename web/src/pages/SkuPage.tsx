@@ -1,3 +1,5 @@
+import { useMoney } from "../currency";
+import { PlanningSettingsCard } from "./PlanningSettingsCard";
 import { CheckCircle, ClipboardText, Spinner, WarningCircle, WaveSine } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import {
@@ -13,10 +15,11 @@ import {
   fetchWhatIf,
   fetchWorklist,
   proposeOrder,
+  fetchCostComparison,
 } from "../api";
 import { Card, Empty, RowsSkeleton } from "../dashboard/Card";
-import { fmtDay, fmtInt, fmtMoney, fmtPct, fmtStamp, isoDay } from "../dashboard/format";
-import { hrefFor, skuHref } from "../shell/router";
+import { fmtDay, fmtInt, fmtPct, fmtStamp, isoDay } from "../dashboard/format";
+import { hrefFor, skuForQuestion, skuHref, storeForQuestion } from "../shell/router";
 import { useLoad } from "../shell/useLoad";
 import { ChartLegend, DriverBars, HistoryForecastChart, TradeoffChart } from "./charts";
 import { DataTable, PageHeader, Pill, Segmented, Slider, Stat, titleCase, type Tone } from "./ui";
@@ -36,22 +39,24 @@ const statusTone = (s: string): Tone => (s === "approved" ? "green" : s === "rej
 type Range = "30" | "90" | "180";
 type Level = "class" | "0.9" | "0.95" | "0.98" | "0.99";
 
-export function SkuPage({ store, sku }: { store: string; sku: string }) {
+export function SkuPage({ store, sku, canPlan, onPolicySaved }: { store: string; sku: string; canPlan: boolean; onPolicySaved: () => void }) {
+  const fmtMoney = useMoney();
   const [range, setRange] = useState<Range>("90");
   const [level, setLevel] = useState<Level>("class");
+  const [policyVersion, setPolicyVersion] = useState(0);
   const serviceLevel = level === "class" ? undefined : Number(level);
 
   const catalog = useLoad((s) => fetchCatalog(s), []);
-  const worklist = useLoad((s) => fetchWorklist(store, s), [store]);
-  const sales = useLoad((s) => fetchSales(store, sku, Number(range), s), [store, sku, range]);
-  const forecast = useLoad((s) => fetchForecast(store, sku, 28, s), [store, sku]);
-  const explain = useLoad((s) => fetchExplain(store, sku, s), [store, sku]);
-  const policy = useLoad((s) => fetchPolicy(store, sku, serviceLevel, s), [store, sku, serviceLevel]);
-  const network = useLoad((s) => fetchNetwork(sku, s), [sku]);
-  const anomalies = useLoad((s) => fetchSkuAnomalies(store, sku, s), [store, sku]);
-  const proposals = useLoad((s) => fetchProposals(store, 10, s, { sku }), [store, sku]);
+  const meta = catalog.data?.stores.some((s) => s.store_id === store) ? catalog.data.skus.find((k) => k.sku_id === sku) : undefined;
+  const worklist = useLoad((s) => fetchWorklist(store, s), [store], !!meta);
+  const sales = useLoad((s) => fetchSales(store, sku, Number(range), s), [store, sku, range], !!meta);
+  const forecast = useLoad((s) => fetchForecast(store, sku, 28, s), [store, sku], !!meta);
+  const explain = useLoad((s) => fetchExplain(store, sku, s), [store, sku], !!meta);
+  const policy = useLoad((s) => fetchPolicy(store, sku, serviceLevel, s), [store, sku, serviceLevel], !!meta);
+  const network = useLoad((s) => fetchNetwork(sku, s, serviceLevel), [sku, serviceLevel], !!meta);
+  const anomalies = useLoad((s) => fetchSkuAnomalies(store, sku, s), [store, sku], !!meta);
+  const proposals = useLoad((s) => fetchProposals(store, 10, s, { sku }), [store, sku], !!meta);
 
-  const meta = catalog.data?.skus.find((k) => k.sku_id === sku);
   const line = worklist.data?.items.find((i) => i.sku_id === sku);
   const d = policy.data?.decision;
   const fc = forecast.data;
@@ -60,9 +65,29 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
     document.title = `${sku} · ${store} · Kairos`;
   }, [sku, store]);
 
+  if (!meta) {
+    return (
+      <div className="grid gap-4">
+        <PageHeader title={`${sku} at ${store}`} back={{ href: hrefFor("inventory"), label: "Inventory" }} />
+        {catalog.loading ? (
+          <p role="status" className="text-text-2">Loading product details</p>
+        ) : (
+          <Card id="sku-unavailable" title="Product details">
+            <Empty
+              error={!!catalog.error}
+              title={catalog.error ? "Could not load the catalog" : "Store or SKU unavailable"}
+              detail={catalog.error ?? "Choose an available store and SKU from Inventory."}
+              onRetry={catalog.error ? catalog.reload : undefined}
+            />
+          </Card>
+        )}
+      </div>
+    );
+  }
+
   const status: { tone: Tone; text: string } | null = d
     ? d.should_order
-      ? { tone: "red", text: "Order now" }
+      ? { tone: "red", text: d.order_qty > 0 ? "Order now" : "Order blocked" }
       : d.stockout_probability >= 0.2
         ? { tone: "amber", text: "Watch" }
         : { tone: "green", text: "Covered" }
@@ -82,7 +107,7 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
           </span>
         }
         sub={
-          meta ? (
+          (
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>{titleCase(meta.category)}</span>
               <span className="text-text-3">·</span>
@@ -91,7 +116,7 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
                 <>
                   <span className="text-text-3">·</span>
                   <span className="tnum">
-                    {meta.lead_time_mean_days.toFixed(0)}±{(meta.lead_time_std_days ?? 0).toFixed(0)} day lead time
+                    {(policy.data?.inputs.lead_time_mean ?? meta.lead_time_mean_days).toFixed(1)}±{(policy.data?.inputs.lead_time_std ?? meta.lead_time_std_days ?? 0).toFixed(1)} day lead time
                   </span>
                 </>
               )}
@@ -106,13 +131,12 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
                 {fmtMoney(meta.unit_cost)} cost, {fmtMoney(meta.base_price)} price
               </span>
             </span>
-          ) : (
-            "Loading product details"
           )
         }
-        ask={`Should we reorder ${sku} at ${store}?`}
+        ask={`Should we reorder ${skuForQuestion(sku)} at ${storeForQuestion(store)}?`}
       >
-        {d?.should_order && <ProposeButton store={store} sku={sku} onDone={proposals.reload} />}
+        {serviceLevel != null && <Pill tone="blue">Service level preview</Pill>}
+        {canPlan && serviceLevel == null && d?.should_order && d.order_qty > 0 && !policy.loading && <ProposeButton store={store} sku={sku} onDone={proposals.reload} />}
       </PageHeader>
 
       {/* key numbers */}
@@ -129,10 +153,10 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
           value={d ? fmtInt(d.inventory_position) : "…"}
           note={d ? `ROP ${fmtInt(d.reorder_point)}` : undefined}
           tone={d && d.inventory_position < d.reorder_point ? "red" : "green"}
-          sub="On hand + on order"
+          sub="Usable on hand + on order"
         />
         <Stat label="Safety stock" value={d ? fmtInt(d.safety_stock) : "…"} sub={d ? `At ${fmtPct(d.service_level, 1)} service` : "units"} />
-        <Stat label="Days of cover" value={d ? d.days_of_cover.toFixed(1) : "…"} tone={d && d.days_of_cover < 7 ? "red" : "quiet"} sub="At forecast demand" />
+        <Stat label="Days of cover" value={d ? (d.days_of_cover?.toFixed(1) ?? "–") : "…"} tone={d?.days_of_cover != null && d.days_of_cover < 7 ? "red" : "quiet"} sub="At forecast demand" />
         <Stat
           label="Suggested order"
           value={d ? fmtInt(d.order_qty) : "…"}
@@ -143,9 +167,13 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
         <Stat
           label="Next 28 days"
           value={fc ? fmtInt(fc.total_units) : "…"}
-          sub={fc ? `${fc.interval} band ${fmtInt(fc.daily.reduce((s, x) => s + x.lo, 0))} to ${fmtInt(fc.daily.reduce((s, x) => s + x.hi, 0))}` : "units forecast"}
+          sub="units forecast"
         />
       </div>
+
+      {canPlan && <PlanningSettingsCard store={store} sku={sku} onSaved={() => { policy.reload(); network.reload(); worklist.reload(); onPolicySaved(); setPolicyVersion((v) => v + 1); }} />}
+
+      <CostComparisonCard store={store} sku={sku} policyVersion={policyVersion} />
 
       {/* history + forecast */}
       <Card
@@ -181,9 +209,10 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
           ) : sales.loading ? (
             <div className="skeleton h-[300px] animate-pulse rounded-[16px]" />
           ) : (
-            <Empty error title="Sales history unavailable" detail={sales.error} />
+            <Empty error title="Sales history unavailable" detail={sales.error} onRetry={sales.reload} />
           )}
         </div>
+        {forecast.error && <Empty error title="Forecast unavailable" detail={forecast.error} onRetry={forecast.reload} />}
         {sales.data && <SalesFacts days={sales.data.daily} />}
       </Card>
 
@@ -192,19 +221,18 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
           {explain.data ? (
             <div className="mt-4 flex flex-1 flex-col gap-5">
               <p className="text-[13.5px] text-pretty text-text-2">
-                The model expects{" "}
-                <strong className="tnum font-medium text-text">{explain.data.model_units_per_day.toFixed(1)} units/day</strong> against a
-                seasonal-naive baseline of{" "}
-                <strong className="tnum font-medium text-text">{explain.data.baseline_units_per_day.toFixed(1)}</strong>. Each bar is how
-                much one group of features moves the forecast.
+                The published {explain.data.served_model} forecast averages <strong className="text-text">{explain.data.served_units_per_day.toFixed(1)} units/day</strong>.
               </p>
-              <DriverBars drivers={explain.data.drivers} />
+              {Object.entries(explain.data.components ?? {}).filter(([, weight]) => weight > 0).map(([model, weight]) => (
+                <p key={model} className="text-sm text-text-2">{model} {fmtPct(weight)}</p>
+              ))}
+              {explain.data.drivers.length > 0 && <DriverBars drivers={explain.data.drivers} />}
               {explain.data.note && <p className="text-[12.5px] text-text-3">{explain.data.note}</p>}
             </div>
           ) : explain.loading ? (
             <RowsSkeleton rows={5} height={22} />
           ) : (
-            <Empty error title="No explanation available" detail={explain.error} />
+            <Empty error title="No explanation available" detail={explain.error} onRetry={explain.reload} />
           )}
         </Card>
 
@@ -217,7 +245,7 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
               value={level}
               onChange={setLevel}
               options={[
-                { value: "class", label: "Class" },
+                { value: "class", label: "Saved target" },
                 { value: "0.9", label: "90%" },
                 { value: "0.95", label: "95%" },
                 { value: "0.98", label: "98%" },
@@ -239,13 +267,13 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
           ) : policy.loading ? (
             <div className="skeleton mt-4 h-[190px] animate-pulse rounded-[16px]" />
           ) : (
-            <Empty error title="Policy unavailable" detail={policy.error} />
+            <Empty error title="Policy unavailable" detail={policy.error} onRetry={policy.reload} />
           )}
         </Card>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-[22px]">
-        <StressCard store={store} sku={sku} />
+        <StressCard store={store} sku={sku} policyVersion={policyVersion} />
         <PromoCard store={store} sku={sku} />
       </div>
 
@@ -280,7 +308,7 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
         ) : network.loading ? (
           <RowsSkeleton rows={4} height={44} />
         ) : (
-          <Empty error title="Network view unavailable" detail={network.error} />
+          <Empty error title="Network view unavailable" detail={network.error} onRetry={network.reload} />
         )}
       </Card>
 
@@ -310,7 +338,7 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
           ) : anomalies.loading ? (
             <RowsSkeleton rows={3} height={54} />
           ) : (
-            <Empty error title="Anomaly scan unavailable" detail={anomalies.error} />
+            <Empty error title="Anomaly scan unavailable" detail={anomalies.error} onRetry={anomalies.reload} />
           )}
         </Card>
 
@@ -348,7 +376,7 @@ export function SkuPage({ store, sku }: { store: string; sku: string }) {
           ) : proposals.loading ? (
             <RowsSkeleton rows={3} height={54} />
           ) : (
-            <Empty error title="Decision ledger unavailable" detail={proposals.error} />
+            <Empty error title="Decision ledger unavailable" detail={proposals.error} onRetry={proposals.reload} />
           )}
         </Card>
       </div>
@@ -379,7 +407,7 @@ function SalesFacts({ days }: { days: { units_sold: number; stockout: boolean; o
   );
 }
 
-function ProposeButton({ store, sku, onDone }: { store: string; sku: string; onDone: () => void }) {
+export function ProposeButton({ store, sku, onDone }: { store: string; sku: string; onDone: () => void }) {
   const [state, setState] = useState<{ phase: "idle" | "busy" | "done" | "error"; msg?: string }>({ phase: "idle" });
   if (state.phase === "done")
     return (
@@ -409,7 +437,7 @@ function ProposeButton({ store, sku, onDone }: { store: string; sku: string; onD
             setState({ phase: "error", msg: (e as Error).message });
           }
         }}
-        className="inline-flex h-10 items-center gap-2 rounded-full bg-blue px-4 text-[13.5px] font-medium text-white transition-[filter,transform] duration-150
+        className="inline-flex h-10 items-center gap-2 rounded-full bg-blue-action px-4 text-[13.5px] font-medium text-white transition-[filter,transform] duration-150
           hover:brightness-110 active:scale-[0.98] disabled:opacity-70"
       >
         {state.phase === "busy" ? <Spinner size={17} className="animate-spin" /> : <ClipboardText size={17} />}
@@ -419,11 +447,11 @@ function ProposeButton({ store, sku, onDone }: { store: string; sku: string; onD
   );
 }
 
-function StressCard({ store, sku }: { store: string; sku: string }) {
+function StressCard({ store, sku, policyVersion }: { store: string; sku: string; policyVersion: number }) {
   const [delay, setDelay] = useState(3);
   const [shock, setShock] = useState(20);
   const scenario = useDebounced({ lead_time_delay_days: delay, demand_shock_pct: shock });
-  const stress = useLoad((s) => fetchStress(store, sku, scenario, s), [store, sku, scenario.lead_time_delay_days, scenario.demand_shock_pct]);
+  const stress = useLoad((s) => fetchStress(store, sku, scenario, s), [store, sku, scenario.lead_time_delay_days, scenario.demand_shock_pct, policyVersion]);
   const r = stress.data;
   type Side = NonNullable<typeof r>["disrupted"];
   const rows: [string, (x: Side) => number, (v: number) => string, boolean][] = [
@@ -436,7 +464,7 @@ function StressCard({ store, sku }: { store: string; sku: string }) {
   return (
     <Card id="stress" title="Supply risk simulator">
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Slider label="Supplier delay" value={delay} min={0} max={21} step={1} format={(v) => `+${v} days`} onChange={setDelay} />
+        <Slider label="Supplier delay" value={delay} min={0} max={21} step={1} format={(v) => `+${v} day${v === 1 ? "" : "s"}`} onChange={setDelay} />
         <Slider label="Demand shock" value={shock} min={-50} max={150} step={5} format={(v) => `${v > 0 ? "+" : ""}${v}%`} onChange={setShock} />
       </div>
       {r ? (
@@ -446,7 +474,7 @@ function StressCard({ store, sku }: { store: string; sku: string }) {
             <thead>
               <tr className="text-[12px] text-text-3">
                 <th className="pb-2 text-left font-normal" />
-                <th className="pb-2 text-right font-normal">Today</th>
+                <th className="pb-2 text-right font-normal">Baseline</th>
                 <th className="pb-2 text-right font-normal">With disruption</th>
               </tr>
             </thead>
@@ -480,7 +508,7 @@ function StressCard({ store, sku }: { store: string; sku: string }) {
       ) : stress.loading ? (
         <RowsSkeleton rows={5} height={30} />
       ) : (
-        <Empty error title="Simulation unavailable" detail={stress.error} />
+        <Empty error title="Simulation unavailable" detail={stress.error} onRetry={stress.reload} />
       )}
     </Card>
   );
@@ -491,7 +519,7 @@ function PromoCard({ store, sku }: { store: string; sku: string }) {
   const debounced = useDebounced(days);
   const w = useLoad((s) => fetchWhatIf(store, sku, debounced, s), [store, sku, debounced]);
   const r = w.data;
-  const max = r ? Math.max(r.baseline_units, r.promo_units, 1) : 1;
+  const max = r ? Math.max(r.baseline_units, r.promo_units ?? 0, 1) : 1;
   return (
     <Card id="promo" title="Promotion what-if">
       <div className="mt-4">
@@ -502,7 +530,7 @@ function PromoCard({ store, sku }: { store: string; sku: string }) {
           {[
             ["Without promotion", r.baseline_units, "var(--blue)"],
             ["With promotion", r.promo_units, "var(--violet)"],
-          ].map(([label, v, c]) => (
+          ].filter(([, v]) => v !== null).map(([label, v, c]) => (
             <div key={label as string}>
               <div className="flex justify-between text-[13px]">
                 <span className="text-text-2">{label}</span>
@@ -513,32 +541,46 @@ function PromoCard({ store, sku }: { store: string; sku: string }) {
               </div>
             </div>
           ))}
-          <dl className="mt-auto grid grid-cols-3 gap-3 border-t border-line pt-4">
-            <div>
-              <dt className="text-[12.5px] text-text-3">Uplift</dt>
-              <dd className="tnum mt-0.5 text-[17px] font-medium text-green">
-                {r.uplift_pct > 0 ? "+" : ""}
-                {r.uplift_pct.toFixed(1)}%
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[12.5px] text-text-3">Dip afterwards</dt>
-              <dd className="tnum mt-0.5 text-[17px] font-medium text-amber">−{fmtInt(Math.abs(r.post_promo_dip_units))}</dd>
-            </div>
-            <div>
-              <dt className="text-[12.5px] text-text-3">Net extra units</dt>
-              <dd className="tnum mt-0.5 text-[17px] font-medium text-text">{fmtInt(r.net_incremental_units)}</dd>
-            </div>
-          </dl>
+          <p className="text-sm text-text">
+            {r.uplift_pct == null ? "Insufficient history to estimate uplift." :
+              `Estimated uplift ${r.uplift_pct.toFixed(1)}% · 95% interval ${r.uplift_estimate.promo_ci_low_pct}% to ${r.uplift_estimate.promo_ci_high_pct}%`}
+          </p>
           <p className="text-[12.5px] text-text-3">
-            Starting {fmtDay(isoDay(r.start_date))}, for {r.days} days. Counterfactual from the champion model with the promotion flag on.
+            Starting {fmtDay(isoDay(r.start_date))}, for {r.days} days. Estimates use historical sales at a 15% discount.
           </p>
         </div>
       ) : w.loading ? (
         <RowsSkeleton rows={3} height={30} />
       ) : (
-        <Empty error title="What-if unavailable" detail={w.error} />
+        <Empty error title="What-if unavailable" detail={w.error} onRetry={w.reload} />
       )}
+    </Card>
+  );
+}
+
+function CostComparisonCard({ store, sku, policyVersion }: { store: string; sku: string; policyVersion: number }) {
+  const [open, setOpen] = useState(false);
+  const result = useLoad((signal) => fetchCostComparison(store, sku, signal), [store, sku, policyVersion], open);
+  const comparison = result.data;
+  const format = (value: number) => new Intl.NumberFormat(undefined, {
+    style: "currency", currency: comparison?.currency ?? "USD", maximumFractionDigits: 2,
+  }).format(value);
+
+  return (
+    <Card id="cost-comparison" title="Reorder cost comparison">
+      <p className="mt-2 text-sm text-text-2">Compare the Kairos policy with a reorder rule based on recent sales.</p>
+      {open ? (
+        comparison ? (
+          <div className="mt-3 grid gap-2 text-sm">
+            <p>Over {comparison.horizon_days} days, the simulated Kairos policy costs {format(comparison.kairos.total)} at {fmtPct(comparison.kairos.fill_rate)} fill rate.</p>
+            <p>The simple rule costs {format(comparison.baseline.total)} at {fmtPct(comparison.baseline.fill_rate)} fill rate.</p>
+            <p className="font-medium">{comparison.expected_cost_difference < 0 ? "Estimated additional cost" : "Estimated savings"} {format(Math.abs(comparison.expected_cost_difference))}</p>
+            <p className="text-text-2">{comparison.baseline_rule}. The simulation includes holding cost, ordering cost and lost margin across {comparison.paths} paths.</p>
+          </div>
+        ) : (
+          result.error ? <Empty error title="Cost comparison unavailable" detail={result.error} onRetry={result.reload} /> : <p className="mt-3 text-sm" role="status">Simulating reorder costs…</p>
+        )
+      ) : <button type="button" className="mt-3 rounded-xl border border-line-2 px-4 py-2 text-sm" onClick={() => setOpen(true)}>Run comparison</button>}
     </Card>
   );
 }

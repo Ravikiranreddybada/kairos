@@ -142,7 +142,7 @@ function Plot({ data, onOpen }: { data: Forecast; onOpen: () => void }) {
   return (
     <div
       ref={box}
-      className="relative mt-2 h-[272px] min-w-0 cursor-pointer outline-none select-none lg:mt-auto lg:h-[280px]"
+      className="relative mt-2 h-[272px] min-w-0 cursor-pointer select-none lg:mt-auto lg:h-[280px]"
       onClick={onOpen}
       tabIndex={0}
       role="group"

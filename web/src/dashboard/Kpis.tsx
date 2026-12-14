@@ -1,8 +1,9 @@
+import { useMoney } from "../currency";
 import { Package, Receipt, Warning, type Icon } from "@phosphor-icons/react";
 import type { Worklist } from "../api";
 import { hrefFor } from "../shell/router";
 import type { Load } from "../shell/useLoad";
-import { fmtInt, fmtMoney } from "./format";
+import { fmtInt } from "./format";
 
 type Tone = "blue" | "violet" | "cyan";
 
@@ -69,12 +70,11 @@ function Kpi({ label, value, note, sub, icon: I, tone, href }: KpiProps) {
 }
 
 export function Kpis({ worklist, store }: { worklist: Load<Worklist>; store: string }) {
+  const fmtMoney = useMoney();
   const w = worklist.data;
   const failed = !!worklist.error && !w;
-  const due = w?.items.filter((i) => i.should_order) ?? [];
-  const dueValue = due.reduce((s, i) => s + i.order_value, 0);
-  const healthy = w ? w.skus_checked - w.to_order : 0;
-  const share = w && w.skus_checked ? w.to_order / w.skus_checked : 0;
+  const healthy = w ? w.skus_checked - w.total_to_order : 0;
+  const share = w && w.skus_checked ? w.total_to_order / w.skus_checked : 0;
   const show = (v: string) => (failed ? "–" : w ? v : null);
 
   return (
@@ -90,17 +90,17 @@ export function Kpis({ worklist, store }: { worklist: Load<Worklist>; store: str
       />
       <Kpi
         label="Order value due"
-        value={show(w ? fmtMoney(dueValue) : "")}
-        note={w ? { text: `${due.length} lines`, tone: "quiet" } : undefined}
+        value={show(w ? fmtMoney(w.budget_used ?? 0) : "")}
+        note={w ? { text: `${w.total_to_order} lines`, tone: "quiet" } : undefined}
         sub={failed ? "Worklist unavailable" : "Suggested orders, at cost"}
         icon={Receipt}
         tone="violet"
         href={hrefFor("inventory", { view: "order" })}
       />
       <Kpi
-        label="Below reorder point"
-        value={show(w ? fmtInt(w.to_order) : "")}
-        note={w ? { text: `${Math.round(share * 100)}%`, tone: w.to_order ? "bad" : "good" } : undefined}
+        label="Due for replenishment"
+        value={show(w ? fmtInt(w.total_to_order) : "")}
+        note={w ? { text: `${Math.round(share * 100)}%`, tone: w.total_to_order ? "bad" : "good" } : undefined}
         sub={failed ? "Worklist unavailable" : "Of SKUs tracked"}
         icon={Warning}
         tone="cyan"

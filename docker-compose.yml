@@ -10,7 +10,7 @@
 services:
   bootstrap:
     build: { context: ., target: runtime }
-    command: ["sh", "-c", "kairos seed && kairos train"]
+    command: ["sh", "-ec", "if [ ! -e /data/warehouse.duckdb ]; then kairos seed; fi; if [ ! -e /data/registry/champion.json ]; then kairos train; fi"]
     env_file: [.env]
     environment: { KAIROS_DATA_DIR: /data }
     volumes: [kairos-data:/data]
@@ -31,8 +31,8 @@ services:
     build: ./web
     environment:
       KAIROS_API_URL: http://api:8000
-      # Must be one of the API's planner keys (dev default: dev-key).
-      KAIROS_WEB_API_KEY: ${KAIROS_WEB_API_KEY:-dev-key}
+      # Must be one of the API's read-only keys (dev default: dev-read-key).
+      KAIROS_WEB_API_KEY: ${KAIROS_WEB_API_KEY:-dev-read-key}
     ports: ["${KAIROS_WEB_PORT:-8080}:80"]
     depends_on:
       api: { condition: service_healthy }

@@ -7,7 +7,7 @@ from typing import Any, Protocol, runtime_checkable
 
 @runtime_checkable
 class LedgerStore(Protocol):
-    def propose(self, snapshot: dict[str, Any], actor: str) -> dict[str, Any]: ...
+    def propose(self, snapshot: dict[str, Any], actor: str, *, reuse_pending: bool = False) -> dict[str, Any]: ...
 
     def decide(
         self,

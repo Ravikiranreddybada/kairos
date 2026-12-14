@@ -60,7 +60,7 @@ jobs:
           kairos seed
           kairos train
           kairos eval --gate --out var/eval_report.json
-      - uses: actions/upload-artifact@v6 # major version
+      - uses: actions/upload-artifact@v7 # major version
         if: always()
         with: { name: eval-report, path: var/eval_report.json }
 
@@ -90,7 +90,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm test
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: browser-results, path: web/test-results/ }
 
@@ -122,7 +122,7 @@ jobs:
         if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - run: kairos seed && kairos train && kairos eval --gate --require-real --out var/eval_report.json
         if: env.KAIROS_ANTHROPIC_API_KEY != ''
-      - uses: actions/upload-artifact@v6 # major version
+      - uses: actions/upload-artifact@v7 # major version
         if: always() && env.KAIROS_ANTHROPIC_API_KEY != ''
         with: { name: nightly-eval, path: var/eval_report.json }
 

@@ -42,7 +42,8 @@ make restore-drill               # backup -> restore into a temp dir -> verify (
 ## Use the real model
 
 ```bash
-export KAIROS_LLM_PROVIDER=anthropic
+export KAIROS_LLM_PROVIDER=gemini             # or anthropic
+export KAIROS_GEMINI_API_KEY=...              # for anthropic use the line below
 export KAIROS_ANTHROPIC_API_KEY=sk-ant-...      # or `ant auth login`
 make ask Q="Compare the reorder needs of SKU002 and SKU008 at S01 and explain why"
 make eval                  # same golden set, real model (costs money)

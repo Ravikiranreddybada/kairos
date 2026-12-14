@@ -21,6 +21,7 @@ Read in this order:
 | 08 | [build-guide](08-build-guide/) | Step-by-step build from empty repo to production | Rebuilding or extending it |
 | 09 | [interview](09-interview/) | How to present it, deep-dive Q&A | Explaining it to others |
 | 10 | [production-readiness](10-production-readiness/) | Audit findings, build-first 4-phase roadmap, 66 tasks, libraries and model training, deferred testing work | Hardening for real clients; handing work to an AI agent |
+| 12 | [next-level](12-next-level/PLAN.md) | Current flaws of the app, the phased plan to fix them, and the [end-to-end audit](12-next-level/AUDIT.md) | Deciding what to build next |
 
 Conventions: diagrams are Mermaid (render on GitHub). Numbers quoted in docs
 come from `kairos train` / `kairos eval` on the default synthetic dataset

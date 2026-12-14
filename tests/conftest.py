@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 import pytest
 
@@ -10,6 +11,10 @@ from kairos.data.synthetic import SyntheticDataset, generate
 from kairos.forecasting.pipeline import TrainResult, train
 
 logging.disable(logging.INFO)
+
+
+# A real provider in .env must never reach the tests.
+os.environ["KAIROS_LLM_PROVIDER"] = "fake"
 
 
 @pytest.fixture(scope="session")

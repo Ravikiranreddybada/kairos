@@ -66,6 +66,7 @@ src/kairos/
 - In the tool loop append the full `response.content` (thinking blocks included) as the assistant turn.
 - Strong tier sends `betas=["server-side-fallback-2026-07-01"]`, `fallbacks="default"`; always check `stop_reason == "refusal"`.
 - Map SDK errors: `BadRequestError` → `LLMBadRequest` (bug); auth/429/5xx/connection → `LLMUnavailable` (graph degrades).
+- Gemini (`llm/gemini.py`, ADR-0039) is the other provider, same error mapping. Keep `thoughtSignature` on assistant blocks.
 
 ## Testing rules
 

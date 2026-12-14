@@ -103,7 +103,7 @@ def _static_checks(s: Settings) -> Iterator[Check]:
             "warn" if per_replica else "pass",
             f"per-replica only: {per_replica}" if per_replica else "shared between replicas",
         )
-    if s.llm_provider == "anthropic":
+    if s.llm_provider != "fake":
         capped = s.llm_daily_budget_usd is not None
         yield Check(
             "llm.budget",

@@ -48,7 +48,7 @@ make serve            # http://localhost:8000/docs   (X-API-Key: dev-key)
 make check            # lint + types + tests + eval gate
 ```
 
-Real model: `export KAIROS_LLM_PROVIDER=anthropic KAIROS_ANTHROPIC_API_KEY=...`.
+Real model: `export KAIROS_LLM_PROVIDER=gemini KAIROS_GEMINI_API_KEY=...`, or `anthropic` with `KAIROS_ANTHROPIC_API_KEY`.
 Foundation model candidate: `pip install -e '.[foundation]'` then `KAIROS_FOUNDATION_MODEL=chronos make train`.
 Human sign-off: `POST /v1/decisions/proposals` (planner key) → `POST /v1/decisions/proposals/{id}/approve`
 (`X-API-Key: dev-approver-key`) → `GET /v1/decisions/audit/verify`.

@@ -13,7 +13,7 @@ must sit behind a seam so it can be replaced.
 | Intervals | Split-conformal (own, ~60 lines) | Model-agnostic, guarantee, measurable | Quantile GBM (3 models, can cross), bootstrapping (slow) | `ConformalCalibrator` |
 | Optimisation maths | SciPy `norm` | Closed-form policy needs only Φ / Φ⁻¹ | OR-Tools (needed only for multi-echelon / MOQ bundles) | — |
 | Agent orchestration | **LangGraph** | Explicit state machine, conditional edges, streaming, small surface | LangChain AgentExecutor (opaque loop), CrewAI/AutoGen (multi-agent we don't need), hand-written loop (fine, but less inspectable) | `Copilot` |
-| LLM | **Claude** via official `anthropic` SDK: `claude-opus-5-5` (strong), `claude-haiku-5-5` (fast) | Strong tool use; prompt caching; adaptive thinking with effort control; server-side refusal fallback | Any provider behind `LLMClient` | `LLMClient` protocol |
+| LLM | **Claude** via official `anthropic` SDK: `claude-opus-5-5` (strong), `claude-haiku-5-5` (fast) | Strong tool use; prompt caching; adaptive thinking with effort control; server-side refusal fallback. Or **Gemini** over REST (ADR-0039): `gemini-3.8-flash` (strong), `gemini-3.5-flash-lite` (fast) | Any provider behind `LLMClient` | `LLMClient` protocol |
 | Offline LLM | **FakeLLM** (own) | Deterministic CI gate with no key and no cost | Recorded cassettes (brittle when prompts change) | `LLMClient` |
 | SQL safety | **sqlglot** | Real parser for DuckDB dialect → AST checks | Regex (bypassable), DB permissions alone (no LIMIT, no function control) | `sql_guard.guard` |
 | Retrieval | BM25 (own) + hashing embeddings (own) + RRF | Reproducible, offline, hybrid | FAISS/pgvector/Qdrant + hosted embeddings (prod path) | `Embedder`, `HybridIndex` |

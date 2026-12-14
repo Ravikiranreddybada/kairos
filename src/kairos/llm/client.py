@@ -1,4 +1,4 @@
-"""Provider-neutral LLM interface with a Claude implementation and a deterministic fake.
+"""Provider-neutral LLM interface with Claude, Gemini and deterministic fake implementations.
 
 Canonical message format is the Anthropic Messages shape (role + content
 blocks). The agent never imports a provider SDK; it depends on ``LLMClient``.
@@ -7,6 +7,7 @@ blocks). The agent never imports a provider SDK; it depends on ``LLMClient``.
   prompt caching on the frozen system prompt + tool list, adaptive thinking
   controlled by ``effort``, server-side refusal fallback on the strong tier,
   typed error handling with graceful degradation.
+* ``GeminiClient`` (``gemini.py``) – real model, same contract over REST.
 * ``FakeLLM`` – deterministic, offline, free. Drives CI, unit tests and the
   eval gate so every PR is checked without an API key (ADR-0010). It plans
   tool calls from the question and writes answers only from tool outputs,
@@ -656,8 +657,15 @@ def _collect_tool_results(messages: list[dict[str, Any]]) -> list[tuple[str, dic
 
 def build_client(settings: Settings) -> LLMClient:
     """The real provider is always wrapped in the breaker and budget cap (``llm.breaker``)."""
-    if settings.llm_provider == "anthropic":
-        from kairos.llm.breaker import ResilientLLM, build_budget_store
+    if settings.llm_provider == "fake":
+        return FakeLLM()
+    from kairos.llm.breaker import ResilientLLM, build_budget_store
 
-        return ResilientLLM(AnthropicClient(settings), settings, build_budget_store(settings))
-    return FakeLLM()
+    client: LLMClient
+    if settings.llm_provider == "gemini":
+        from kairos.llm.gemini import GeminiClient
+
+        client = GeminiClient(settings)
+    else:
+        client = AnthropicClient(settings)
+    return ResilientLLM(client, settings, build_budget_store(settings))

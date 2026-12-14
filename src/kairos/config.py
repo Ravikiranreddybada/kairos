@@ -136,9 +136,13 @@ class Settings(BaseSettings):
     dc_to_store_days: float = Field(2.0, gt=0, le=14, description="DC -> store transfer lead time")
 
     # --- LLM ----------------------------------------------------------------
-    llm_provider: Literal["fake", "anthropic"] = "fake"
+    llm_provider: Literal["fake", "anthropic", "gemini"] = "fake"
     anthropic_api_key: str | None = None
     anthropic_api_key_file: Path | None = None
+    gemini_api_key: str | None = None
+    gemini_api_key_file: Path | None = None
+    gemini_fast_model: str = "gemini-3.5-flash-lite"
+    gemini_strong_model: str = "gemini-3.8-flash"
     llm_fast_model: str = "claude-haiku-5-5"
     llm_strong_model: str = "claude-opus-5-5"
     llm_fast_effort: Literal["low", "medium", "high"] = "low"
@@ -156,6 +160,8 @@ class Settings(BaseSettings):
     # USD per 1M tokens (input, output). Override per deployment; used for cost accounting.
     llm_price_fast: tuple[float, float] = (0.10, 0.50)
     llm_price_strong: tuple[float, float] = (4.0, 20.0)
+    gemini_price_fast: tuple[float, float] = (0.30, 2.50)
+    gemini_price_strong: tuple[float, float] = (1.50, 7.50)
 
     # --- Agent --------------------------------------------------------------
     agent_max_steps: int = 6
@@ -219,6 +225,7 @@ class Settings(BaseSettings):
             "s3_access_key",
             "s3_secret_key",
             "anthropic_api_key",
+            "gemini_api_key",
             "redis_url",
         )
         for field in scalar_fields:

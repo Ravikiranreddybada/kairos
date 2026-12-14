@@ -48,7 +48,8 @@ lint:
 type:
 	$(BIN)/mypy src
 
-check: lint type test eval   ## everything CI runs
+check: export KAIROS_LLM_PROVIDER=fake
+check: lint type test eval   ## everything CI runs (offline, whatever .env says)
 
 plan-audit:       ## production-readiness plan: task files readable, links resolve
 	python3 scripts/taskctl.py audit

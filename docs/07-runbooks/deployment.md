@@ -44,6 +44,7 @@ and `KAIROS_ALLOW_FAKE_LLM=true` lets it serve without an Anthropic key. The web
 The Render CLI cannot set env vars; change them in the dashboard or with
 `PUT https://api.render.com/v1/services/<id>/env-vars/<KEY>`. Env changes take effect on the next deploy.
 The demo keys are not in the repo; the owner keeps them outside it.
+The Render service overrides the strong model with `gemini-2.5-flash` (`gemini-3.8-flash` was overloaded on 2026-12-15).
 The LLM provider and its key belong on the Render service, not on Vercel (the proxy makes no model calls).
 `main` is the production branch for Render and Vercel. Work on `next-level`, then `git push origin next-level:main` (fast-forward only) and redeploy both.
 Neon project `still-mouse-69886584` exists but is not yet wired (`KAIROS_PG_DSN`).

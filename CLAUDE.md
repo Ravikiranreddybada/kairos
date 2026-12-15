@@ -15,7 +15,7 @@ eval runs, reviews, human answers or phase gates block a task; do not write or r
 | Part | Where | Notes |
 |---|---|---|
 | Web UI | Vercel project `kairos-web`, https://kairos-web-mu.vercel.app | Only proxies `/v1/*` to the API (`web/api/proxy.ts`). Holds no LLM key. Redeploy: `cd web && vercel deploy --prod` |
-| API + LLM | Render service `kairos-api` (`srv-dbbhc0s9v7es73f8lhjg`), https://kairos-api-s6nz.onrender.com | Builds branch `main` (production). Provider and `KAIROS_GEMINI_API_KEY` are Render env vars (dashboard or `PUT /v1/services/<id>/env-vars/<KEY>`; the CLI cannot set them). Redeploy: `render deploys create srv-dbbhc0s9v7es73f8lhjg` |
+| API + LLM | Render service `kairos-api` (`srv-dbbhc0s9v7es73f8lhjg`), https://kairos-api-s6nz.onrender.com | Builds branch `main` (production). Provider, `KAIROS_GEMINI_API_KEY` and `KAIROS_GEMINI_STRONG_MODEL=gemini-2.5-flash` are Render env vars (set 2026-12-15 because `gemini-3.8-flash` timed out or returned 503 under load; the default in `config.py` is unchanged) (dashboard or `PUT /v1/services/<id>/env-vars/<KEY>`; the CLI cannot set them). Redeploy: `render deploys create srv-dbbhc0s9v7es73f8lhjg` |
 | Database | Neon project `still-mouse-69886584` (org `org-square-truth-45666606`) | Not yet wired: set `KAIROS_PG_DSN` on Render to use it. Until then the hosted state is DuckDB on the free disk and resets on restart. |
 
 **Branches.** `main` is production: Render builds it and Vercel is deployed from it, so the live URLs always show

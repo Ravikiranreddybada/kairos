@@ -10,6 +10,18 @@ design, code, install libraries, train models, update docs, then `python3 script
 eval runs, reviews, human answers or phase gates block a task; do not write or run tests for plan tasks unless asked.
 `DONE` means built, not tested. Deferred work: `docs/10-production-readiness/11-deferred.md`.
 
+## Hosted environments (keep the live URLs current)
+
+| Part | Where | Notes |
+|---|---|---|
+| Web UI | Vercel project `kairos-web`, https://kairos-web-mu.vercel.app | Only proxies `/v1/*` to the API (`web/api/proxy.ts`). Holds no LLM key. Redeploy: `cd web && vercel deploy --prod` |
+| API + LLM | Render service `kairos-api` (`srv-dbbhc0s9v7es73f8lhjg`), https://kairos-api-s6nz.onrender.com | Builds from branch `main`. Provider and `KAIROS_GEMINI_API_KEY` are Render env vars (dashboard or `PUT /v1/services/<id>/env-vars/<KEY>`; the CLI cannot set them). Redeploy: `render deploys create srv-dbbhc0s9v7es73f8lhjg` |
+| Database | Neon project `still-mouse-69886584` (org `org-square-truth-45666606`) | Not yet wired: set `KAIROS_PG_DSN` on Render to use it. Until then the hosted state is DuckDB on the free disk and resets on restart. |
+
+Standing rule (owner, 2026-12-15): after every change that affects behaviour, commit, push `next-level`, and
+redeploy Render and Vercel so the live URLs match the code. Update the table above when a service changes.
+Never commit `.env` or put a key in the repo; keys live in `.env` locally and in the host dashboards.
+
 ## Commands
 
 ```bash

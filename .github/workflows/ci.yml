@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5 # major version
+        with: { fetch-depth: 0 } # gitleaks scans the whole pushed range
       - name: Scan tracked files for secrets
         uses: gitleaks/gitleaks-action@v2
       - uses: actions/setup-python@v6 # major version

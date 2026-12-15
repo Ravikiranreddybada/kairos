@@ -18,7 +18,7 @@ flowchart LR
   fc --> inv[Inventory policy + store worklist] & wi[What-if] & an[Anomalies] & ex[SHAP drivers]
   fc --> twin[Monte-Carlo supply twin] & net[DC pooling] & hl[Drift health]
   docs[(Policy docs)] --> rag[Hybrid RAG + doc tree]
-  inv & wi & an & ex & twin & net & hl & rag & sql[Sandboxed SQL] --> tools[14 typed read-only tools]
+  inv & wi & an & ex & twin & net & hl & rag & sql[Sandboxed SQL] --> tools[16 typed read-only tools]
   ledger[(Decision ledger<br/>hash-chained)] --> tools
   tools --> agent[LangGraph copilot<br/>guard · cache · route · verify]
   tools --> mcp[MCP server]
@@ -35,7 +35,7 @@ flowchart LR
 | 80% interval coverage (held-out fold) | 83.0% |
 | Anomaly detector P / R | 0.77 / 0.62 vs injected ground truth |
 | Copilot eval gate (42 cases) | tool F1 1.00 · correctness 1.00 · grounding 1.00 · security 1.00 |
-| Engineering | 218 tests (13 need Postgres/Redis/MinIO) · ruff + mypy clean · Docker smoke test passes |
+| Engineering | 233 tests (14 need Postgres/Redis/MinIO) · ruff + mypy clean · Docker smoke test passes |
 
 ## Quick start
 

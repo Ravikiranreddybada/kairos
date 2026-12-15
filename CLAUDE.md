@@ -23,6 +23,14 @@ eval runs, reviews, human answers or phase gates block a task; do not write or r
 (`git push origin next-level:main`), then redeploy Render and Vercel from `main`. Never commit to `main` directly or
 force-push it. Dependabot branches are ignored.
 
+**Before pushing to `main`** (each push triggers builds on both hosts):
+1. Web change: `cd web && npm run build` must pass. Vercel project `kairos-web` has Root Directory `web`; keep it.
+2. Python or Docker change: run `ruff` and the touched tests; read the Dockerfile `demo` stage (Render builds it and
+   trains a model during the build, so a settings error there fails the deploy).
+3. Render env vars are changed through the API, not the blueprint (`render.yaml` values are only first-time defaults).
+4. After deploying, call the live API (`POST /v1/agent/chat` through the Vercel URL) and confirm `status` is `ok`.
+   `degraded` means the model call failed (check `render logs -r <id> --type app`).
+
 Standing rule (owner, 2026-12-15): after every change that affects behaviour, release as above so the live URLs
 match the code. Update the table when a service changes. Never commit `.env` or put a key in the repo; keys live in
 `.env` locally and in the host dashboards.

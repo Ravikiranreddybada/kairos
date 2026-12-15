@@ -299,9 +299,11 @@ class ResilientLLM:
             )
         except LLMUnavailable:
             breaker.failure()
+            self._charge(limits, -reserved)  # the call failed: give the reservation back
             raise
         except BaseException:
             breaker.release()
+            self._charge(limits, -reserved)
             raise
         breaker.success()
         self._charge(limits, response.cost_usd - reserved)
@@ -329,9 +331,11 @@ class ResilientLLM:
             )
         except LLMUnavailable:
             breaker.failure()
+            self._charge(limits, -reserved)  # the call failed: give the reservation back
             raise
         except BaseException:
             breaker.release()
+            self._charge(limits, -reserved)
             raise
         breaker.success()
         self._charge(limits, response.cost_usd - reserved)

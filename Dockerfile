@@ -41,7 +41,7 @@ FROM base AS runtime
 # Free hosts have no persistent disk and too little RAM to train at boot.
 FROM base AS demo
 ARG KAIROS_DATA_END=
-RUN KAIROS_DATA_END=${KAIROS_DATA_END:-$(date -u -d yesterday +%F)} kairos seed && kairos train
+RUN export KAIROS_DATA_END="${KAIROS_DATA_END:-$(date -u -d yesterday +%F)}" && kairos seed && kairos train
 
 # ---- default target ---------------------------------------------------------
 FROM ${BUILD_TARGET} AS final

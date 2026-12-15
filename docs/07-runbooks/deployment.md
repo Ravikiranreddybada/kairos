@@ -47,7 +47,7 @@ The demo keys are not in the repo; the owner keeps them outside it.
 The Render service overrides the strong model with `gemini-2.5-flash` (`gemini-3.8-flash` was overloaded on 2026-12-15).
 The LLM provider and its key belong on the Render service, not on Vercel (the proxy makes no model calls).
 `main` is the production branch for Render and Vercel. Work on `next-level`, then `git push origin next-level:main` (fast-forward only) and redeploy both.
-Neon project `still-mouse-69886584` exists but is not yet wired (`KAIROS_PG_DSN`).
+Neon project `still-mouse-69886584` is wired (2026-12-15): `KAIROS_PG_DSN`, `KAIROS_LEDGER_BACKEND=postgres` and `KAIROS_MEMORY_BACKEND=postgres` are Render env vars. Migrations are applied by hand with the direct host; the container does not run alembic.
 
 ## Release flow
 

@@ -70,3 +70,7 @@ The test rules above apply when you do write or run tests. `DONE` means built, n
 - Delete tests to hide a defect.
 - Invent a function, flag, file or API. Check it exists with `grep` or `ls` before you use it.
 - Claim a command passed that you did not run. Write "NOT RUN" with the reason. Do not simulate cloud or cluster results.
+
+## Hosted environments
+
+Live targets (Vercel web, Render API+LLM, Neon project) and the standing push-and-redeploy rule are in `CLAUDE.md` under "Hosted environments". Keep that table current; never commit `.env`.

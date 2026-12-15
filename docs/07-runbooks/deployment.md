@@ -45,7 +45,7 @@ The Render CLI cannot set env vars; change them in the dashboard or with
 `PUT https://api.render.com/v1/services/<id>/env-vars/<KEY>`. Env changes take effect on the next deploy.
 The demo keys are not in the repo; the owner keeps them outside it.
 The LLM provider and its key belong on the Render service, not on Vercel (the proxy makes no model calls).
-Render builds branch `main`; `next-level` reaches it only after a merge or a branch change on the service.
+`main` is the production branch for Render and Vercel. Work on `next-level`, then `git push origin next-level:main` (fast-forward only) and redeploy both.
 Neon project `still-mouse-69886584` exists but is not yet wired (`KAIROS_PG_DSN`).
 
 ## Release flow

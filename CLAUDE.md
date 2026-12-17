@@ -14,7 +14,7 @@ eval runs, reviews, human answers or phase gates block a task; do not write or r
 
 | Part | Where | Notes |
 |---|---|---|
-| Web UI | Vercel project `kairos-web`, https://kairos-web-mu.vercel.app | Only proxies `/v1/*` to the API (`web/api/proxy.ts`). Holds no LLM key. Redeploy: `cd web && vercel deploy --prod` |
+| Web UI | Vercel project `kairos-web`, https://kairos-web-mu.vercel.app | Proxies `/v1/*` to the API (`web/api/proxy.ts`) and `/neon-auth/*` to Neon Auth (accounts, ADR-0041). Holds no LLM key. Redeploy: `cd web && vercel deploy --prod` |
 | API + LLM | Render service `kairos-api` (`srv-dbbhc0s9v7es73f8lhjg`), https://kairos-api-s6nz.onrender.com | Builds branch `production`. Provider, `KAIROS_GEMINI_API_KEY` and `KAIROS_GEMINI_STRONG_MODEL=gemini-2.5-flash` are Render env vars (set 2026-12-15 because `gemini-3.8-flash` timed out or returned 503 under load; the default in `config.py` is unchanged) (dashboard or `PUT /v1/services/<id>/env-vars/<KEY>`; the CLI cannot set them). Redeploy: `render deploys create srv-dbbhc0s9v7es73f8lhjg` |
 | Database | Neon project `still-mouse-69886584`, db `neondb` (Postgres 18) | Wired 2026-12-15: Render has `KAIROS_PG_DSN` (pooled host), `KAIROS_LEDGER_BACKEND=postgres`, `KAIROS_MEMORY_BACKEND=postgres`. Ledger, orders, settings and chat memory persist; the warehouse and trained champion stay DuckDB in the image. The container does not migrate on start: after a new migration run `alembic upgrade head` from your machine with `KAIROS_PG_DSN` set to the direct (non-`-pooler`) host in `postgresql+psycopg://` form. The DSN lives only in Render, never in the repo. |
 

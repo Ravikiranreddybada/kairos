@@ -3,8 +3,9 @@
 export const config = { maxDuration: 60 }; // covers a Render free cold start (~30-60 s)
 
 const HOP = new Set(["host", "connection", "content-length", "x-api-key", "cookie", "authorization"]);
+// Signed-in requests carry their own credential and the API enforces its scopes.
 
-// Anyone can reach this proxy, so it forwards reads and these calculations only (no ledger or admin writes).
+// Anyone can reach this proxy, so for guests it forwards reads and these calculations only (no ledger or admin writes).
 const SAFE_POSTS = new Set(["inventory/policy", "inventory/stress-test", "whatif/promo", "agent/chat", "agent/chat/stream"]);
 
 export default {
@@ -17,14 +18,16 @@ export default {
     const path = url.searchParams.get("p") ?? "";
     url.searchParams.delete("p");
     const read = req.method === "GET" || req.method === "HEAD";
-    if (path.includes("..") || !(read || (req.method === "POST" && SAFE_POSTS.has(path))))
+    const credential = req.headers.get("authorization");
+    if (path.includes("..") || !(credential || read || (req.method === "POST" && SAFE_POSTS.has(path))))
       return Response.json({ detail: "The public demo is read-only." }, { status: 403 });
     const qs = url.searchParams.toString();
     const target = `${base.replace(/\/$/, "")}/v1/${path}${qs ? `?${qs}` : ""}`;
 
     const headers = new Headers();
     req.headers.forEach((v, k) => { if (!HOP.has(k.toLowerCase())) headers.set(k, v); });
-    headers.set("X-API-Key", key);
+    if (credential) headers.set("Authorization", credential);
+    else headers.set("X-API-Key", key);
 
     const hasBody = req.method !== "GET" && req.method !== "HEAD";
     const upstream = await fetch(target, {

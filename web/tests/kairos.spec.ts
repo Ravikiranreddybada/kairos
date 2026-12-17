@@ -3,8 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function signIn(page: Page, key: string) {
   await page.getByRole("link", { name: "Sign in" }).click();
+  await page.getByText("Use a workspace key or access token").click();
   await page.getByLabel("Credential", { exact: true }).fill(key);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with key" }).click();
   await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
 }
 
@@ -59,8 +60,9 @@ test("planner and approver complete an order and export CSV", async ({ page }) =
   await expect(confirmation).toBeVisible();
   const id = (await confirmation.innerText()).match(/PO-[a-f0-9]+/)![0];
   await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByText("Use a workspace key or access token").click();
   await page.getByLabel("Credential", { exact: true }).fill("dev-approver-key");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with key" }).click();
   const order = page.getByRole("row").filter({ hasText: id });
   await order.getByRole("button", { name: "Approve" }).click();
   await order.getByRole("button", { name: "Confirm" }).click();
@@ -69,8 +71,9 @@ test("planner and approver complete an order and export CSV", async ({ page }) =
   await order.getByRole("button", { name: "Export CSV" }).click();
   expect((await download).suggestedFilename()).toBe(`${id}.csv`);
   await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByText("Use a workspace key or access token").click();
   await page.getByLabel("Credential", { exact: true }).fill("dev-key");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with key" }).click();
   for (const action of ["Mark ordered", "Mark received", "Record outcome"]) {
     await order.getByRole("button", { name: action }).click();
     if (action === "Record outcome") await order.getByLabel(/Actual demand/).fill("120");
@@ -183,11 +186,12 @@ test("copilot answers stock and follow-ups, then opens a new deep-linked questio
 
 test("planner saves a policy, can clear it, and cannot propose from a service preview", async ({ page }) => {
   await page.goto("/#/sign-in");
+  await page.getByText("Use a workspace key or access token").click();
   await page.getByLabel("Credential", { exact: true }).fill("incorrect-test-key");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with key" }).click();
   await expect(page.getByRole("alert")).toContainText("credentials");
   await page.getByLabel("Credential", { exact: true }).fill("dev-key");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with key" }).click();
   await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
   const worklist = await page.request.get("/v1/inventory/worklist/S02");
   const due = (await worklist.json()).items.find((item: { should_order: boolean; order_qty: number }) => item.should_order && item.order_qty > 0);
@@ -237,8 +241,9 @@ test("approver can reject a proposal with a reason on a phone", async ({ page })
   await expect(confirmation).toBeVisible();
   const orderId = (await confirmation.innerText()).match(/PO-[a-f0-9]+/)![0];
   await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByText("Use a workspace key or access token").click();
   await page.getByLabel("Credential", { exact: true }).fill("dev-approver-key");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in with key" }).click();
   const order = page.getByRole("row").filter({ hasText: orderId });
   await order.getByRole("button", { name: "Reject" }).click();
   await order.getByLabel("Rejection reason").fill("   ");

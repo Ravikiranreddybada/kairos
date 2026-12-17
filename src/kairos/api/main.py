@@ -131,6 +131,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             system_settings.oidc_issuer,
             system_settings.oidc_audience,
             jwks_url=system_settings.oidc_jwks_url,
+            admin_emails=getattr(system_settings, "oidc_admin_emails", []),
         )
     app.state.training = {}
     app.state.draining = False

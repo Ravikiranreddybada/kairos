@@ -165,6 +165,7 @@ class JWTVerifier:
         audience: str,
         jwks_url: str | None = None,
         public_key: Any | None = None,
+        admin_emails: list[str] | None = None,
     ) -> None:
         import jwt
 
@@ -172,12 +173,13 @@ class JWTVerifier:
         self.issuer = issuer
         self.audience = audience
         self.public_key = public_key
+        self.admin_emails = {e.strip().lower() for e in admin_emails or []}
         self.jwks = jwt.PyJWKClient(jwks_url, cache_keys=True) if jwks_url else None
 
     def verify(self, token: str) -> Principal:
         try:
             header = self.jwt.get_unverified_header(token)
-            if header.get("alg") not in {"RS256", "ES256"}:
+            if header.get("alg") not in {"RS256", "ES256", "EdDSA"}:
                 raise ValueError("unsupported JWT algorithm")
             key = self.public_key
             if self.jwks is not None:
@@ -194,7 +196,16 @@ class JWTVerifier:
             )
         except Exception as exc:
             raise ValueError("invalid JWT") from exc
+        if claims.get("banned"):
+            raise ValueError("account is banned")
         scopes = frozenset(str(claims.get("scope", "")).split())
+        if "scope" not in claims:
+            # Account providers such as Neon Auth send no scopes: a signed-in user reads,
+            # and only a listed, verified email may write.
+            scopes = frozenset({"read"})
+            email = str(claims.get("email", "")).lower()
+            if claims.get("emailVerified") is True and email in self.admin_emails:
+                scopes |= {"plan", "approve", "admin"}
         subject = str(claims["sub"])
         return Principal(
             f"oidc:{subject}", str(claims.get("tenant_id", "default")), scopes, subject

@@ -3,7 +3,7 @@
 OpenAPI is served at `/docs` and `/openapi.json`, except when `KAIROS_ENV=prod` (the committed snapshot is
 `openapi.json` beside this file). Request bodies are strict: an unknown field returns `422`. A connector location
 must be an `s3://` URL, or for CSV a relative path without `..`. All `/v1/*` routes need
-`X-API-Key`, `Authorization: KairosKey <key>` or an OIDC bearer token; the credential decides the tenant (ADR-0029) and every
+`X-API-Key`, `Authorization: KairosKey <key>` or an OIDC bearer token (including a Neon Auth account token, ADR-0041); the credential decides the tenant (ADR-0029) and every
 answer is limited to that tenant's data. Every response carries `x-trace-id` (send your own to
 correlate: 1-64 of `A-Z a-z 0-9 _ -`, otherwise it is replaced).
 

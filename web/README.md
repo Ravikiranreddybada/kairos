@@ -24,7 +24,7 @@ row and chart opens the page with the detail behind it:
 Look: the UVentra inventory dashboard reference (`design/references/dashboard/`), tokens in `src/theme.css`
 (shared by every page, light and dark; chat-only surfaces in `src/chat/chat.css` have dark values too). The chat's empty
 state follows the SayHalo reference and its answer view the dark side-panel reference (`design/references/copilot-chat/`),
-both in Kairos colours. Type is Figtree: its zero is narrower than O, so SKU and store codes read correctly. Guests enter with a server-side read credential. On private installs, humans sign in with a planner, approver or administrator API key or a workspace OIDC access token. Credentials live only in memory. The store defaults to S01 and is remembered in `localStorage`.
+both in Kairos colours. Type is Figtree: its zero is narrower than O, so SKU and store codes read correctly. Guests enter with a server-side read credential. Users create an account, log in, continue with Google or reset a password through Neon Auth (`src/auth.ts`, ADR-0041); that session survives a reload. A planner, approver or administrator API key or a workspace OIDC access token still works, and is held only in memory. The Docker/nginx image has no `/neon-auth` route, so accounts work on Vercel and `npm run dev`/`preview`. For local account sign-in the API also needs `KAIROS_OIDC_ISSUER`, `_AUDIENCE` and `_JWKS_URL` (see `.env.example`). The store defaults to S01 and is remembered in `localStorage`.
 
 ## Run
 

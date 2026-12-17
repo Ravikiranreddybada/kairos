@@ -45,3 +45,4 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0038](0038-planning-defaults-load-gates-and-retraining.md) | Planning defaults, load gates, snapshots, drift retraining | Accepted |
 | [0039](0039-gemini-provider.md) | Gemini as a second real-model provider | Accepted |
 | [0040](0040-planner-scopes-and-workflow.md) | Application permissions, order tracking and persisted settings | Accepted |
+| [0041](0041-user-accounts-neon-auth.md) | User accounts through Neon Auth | Accepted |

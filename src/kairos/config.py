@@ -207,6 +207,8 @@ class Settings(BaseSettings):
     oidc_issuer: str | None = None
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
+    # Verified emails that get plan/approve/admin when the token carries no scope claim.
+    oidc_admin_emails: list[str] = Field(default_factory=list)
     oidc_signup_url: AnyHttpUrl | None = None
     oidc_password_reset_url: AnyHttpUrl | None = None
     oidc_manage_users_url: AnyHttpUrl | None = None

@@ -1,6 +1,6 @@
 import { Currency } from "./currency";
 import { useCallback, useEffect, useState } from "react";
-import { fetchCatalog, fetchWorklist, signOut, type Session } from "./api";
+import { fetchCatalog, fetchWorklist, signInFromAccount, signOut, type Session } from "./api";
 import { CopilotPage } from "./chat/CopilotPage";
 import { Dashboard } from "./dashboard/Dashboard";
 import { fetchChampion, storesOf } from "./dashboard/model";
@@ -37,11 +37,25 @@ const TITLES: Record<string, string> = {
   landing: "Inventory planning",
 };
 
+// Accounts without write access have nothing to do on the decisions page.
+const afterSignIn = (user: Session) => hrefFor(user.scopes.length > 1 ? "decisions" : "overview");
+
 export function App() {
   const route = useHashRoute();
   const [session, setSession] = useState<Session>();
   const [preferredStore, setStore] = useState(initialStore);
   const landing = route.page === "landing";
+  // Restore an account session after a reload, and finish the return trip from Google.
+  useEffect(() => {
+    if (landing) return;
+    signInFromAccount()
+      .then((user) => {
+        if (!user) return;
+        setSession(user);
+        if (window.location.hash.startsWith("#/sign-in")) go(afterSignIn(user));
+      })
+      .catch(() => undefined); // signed out, or the account service is unreachable: stay a guest
+  }, [landing]);
   const model = useLoad((s) => fetchChampion(s), [session, landing], !landing);
   const catalog = useLoad(fetchCatalog, [session, landing], !landing);
   const stores = catalog.data?.stores.length ? catalog.data.stores.map(({ store_id }) => store_id) : storesOf(model.data);
@@ -84,10 +98,10 @@ export function App() {
   let page;
   switch (route.page) {
     case "upload":
-      page = session?.scopes.includes("admin") ? <UploadPage onDataChanged={refreshWorkspace} /> : <SignIn onSignIn={(user) => { setSession(user); if (!user.scopes.includes("admin")) go(hrefFor("decisions")); }} />;
+      page = session?.scopes.includes("admin") ? <UploadPage onDataChanged={refreshWorkspace} /> : <SignIn onSignIn={(user) => { setSession(user); if (!user.scopes.includes("admin")) go(afterSignIn(user)); }} />;
       break;
     case "sign-in":
-      page = <SignIn onSignIn={(user) => { setSession(user); go(hrefFor("decisions")); }} />;
+      page = <SignIn onSignIn={(user) => { setSession(user); go(afterSignIn(user)); }} />;
       break;
     case "copilot":
       page = <CopilotPage stores={stores} store={store} defaultSku={worklist.data?.items[0]?.sku_id} privateSession={!!session} canPlan={session?.scopes.includes("plan") ?? false} initialQuestion={route.params.get("q") ?? undefined} />;

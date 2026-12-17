@@ -133,6 +133,14 @@ Configure `KAIROS_OIDC_SIGNUP_URL`, `KAIROS_OIDC_PASSWORD_RESET_URL` and
 screen accepts access tokens issued by that provider and validates them with the existing issuer,
 audience and JWKS configuration.
 
+### Accounts (Neon Auth, ADR-0041)
+
+On the API set `KAIROS_OIDC_ISSUER` and `KAIROS_OIDC_AUDIENCE` to the Neon Auth origin (scheme and host only),
+`KAIROS_OIDC_JWKS_URL` to `<auth url>/.well-known/jwks.json`, and `KAIROS_OIDC_ADMIN_EMAILS` to a JSON list of the
+emails that get write access, for example `["you@example.com"]` (they must sign in with Google, or be otherwise
+verified). Trust the web origin with `neon neon-auth domain add https://<web host>`. The auth URL is written in
+`web/vercel.json` and `web/vite.config.ts`; change both if the Neon branch changes.
+
 Build the refreshable synthetic image with `make docker-demo`. It passes the latest completed UTC
 day as the Docker build argument, so the seed layer refreshes as the date changes. The deployment
 must use the rebuilt image to show the refreshed forecast.

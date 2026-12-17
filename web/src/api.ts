@@ -1,3 +1,4 @@
+import { accountSignedIn, accountSignOut, accountToken } from "./auth";
 import type { ChatResult, Explain, Health, ModelCard, Network, NodeEvent, Policy, Stress, ToolCall, WhatIf } from "./types";
 
 // The Vite proxy adds X-API-Key; the browser only ever talks to /v1 on its own origin.
@@ -9,11 +10,13 @@ export interface Session {
   account?: { signup?: string; reset?: string; manage?: string };
 }
 
-let authorization: string | undefined;
+// Set only while signed in: a pasted key, or a short-lived account token that is renewed on demand.
+let authorization: (() => Promise<string>) | undefined;
+let usingAccount = false;
 
-function withSession(init?: RequestInit): RequestInit {
+async function withSession(init?: RequestInit): Promise<RequestInit> {
   const headers = new Headers(init?.headers);
-  if (authorization && !headers.has("Authorization")) headers.set("Authorization", authorization);
+  if (authorization && !headers.has("Authorization")) headers.set("Authorization", await authorization());
   return { ...init, headers };
 }
 
@@ -21,18 +24,42 @@ export async function fetchSession(signal?: AbortSignal) {
   return getJson<Session>("/v1/session", undefined, signal);
 }
 
+const readSession = (credential: string) =>
+  getJson<Session>("/v1/session", { headers: { Authorization: credential }, cache: "no-store" });
+
 export async function signIn(secret: string, oidc: boolean): Promise<Session> {
   const credential = `${oidc ? "Bearer" : "KairosKey"} ${secret.trim()}`;
-  const session = await getJson<Session>("/v1/session", { headers: { Authorization: credential }, cache: "no-store" });
+  const session = await readSession(credential);
   if (!session.scopes.some((scope) => ["plan", "approve", "admin"].includes(scope))) {
     throw new ApiError("This workspace or credential has read-only access.", 403);
   }
-  authorization = credential;
+  authorization = async () => credential;
+  usingAccount = false;
+  return session;
+}
+
+/** Use the Neon Auth account signed in on this browser, if any. Read-only accounts are allowed. */
+export async function signInFromAccount(): Promise<Session | undefined> {
+  if (!(await accountSignedIn())) return undefined;
+  let token = "";
+  let renewAt = 0;
+  const bearer = async () => {
+    if (Date.now() >= renewAt) {
+      token = await accountToken();
+      renewAt = Date.now() + 10 * 60_000; // tokens live 15 minutes
+    }
+    return `Bearer ${token}`;
+  };
+  const session = await readSession(await bearer());
+  authorization = bearer;
+  usingAccount = true;
   return session;
 }
 
 export function signOut() {
   authorization = undefined;
+  if (usingAccount) void accountSignOut().catch(() => undefined);
+  usingAccount = false;
 }
 
 export class ApiError extends Error {
@@ -64,7 +91,7 @@ async function readError(res: Response): Promise<ApiError> {
 async function getJson<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { ...withSession(init), signal });
+    res = await fetch(path, { ...(await withSession(init)), signal });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
     throw new ApiError("Kairos is temporarily unreachable. Check your connection and try again.", 0);
@@ -90,7 +117,7 @@ export async function streamChat(
 ): Promise<ChatResult> {
   let res: Response;
   try {
-    res = await fetch("/v1/agent/chat/stream", { ...withSession(post({ message, session_id: sessionId })), signal });
+    res = await fetch("/v1/agent/chat/stream", { ...(await withSession(post({ message, session_id: sessionId }))), signal });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
     throw new ApiError("Kairos is temporarily unreachable. Check your connection and try again.", 0);

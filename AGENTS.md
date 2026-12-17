@@ -73,4 +73,4 @@ The test rules above apply when you do write or run tests. `DONE` means built, n
 
 ## Hosted environments
 
-Live targets (Vercel web, Render API+LLM, Neon project) `main` = production branch, `next-level` = working branch, and the standing release rule are in `CLAUDE.md` under "Hosted environments". Keep that table current; never commit `.env`.
+Live targets (Vercel web, Render API+LLM, Neon project) `production` = deployed branch, `main` = working branch, and the standing release rule are in `CLAUDE.md` under "Hosted environments". Keep that table current; never commit `.env`.

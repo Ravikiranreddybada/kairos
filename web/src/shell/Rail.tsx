@@ -15,13 +15,13 @@ import { hrefFor, type Page } from "./router";
 import type { Theme } from "./theme";
 
 // Each item opens a page; `view` narrows the inventory worklist, `match` says when the item is lit.
-const ITEMS: { label: string; icon: Icon; href: string; match: (p: Page, view: string | null) => boolean }[] = [
+const ITEMS: { label: string; icon: Icon; href: string; match: (p: Page, view: string | null, focus: string | null) => boolean }[] = [
   { label: "Overview", icon: SquaresFour, href: hrefFor("overview"), match: (p) => p === "overview" },
   { label: "Reorder worklist", icon: Archive, href: hrefFor("inventory"), match: (p, v) => p === "sku" || (p === "inventory" && v !== "risk") },
   { label: "Stockout alerts", icon: FileMagnifyingGlass, href: hrefFor("inventory", { view: "risk" }), match: (p, v) => p === "inventory" && v === "risk" },
-  { label: "Demand forecasts", icon: ChartLineUp, href: hrefFor("forecasts"), match: (p) => p === "forecasts" },
+  { label: "Demand forecasts", icon: ChartLineUp, href: hrefFor("forecasts"), match: (p, _v, f) => p === "forecasts" && f !== "drift" },
   { label: "Decisions", icon: Scales, href: hrefFor("decisions"), match: (p) => p === "decisions" },
-  { label: "Model health", icon: Gauge, href: hrefFor("forecasts", { focus: "drift" }), match: () => false },
+  { label: "Model health", icon: Gauge, href: hrefFor("forecasts", { focus: "drift" }), match: (p, _v, f) => p === "forecasts" && f === "drift" },
   { label: "Copilot", icon: ChatCircleText, href: hrefFor("copilot"), match: (p) => p === "copilot" },
 ];
 
@@ -33,7 +33,8 @@ const activeItem =
   "bg-[linear-gradient(160deg,#55b6f0,#2a88d6)]";
 
 export function Rail({ page, theme, onTheme }: { page: Page; theme: Theme; onTheme: (t: Theme) => void }) {
-  const view = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("view");
+  const query = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+  const view = query.get("view");
   return (
     <aside aria-label="Navigation" className="hidden w-[50px] shrink-0 flex-col items-center xl:flex">
       {/* theme */}
@@ -61,7 +62,7 @@ export function Rail({ page, theme, onTheme }: { page: Page; theme: Theme; onThe
       {/* sections */}
       <nav aria-label="Pages" className="mt-[86px] flex flex-col items-center gap-[9px] rounded-full bg-card p-[3px] pb-3">
         {ITEMS.map(({ label, icon: I, href, match }) => {
-          const active = match(page, view);
+          const active = match(page, view, query.get("focus"));
           return (
             <a key={label} href={href} aria-label={label} title={label} aria-current={active ? "page" : undefined} className={active ? activeItem : item}>
               <I size={22} weight={active ? "fill" : "regular"} />

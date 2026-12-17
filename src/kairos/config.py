@@ -235,6 +235,9 @@ class Settings(BaseSettings):
     training_lock_heartbeat_s: float = Field(30.0, gt=0)
     job_launcher: Literal["inprocess", "kubernetes"] = "inprocess"
     shutdown_grace_s: float = Field(30, ge=1, le=300)
+    # Signs `kairos audit-export`; there is no default, so a signature means something.
+    audit_export_key: str | None = None
+    audit_export_key_file: Path | None = None
 
     @model_validator(mode="after")
     def _mounted_secrets(self) -> Settings:
@@ -247,6 +250,7 @@ class Settings(BaseSettings):
             "gemini_api_key",
             "smtp_password",
             "redis_url",
+            "audit_export_key",
         )
         for field in scalar_fields:
             value = _secret_file(getattr(self, f"{field}_file"))

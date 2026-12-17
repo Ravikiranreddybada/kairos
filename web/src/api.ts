@@ -45,7 +45,8 @@ export class ApiError extends Error {
 }
 
 async function readError(res: Response): Promise<ApiError> {
-  let detail = res.statusText || "request failed";
+  const gateway = res.status >= 502 && res.status <= 504;
+  let detail = gateway ? "Kairos is temporarily unreachable. Try again in a moment." : res.statusText || "request failed";
   try {
     const body = await res.json();
     if (typeof body?.detail === "string") detail = body.detail;

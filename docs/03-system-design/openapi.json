@@ -2,6 +2,7 @@
   "components": {
     "schemas": {
       "ChatRequest": {
+        "additionalProperties": false,
         "properties": {
           "message": {
             "maxLength": 2000,
@@ -104,6 +105,7 @@
         "type": "object"
       },
       "ConnectorCreateRequest": {
+        "additionalProperties": false,
         "properties": {
           "kind": {
             "pattern": "^(csv|s3)$",
@@ -182,6 +184,7 @@
         "type": "object"
       },
       "DecideRequest": {
+        "additionalProperties": false,
         "properties": {
           "qty": {
             "anyOf": [
@@ -214,6 +217,7 @@
         "type": "object"
       },
       "DryRunRequest": {
+        "additionalProperties": false,
         "properties": {
           "tenant_id": {
             "anyOf": [
@@ -245,6 +249,7 @@
         "type": "object"
       },
       "OutcomeRequest": {
+        "additionalProperties": false,
         "properties": {
           "actual_demand": {
             "description": "Realised demand over the decision's lead time + review period",
@@ -358,6 +363,7 @@
         "type": "object"
       },
       "PolicyRequest": {
+        "additionalProperties": false,
         "properties": {
           "lead_time_override_days": {
             "anyOf": [
@@ -404,6 +410,7 @@
         "type": "object"
       },
       "ProposalRequest": {
+        "additionalProperties": false,
         "properties": {
           "service_level": {
             "anyOf": [
@@ -437,6 +444,7 @@
         "type": "object"
       },
       "StressRequest": {
+        "additionalProperties": false,
         "properties": {
           "demand_shock_pct": {
             "default": 0,
@@ -484,6 +492,7 @@
         "type": "object"
       },
       "TenantCreateRequest": {
+        "additionalProperties": false,
         "properties": {
           "region": {
             "anyOf": [
@@ -579,6 +588,7 @@
         "type": "object"
       },
       "WhatIfRequest": {
+        "additionalProperties": false,
         "properties": {
           "days": {
             "default": 7,
@@ -4369,4 +4379,4 @@
       }
     }
   }
-}
+}\n

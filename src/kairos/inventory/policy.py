@@ -122,7 +122,8 @@ def allocate(lines: list[dict[str, float]], budget: float) -> set[int]:
     return funded
 
 
-def decide(p: PolicyInput) -> PolicyDecision:
+def decide(p: PolicyInput, *, order_placed: bool = False) -> PolicyDecision:
+    """``order_placed`` sizes an order even above the reorder point (hindsight replay)."""
     if not 0.5 <= p.service_level < 1:
         raise ValueError("service_level must be in [0.5, 1)")
     z = _normal_quantile(p.service_level)
@@ -140,7 +141,7 @@ def decide(p: PolicyInput) -> PolicyDecision:
     sd = math.sqrt(lt_var) if lt_var > 0 else 1e-6
     p_stockout = 0.5 * math.erfc((ip - d * L) / (sd * math.sqrt(2))) if d > 0 else 0.0
 
-    should_order = d > 0 and ip <= rop  # never order an item nobody is forecast to buy
+    should_order = d > 0 and (order_placed or ip <= rop)  # never order an item nobody is forecast to buy
     qty = 0.0
     if should_order:
         target = rop + d * p.review_days

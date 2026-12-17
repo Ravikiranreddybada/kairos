@@ -288,9 +288,13 @@ def main(argv: list[str] | None = None) -> int:
         from kairos.bootstrap import build_registry, build_warehouse
         from kairos.forecasting.pipeline import rollback
 
-        champion = rollback(
-            build_warehouse(settings), settings, registry=build_registry(settings)
-        )
+        try:
+            champion = rollback(
+                build_warehouse(settings), settings, registry=build_registry(settings)
+            )
+        except (RuntimeError, FileNotFoundError) as exc:
+            print(f"rollback failed: {exc}", file=sys.stderr)
+            return 1
         print(json.dumps({"champion": champion}))
     elif args.cmd == "ingest":
         return _ingest(args, settings)
@@ -303,7 +307,11 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "audit-export":
         from kairos.bootstrap import build_ledger
         from kairos.ops.audit_export import export_audit
-        print(json.dumps(export_audit(build_ledger(settings), Path(args.out), args.start, args.end), indent=2))
+        if not settings.audit_export_key:
+            print("audit-export needs KAIROS_AUDIT_EXPORT_KEY (or _FILE) to sign with.", file=sys.stderr)
+            return 1
+        print(json.dumps(export_audit(build_ledger(settings), Path(args.out), settings.audit_export_key,
+                                      args.start, args.end), indent=2))
     elif args.cmd in ("backup", "restore"):
         from kairos.ops.backup import BackupError, backup, restore
 

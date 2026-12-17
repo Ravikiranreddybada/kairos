@@ -41,10 +41,10 @@ export function DemandChart({ store, skus, sku, onSku, pending }: Props) {
   const fc = useLoad((s) => (sku ? fetchForecast(store, sku, 28, s) : Promise.reject(new Error("no-sku"))), [store, sku]);
 
   const legend = (
-    <div className="flex items-center gap-5">
+    <div className="flex flex-wrap items-center justify-end gap-3 md:gap-5">
       {/* One cap per day, like the reference. Its colour marks the weekend, where the weekly pattern
           shifts demand; the 80% band is in the tooltip and the table. */}
-      <ul className="hidden items-center gap-5 text-[14px] text-text-2 md:flex" aria-label="Legend">
+      <ul className="flex items-center gap-3 text-[12px] text-text-2 md:gap-5 md:text-[14px]" aria-label="Legend">
         <li className="flex items-center gap-2">
           <span className="size-2.5 rounded-full bg-blue" />
           Weekday
@@ -143,12 +143,13 @@ function Plot({ data, onOpen }: { data: Forecast; onOpen: () => void }) {
     <div
       ref={box}
       className="relative mt-2 h-[272px] min-w-0 cursor-pointer select-none lg:mt-auto lg:h-[280px]"
-      onClick={onOpen}
+      // A tap reads a day; only a mouse click (or Enter) leaves the page.
+      onClick={(e) => ((e.nativeEvent as PointerEvent).pointerType === "touch" ? pick(e.clientX) : onOpen())}
       tabIndex={0}
       role="group"
       aria-label={`${data.sku_id} at ${data.store_id}: ${data.horizon_days}-day demand forecast, ${fmtInt(data.total_units)} units in total. Use arrow keys to read each day, Enter to open the SKU.`}
       onPointerMove={(e) => pick(e.clientX)}
-      onPointerLeave={() => setActive(peak)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setActive(peak)}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") setActive((i) => Math.min(days.length - 1, i + 1));
         else if (e.key === "ArrowLeft") setActive((i) => Math.max(0, i - 1));

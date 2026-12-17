@@ -23,9 +23,11 @@ from psycopg.rows import dict_row
 from kairos.decisions.ledger import (
     GENESIS,
     LedgerError,
+    UnknownProposal,
     _canon,
     _confidence,
     _hindsight,
+    _missing_events,
     _order_transition,
 )
 from kairos.infra.pg import acquire_pool, release_pool, tenant_transaction
@@ -186,7 +188,7 @@ class PgDecisionLedger:
         suffix = " FOR UPDATE" if lock else ""
         row = conn.execute(f"SELECT * FROM proposals WHERE id=%s{suffix}", [proposal_id]).fetchone()
         if row is None:
-            raise LedgerError(f"unknown proposal {proposal_id}")
+            raise UnknownProposal(f"unknown proposal {proposal_id}")
         return dict(row)
 
     @staticmethod
@@ -288,6 +290,10 @@ class PgDecisionLedger:
 
     def verify_chain(self) -> dict[str, Any]:
         with self._tx() as conn:
+            # Proposals first: under concurrent writes the later audit read is never behind them.
+            proposals = conn.execute(
+                "SELECT * FROM proposals WHERE tenant_id=%s", [self.tenant_id]
+            ).fetchall()
             rows = cast(
                 list[dict[str, Any]],
                 conn.execute(
@@ -311,6 +317,9 @@ class PgDecisionLedger:
             if row["prev_hash"] != previous or row["hash"] != expected:
                 return {"ok": False, "entries": len(rows), "broken_at_seq": row["seq"]}
             previous = row["hash"]
+        if missing := _missing_events(proposals, rows):
+            return {"ok": False, "entries": len(rows), "broken_at_seq": (rows[-1]["seq"] if rows else 0) + 1,
+                    "missing_events": missing[:20]}
         return {"ok": True, "entries": len(rows), "head": previous}
 
     def audit_log(self, proposal_id: str) -> list[dict[str, Any]]:

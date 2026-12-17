@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 
-def export_audit(ledger: Any, output: Path, start: str | None = None, end: str | None = None, key: str = "local-development-key") -> dict[str, Any]:
+def export_audit(ledger: Any, output: Path, key: str, start: str | None = None, end: str | None = None) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
     records = ledger.find(limit=100_000)
     payload = {"generated_at": datetime.utcnow().isoformat() + "Z", "from": start, "to": end, "chain": ledger.verify_chain(), "records": records}

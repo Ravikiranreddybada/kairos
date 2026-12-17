@@ -32,7 +32,7 @@ stateDiagram-v2
 | cache | Semantic lookup keyed by `run_id` + prefs scope + exact ids/numbers | Skip LLM for repeated questions without ever crossing planners or SKUs |
 | llm | One model call; enforces step & token budget | Budget is a code invariant, not a prompt request |
 | tools | Validate (pydantic) and run tool calls in parallel on a per-request context copy | Errors become `is_error` results the model can recover from |
-| verify | Numeric grounding; one revision with feedback | Hallucinated numbers are the most dangerous failure |
+| verify | Screen the answer (echoed injection, internal disclosure; narrower than the input guard, so purchase advice passes), then numeric grounding with one revision | Hallucinated numbers are the most dangerous failure |
 | finalize | Citations, warning banner (memory + cache write in `_finish`, shared by `ask` and `stream`) | Post-conditions in one place |
 
 ## Tools

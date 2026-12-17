@@ -1,7 +1,12 @@
 # December product-readiness work
 
-This report records changes in the local `next-level` checkout. The hosted demo and production services
-were not redeployed.
+This report records changes as first made in the local `next-level` checkout. Its table and verification
+notes are from that point.
+
+**Since then.** The work was released to `main` and the hosted services (2026-12-15): Render now runs a
+Gemini provider with the ledger and chat memory on Neon Postgres (see "Hosted environments" in `CLAUDE.md`),
+so the "needs a provider credential and redeploy" note under F02 and the persistence note under F18 are
+partly overtaken. Status of the later audit findings N01–N31 is in `AUDIT.md`.
 
 | Finding | Status | Evidence or remaining work |
 |---|---|---|
@@ -20,7 +25,7 @@ were not redeployed.
 | F13 | Fixed | Removed the uncalled DC optimization prototype. The working safety-stock pooling analysis is still served. |
 | F14 | Fixed for the evaluated configurations | Ran Optuna, N-HiTS, TFT and a held-out WLS/MinT comparison. Kept default settings. |
 | F15 | Partial | Redaction matched 26 labelled synthetic cases after adding support for explicitly labelled names and common English street addresses. Live-provider outage testing remains. |
-| F16 | NOT RUN | Both Claude and Gemini evaluation preflights refused to run without a configured credential. |
+| F16 | Run, FAILED | 2026-12-17, Gemini (`gemini-2.5-flash` strong), paced. Answer correctness, retrieval and numeric grounding 1.00. Below threshold: tool-selection F1 0.72 (0.95), must-contain 0.48 (0.90), security pass 0.82 (1.0), p95 latency 11.0 s (5 s). 4 of 42 cases hit provider 429, so the run is incomplete. The two security cases read as correct refusals made without calling a tool. It found answers with ordinary advice being refused by the output screen (since fixed, checked offline only). The free-tier daily quota ran out afterwards. |
 | F17 | Partial | A browser uploaded six CSVs to a blank workspace with custom store and SKU IDs, trained the first champion, opened the worklist and queried stock in Copilot. The UCI sales sample is downloadable. ERP and WMS connectors remain open. |
 | F18 | Partial | Self-hosted Compose retains data across restarts, and PostgreSQL migrations were tested locally. The free hosted instance still needs persistent services. |
 | F19 | Fixed locally | Added a CI web job and Playwright coverage. The hosted GitHub workflow did not run in this checkout. |

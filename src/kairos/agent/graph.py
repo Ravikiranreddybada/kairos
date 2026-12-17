@@ -40,7 +40,7 @@ from kairos.config import Settings
 from kairos.llm.cache import SemanticCache
 from kairos.llm.client import FakeLLM, LLMClient, LLMUnavailable, Tier, Usage
 from kairos.llm.guardrails import numeric_grounding, redact_pii
-from kairos.llm.injection import isolate_untrusted, score
+from kairos.llm.injection import isolate_untrusted, score, unsafe_answer
 from kairos.observability import current_trace_id, get_logger, new_trace_id, span, trace
 from kairos.tenancy import DEFAULT_TENANT
 
@@ -342,7 +342,7 @@ class Copilot:
         }
 
     def _verify(self, s: AgentState) -> AgentState:
-        if score(s.get("answer", ""))[0] >= 0.7:
+        if unsafe_answer(s.get("answer", "")):
             return {
                 "answer": REFUSAL_INJECTION,
                 "status": "blocked",

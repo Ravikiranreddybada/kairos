@@ -17,7 +17,7 @@ import type { Anomaly, ModelHealth, Proposal, Worklist } from "../api";
 import { askHref, hrefFor, skuHref } from "../shell/router";
 import type { Load } from "../shell/useLoad";
 import { Card, Empty, RowsSkeleton } from "./Card";
-import { fmtDay, fmtInt, fmtPct, fmtStamp, isoDay } from "./format";
+import { fmtDay, fmtDate, fmtInt, fmtPct, fmtStamp, isoDay } from "./format";
 import { modelName, runDate, type ChampionModel } from "./model";
 
 type Tone = "violet" | "amber" | "blue" | "green" | "red";
@@ -92,7 +92,7 @@ function activities(model?: ChampionModel, anomalies?: Anomaly[], proposals?: Pr
       tone: "amber",
       title: "Demand spike logged",
       sub: `${spike.sku_id}: ${fmtInt(spike.units_sold)} sold vs ${fmtInt(spike.baseline)} expected`,
-      when: fmtDay(isoDay(spike.date)),
+      when: fmtDate(isoDay(spike.date)),
       href: skuHref(spike.store_id, spike.sku_id),
     });
   }

@@ -52,7 +52,10 @@ What would stop someone adopting it, beyond the defects above and N01-N31 in [AU
 | F32 | S3 | Currency is fixed to USD | Code | 5 |
 | F33 | S3 | Only run at 48 series; behaviour at thousands of SKUs is unknown | Code | 6 |
 
-## Progress (2026-12-14, branch `next-level`, not deployed)
+## Progress (2026-12-14, branch `next-level`)
+
+Snapshot from before the 2026-12-15 release to the hosted services; for later state see `DELIVERY.md` and
+the N01–N31 status table in `AUDIT.md`.
 
 | ID | State |
 |---|---|

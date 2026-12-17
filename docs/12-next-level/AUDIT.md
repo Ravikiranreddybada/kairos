@@ -104,6 +104,20 @@ Severity: **S1** wrong or unsafe, **S2** does not work as claimed, **S3** polish
 | N30 | `/docs`, `/openapi.json` and `/metrics` need no key; env dev keys still work with database auth in dev; an admin-scope database key cannot read | `output/api_audit.txt`, `scripts/tenants.py` |
 | N31 | With Redis down the rate limiter lets everything through (config default); the app DB role may update and delete audit rows | `scripts/rl.py`, runbook grants |
 
+## Status of N01–N31 (2026-12-17)
+
+The findings and checklist in this file describe the app as audited. This table is the current state.
+Checked with the offline provider and the unit, integration, Postgres service and browser tests; live
+behaviour is noted separately.
+
+| Status | Findings |
+|---|---|
+| Fixed | N01–N05, N07–N15, N18, N19, N21, N22, N25, N27, N29 |
+| Fixed, confirmed by the automated axe WCAG 2.2 AA scan only | N16 |
+| Partly fixed | N06 (the copilot now declines the returns-policy question; checked offline only), N20 (the simulator row says it covers 28 days; its order sizes still differ from the tile), N23 (the rail highlights Model health; the disabled sign-out control is gone from the rail), N24 (cover tile and inventory filters fixed; reloading Copilot still opens an empty screen), N26 (`rollback` no longer prints a traceback; the thread cap is documented, not enforced), N28 (unknown fields and connector locations are rejected; a what-if date outside the horizon is still moved, and reported in `requested_start_date`), N30 (`/docs` and `/openapi.json` are off in prod), N31 (the runbook revokes audit `UPDATE`/`DELETE`/`TRUNCATE` from the app role) |
+| Accepted | N30: `/metrics` needs no key; env dev keys work outside prod (prod refuses them); an admin-only database key cannot read, so create it with `--scope read` too. N31: the limiter fails open unless `KAIROS_LIMITER_FAIL_CLOSED` is set |
+| Open | N17 (live page latency, to be measured after deployment) |
+
 ## Checklist: pages and controls
 
 "All widths" means 1440 and 390 px. Screens: `shots/d_light.png`, `d_dark.png`, `m_light.png`, `m_dark.png`.

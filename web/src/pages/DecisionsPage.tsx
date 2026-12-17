@@ -4,7 +4,7 @@ import { LinkSimple, ShieldCheck, ShieldWarning } from "@phosphor-icons/react";
 import { useState } from "react";
 import { fetchAudit, fetchFva, fetchLessons, fetchProposals, type Proposal } from "../api";
 import { Card, Empty, RowsSkeleton } from "../dashboard/Card";
-import { fmtInt, fmtStamp } from "../dashboard/format";
+import { fmtActor, fmtInt, fmtStamp } from "../dashboard/format";
 import { hrefFor, skuHref, storeForQuestion } from "../shell/router";
 import { useLoad } from "../shell/useLoad";
 import { DataTable, PageHeader, Pill, Segmented, Stat, titleCase, type Tone } from "./ui";
@@ -45,9 +45,9 @@ export function DecisionsPage({ store, session }: { store: string; session?: Ses
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Stat label="Pending approval" value={proposals.data ? fmtInt(count("pending")) : "…"} tone="amber" sub="Waiting for a second person" />
-        <Stat label="Approved" value={proposals.data ? fmtInt(count("approved")) : "…"} tone="green" sub="Nothing is sent to a supplier" />
-        <Stat label="Rejected" value={proposals.data ? fmtInt(count("rejected")) : "…"} tone="red" sub="With a recorded reason" />
+        <Stat label="Pending approval" value={proposals.data ? fmtInt(count("pending")) : proposals.error ? "–" : "…"} tone="amber" sub="Waiting for a second person" />
+        <Stat label="Approved" value={proposals.data ? fmtInt(count("approved")) : proposals.error ? "–" : "…"} tone="green" sub="Nothing is sent to a supplier" />
+        <Stat label="Rejected" value={proposals.data ? fmtInt(count("rejected")) : proposals.error ? "–" : "…"} tone="red" sub="With a recorded reason" />
         <div className="flex min-w-0 items-center gap-3 rounded-[20px] bg-card px-4 py-3.5 shadow-[var(--shadow-card)]">
           <span
             className={`grid size-11 shrink-0 place-items-center rounded-full ${a?.ok === false ? "bg-red-soft text-red" : "bg-green-soft text-green"}`}
@@ -119,8 +119,8 @@ export function DecisionsPage({ store, session }: { store: string; session?: Ses
                     ),
                   sort: (p) => p.final_qty ?? 0,
                 },
-                { key: "who", label: "Proposed by", render: (p) => <span className="text-text-2">{p.proposed_by ?? "–"}</span> },
-                { key: "approver", label: "Decided by", render: (p) => <span className="text-text-2">{p.decided_by ?? "–"}</span> },
+                { key: "who", label: "Proposed by", render: (p) => <span className="text-text-2">{p.proposed_by ? fmtActor(p.proposed_by) : "–"}</span> },
+                { key: "approver", label: "Decided by", render: (p) => <span className="text-text-2">{p.decided_by ? fmtActor(p.decided_by) : "–"}</span> },
                 { key: "when", label: "Created", render: (p) => <span className="text-text-2">{fmtStamp(new Date(p.created_at * 1000))}</span>, sort: (p) => p.created_at },
                 { key: "status", label: "Status", render: (p) => <Pill tone={statusTone(p.status)}>{titleCase(p.status)}</Pill>, sort: (p) => p.status },
                 { key: "order", label: "Order management", render: (p) => <OrderActions proposal={p} session={session} reload={reload} /> },
@@ -177,6 +177,7 @@ export function DecisionsPage({ store, session }: { store: string; session?: Ses
                       align: typeof fva.data!.fva[0][key] === "number" ? ("r" as const) : ("l" as const),
                       render: (r: Record<string, unknown>) => {
                         const v = r[key];
+                        if (key === "planner") return fmtActor(String(v ?? "–"));
                         return typeof v === "number" ? (Number.isInteger(v) ? fmtInt(v) : v.toFixed(1)) : String(v ?? "–");
                       },
                     }))}

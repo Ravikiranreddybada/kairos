@@ -15,15 +15,15 @@ eval runs, reviews, human answers or phase gates block a task; do not write or r
 | Part | Where | Notes |
 |---|---|---|
 | Web UI | Vercel project `kairos-web`, https://kairos-web-mu.vercel.app | Only proxies `/v1/*` to the API (`web/api/proxy.ts`). Holds no LLM key. Redeploy: `cd web && vercel deploy --prod` |
-| API + LLM | Render service `kairos-api` (`srv-dbbhc0s9v7es73f8lhjg`), https://kairos-api-s6nz.onrender.com | Builds branch `main` (production). Provider, `KAIROS_GEMINI_API_KEY` and `KAIROS_GEMINI_STRONG_MODEL=gemini-2.5-flash` are Render env vars (set 2026-12-15 because `gemini-3.8-flash` timed out or returned 503 under load; the default in `config.py` is unchanged) (dashboard or `PUT /v1/services/<id>/env-vars/<KEY>`; the CLI cannot set them). Redeploy: `render deploys create srv-dbbhc0s9v7es73f8lhjg` |
+| API + LLM | Render service `kairos-api` (`srv-dbbhc0s9v7es73f8lhjg`), https://kairos-api-s6nz.onrender.com | Builds branch `production`. Provider, `KAIROS_GEMINI_API_KEY` and `KAIROS_GEMINI_STRONG_MODEL=gemini-2.5-flash` are Render env vars (set 2026-12-15 because `gemini-3.8-flash` timed out or returned 503 under load; the default in `config.py` is unchanged) (dashboard or `PUT /v1/services/<id>/env-vars/<KEY>`; the CLI cannot set them). Redeploy: `render deploys create srv-dbbhc0s9v7es73f8lhjg` |
 | Database | Neon project `still-mouse-69886584`, db `neondb` (Postgres 18) | Wired 2026-12-15: Render has `KAIROS_PG_DSN` (pooled host), `KAIROS_LEDGER_BACKEND=postgres`, `KAIROS_MEMORY_BACKEND=postgres`. Ledger, orders, settings and chat memory persist; the warehouse and trained champion stay DuckDB in the image. The container does not migrate on start: after a new migration run `alembic upgrade head` from your machine with `KAIROS_PG_DSN` set to the direct (non-`-pooler`) host in `postgresql+psycopg://` form. The DSN lives only in Render, never in the repo. |
 
-**Branches.** `main` is production: Render builds it and Vercel is deployed from it, so the live URLs always show
-`main`. Day-to-day work happens on `next-level`. To release: commit on `next-level`, push it, fast-forward `main`
-(`git push origin next-level:main`), then redeploy Render and Vercel from `main`. Never commit to `main` directly or
-force-push it. Dependabot branches are ignored.
+**Branches.** There are two: `main` for day-to-day work and `production` for what is live. Render and Vercel both
+deploy `production`, so the live URLs always show it. To release: commit on `main`, push it, fast-forward
+`production` (`git push origin main:production`), then redeploy Render (Vercel builds `production` on push). Never
+commit to `production` directly or force-push either branch. Dependabot branches are ignored.
 
-**Before pushing to `main`** (each push triggers builds on both hosts):
+**Before pushing to `production`** (it is what both hosts deploy):
 1. Web change: `cd web && npm run build` must pass. Vercel project `kairos-web` has Root Directory `web`; keep it.
 2. Python or Docker change: run `ruff` and the touched tests; read the Dockerfile `demo` stage (Render builds it and
    trains a model during the build, so a settings error there fails the deploy).
@@ -49,7 +49,8 @@ make check            # ruff + mypy + pytest (no service tests) + eval gate; CI 
 .venv/bin/kairos reproduce <run_id> # retrain from the run's data snapshot
 .venv/bin/kairos --tenant acme train # act for another tenant
 make doctor restore-drill           # check settings; backup -> restore -> verify
-.venv/bin/kairos ledger-verify      # exits 1 on a broken audit chain
+.venv/bin/kairos ledger-verify      # exits 1 on a broken audit chain or a cut-off audit tail
+KAIROS_AUDIT_EXPORT_KEY=... .venv/bin/kairos audit-export --out <file>   # no default signing key
 ```
 
 `KAIROS_DATA_DIR` picks the state dir (default `var/`). Use a temp dir for experiments so you never clobber `var/`.
@@ -109,6 +110,7 @@ runs the existing suite and eval gate on push.
 - pandas 3 defaults to string dtype – compare with `pd.api.types`, not `dtype == object`.
 - `mcp` is 2.x: `from mcp.server.mcpserver import MCPServer` (FastMCP was renamed).
 - `trace()` context is not safe across SSE generator threads – `Copilot.stream` creates its trace id directly.
+- On a busy many-core host set `OMP_NUM_THREADS=4`; uncapped training can be hundreds of times slower.
 - LightGBM on macOS needs `libomp` (`brew install libomp`).
 - Changing GBM features makes the old champion's what-if/explain unavailable (skew guard) until `kairos train` promotes a new run.
 - Admin routes (`/v1/admin/*`) need a key from `KAIROS_ADMIN_API_KEYS` (dev: `dev-admin-key`). Approve/reject needs `KAIROS_APPROVER_API_KEYS` (dev: `dev-approver-key`).

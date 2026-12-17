@@ -70,6 +70,22 @@ def _previous_rows(wh: WarehouseProtocol, table: str) -> list[int]:
     return [int(n) for n in found.rows_loaded]
 
 
+def _partial_day_warning(wh: WarehouseProtocol, frame: pd.DataFrame) -> str:
+    """Not an error (a late file is legitimate), but a new latest date with few series moves the
+    data end date for all of them, so say so."""
+    if frame.empty or not wh.has_table("fact_sales"):
+        return ""
+    latest = _latest_loaded(wh, "fact_sales")
+    newest = frame["date"].max()
+    if latest is None or newest <= latest:
+        return ""
+    known = len(wh.query("SELECT DISTINCT store_id, sku_id FROM fact_sales"))
+    covered = len(frame.loc[frame["date"] == newest, ["store_id", "sku_id"]].drop_duplicates())
+    if covered * 2 >= known:
+        return ""
+    return f"warning: the new latest date {newest.date()} has sales for only {covered} of {known} series"
+
+
 def _latest_loaded(wh: WarehouseProtocol, table: str) -> pd.Timestamp | None:
     column = LOAD_RULES[table].freshness_column
     if not column or not wh.has_table(table):
@@ -182,6 +198,9 @@ def _ingest_file(
         rows_quarantined=len(rejected),
         finished_at=finished,
     )
+    warning = _partial_day_warning(wh, good) if table == "fact_sales" else ""
+    if warning:
+        log.warning("partial load", fields={"table": table, "source": ref.name, "detail": warning})
     try:
         wh.load_frames({table: good}, run=run, quarantine=quarantine, supersede=force)
     except DuplicateIngest:
@@ -196,6 +215,7 @@ def _ingest_file(
         rows_loaded=len(good),
         rows_quarantined=len(rejected),
         reasons=dict(sorted(reasons.items())),
+        detail=warning,
     )
 
 

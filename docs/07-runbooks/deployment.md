@@ -39,14 +39,14 @@ and `KAIROS_ALLOW_FAKE_LLM=true` lets it serve without an Anthropic key. The web
 | Part | Where | How to redeploy |
 |---|---|---|
 | Web UI | https://kairos-web-mu.vercel.app (Vercel project `kairos-web`) | `cd web && vercel deploy --prod` |
-| API | https://kairos-api-s6nz.onrender.com (Render service `kairos-api`, branch `main`) | `render deploys create srv-dbbhc0s9v7es73f8lhjg` |
+| API | https://kairos-api-s6nz.onrender.com (Render service `kairos-api`, branch `production`) | `render deploys create srv-dbbhc0s9v7es73f8lhjg` |
 
 The Render CLI cannot set env vars; change them in the dashboard or with
 `PUT https://api.render.com/v1/services/<id>/env-vars/<KEY>`. Env changes take effect on the next deploy.
 The demo keys are not in the repo; the owner keeps them outside it.
 The Render service overrides the strong model with `gemini-2.5-flash` (`gemini-3.8-flash` was overloaded on 2026-12-15).
 The LLM provider and its key belong on the Render service, not on Vercel (the proxy makes no model calls).
-`main` is the production branch for Render and Vercel. Work on `next-level`, then `git push origin next-level:main` (fast-forward only) and redeploy both.
+`production` is the deployed branch for Render and Vercel. Work on `main`, then `git push origin main:production` (fast-forward only). Vercel builds on that push; redeploy Render with the command above.
 Neon project `still-mouse-69886584` is wired (2026-12-15): `KAIROS_PG_DSN`, `KAIROS_LEDGER_BACKEND=postgres` and `KAIROS_MEMORY_BACKEND=postgres` are Render env vars. Migrations are applied by hand with the direct host; the container does not run alembic.
 
 ## Release flow

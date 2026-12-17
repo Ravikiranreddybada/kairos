@@ -25,6 +25,8 @@ CREATE ROLE kairos_app LOGIN PASSWORD :'app_password';
 GRANT USAGE ON SCHEMA public TO kairos_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO kairos_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO kairos_app;
+-- The audit chain is append-only for the application role (run after the migrations create the table).
+REVOKE UPDATE, DELETE, TRUNCATE ON audit FROM kairos_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO kairos_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO kairos_app;
 

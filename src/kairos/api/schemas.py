@@ -5,10 +5,14 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-class ChatRequest(BaseModel):
+class _Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ChatRequest(_Request):
     message: str = Field(..., min_length=1, max_length=2000)
     session_id: str = Field("default", pattern=r"^[A-Za-z0-9_\-]{1,64}$")
 
@@ -27,14 +31,14 @@ class ChatResponse(BaseModel):
     data_version: str
 
 
-class PolicyRequest(BaseModel):
+class PolicyRequest(_Request):
     store_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     sku_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     service_level: float | None = Field(None, ge=0.5, lt=1.0)
     lead_time_override_days: float | None = Field(None, gt=0, le=60)
 
 
-class WhatIfRequest(BaseModel):
+class WhatIfRequest(_Request):
     store_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     sku_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     start_date: date | None = None
@@ -47,7 +51,7 @@ class TrainResponse(BaseModel):
     job_id: str | None = None
 
 
-class StressRequest(BaseModel):
+class StressRequest(_Request):
     store_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     sku_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     service_level: float | None = Field(None, ge=0.5, lt=1.0)
@@ -55,33 +59,41 @@ class StressRequest(BaseModel):
     demand_shock_pct: float = Field(0, ge=-90, le=300)
 
 
-class ProposalRequest(BaseModel):
+class ProposalRequest(_Request):
     store_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     sku_id: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,15}$")
     service_level: float | None = Field(None, ge=0.5, lt=1.0)
 
 
-class DecideRequest(BaseModel):
+class DecideRequest(_Request):
     qty: float | None = Field(None, ge=0, le=1_000_000, description="Override quantity (needs a reason)")
     reason: str | None = Field(None, max_length=500)
 
 
-class OutcomeRequest(BaseModel):
+class OutcomeRequest(_Request):
     actual_demand: float = Field(..., ge=0, le=10_000_000,
                                  description="Realised demand over the decision's lead time + review period")
 
 
-class TenantCreateRequest(BaseModel):
+class TenantCreateRequest(_Request):
     tenant_id: str = Field(..., pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
     region: str | None = Field(None, pattern=r"^[a-z0-9-]+$")
 
 
-class ConnectorCreateRequest(BaseModel):
+class ConnectorCreateRequest(_Request):
     name: str = Field(..., min_length=1, max_length=100)
     kind: str = Field(..., pattern=r"^(csv|s3)$")
     location: str = Field(..., min_length=1, max_length=1000)
     secret_ref: str | None = Field(None, pattern=r"^[A-Za-z0-9_./:-]+$")
 
+    @model_validator(mode="after")
+    def _location_in_bounds(self) -> ConnectorCreateRequest:
+        if self.kind == "s3" and not self.location.startswith("s3://"):
+            raise ValueError("an s3 location starts with s3://")
+        if self.kind == "csv" and (self.location.startswith(("/", "~")) or ".." in self.location.split("/")):
+            raise ValueError("a csv location is a relative path without '..'")
+        return self
 
-class DryRunRequest(BaseModel):
+
+class DryRunRequest(_Request):
     tenant_id: str | None = Field(None, pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")

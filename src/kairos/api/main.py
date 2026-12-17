@@ -58,7 +58,7 @@ from kairos.api.security import (
 )
 from kairos.bootstrap import System, build
 from kairos.config import Settings, get_settings
-from kairos.decisions.ledger import LedgerError
+from kairos.decisions.ledger import LedgerError, UnknownProposal
 from kairos.forecasting.service import NotFound, NotReady
 from kairos.inventory.settings import PlanningSettings
 from kairos.observability import (
@@ -157,7 +157,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         pools.shutdown()
 
 
+_PUBLIC_SCHEMA = get_settings().env != "prod"
+
 app = FastAPI(
+    docs_url="/docs" if _PUBLIC_SCHEMA else None,
+    redoc_url="/redoc" if _PUBLIC_SCHEMA else None,
+    openapi_url="/openapi.json" if _PUBLIC_SCHEMA else None,
     title="Kairos",
     version=__version__,
     lifespan=lifespan,
@@ -234,6 +239,11 @@ async def _not_ready(_: Request, exc: NotReady) -> JSONResponse:
 @app.exception_handler(NotFound)
 async def _not_found(_: Request, exc: NotFound) -> JSONResponse:
     return problem(404, "Not found", str(exc).strip("'\""))
+
+
+@app.exception_handler(UnknownProposal)
+async def _unknown_proposal(_: Request, exc: UnknownProposal) -> JSONResponse:
+    return problem(404, "Not found", str(exc))
 
 
 @app.exception_handler(LedgerError)

@@ -43,6 +43,27 @@ class LedgerError(ValueError):
     """Invalid state transition (unknown id, already decided, self-approval...)."""
 
 
+class UnknownProposal(LedgerError):
+    """No proposal with that id."""
+
+
+def _missing_events(proposals: list[Any], events: list[Any]) -> list[str]:
+    """Proposal state with no matching audit entry: catches rows cut from the end of the chain,
+    which the hashes alone cannot see."""
+    seen = {(e["proposal_id"], e["action"]) for e in events}
+    missing = []
+    for p in proposals:
+        expected = {
+            "proposed": True,
+            str(p["status"]): p["status"] != "pending",
+            "outcome": p["actual_demand"] is not None,
+            "ordered": p["ordered_at"] is not None,
+            "received": p["received_at"] is not None,
+        }
+        missing += [f"{p['id']}:{a}" for a, due in expected.items() if due and (p["id"], a) not in seen]
+    return missing
+
+
 def _canon(obj: Any) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str)
 
@@ -103,6 +124,7 @@ class DecisionLedger:
 
     def verify_chain(self) -> dict[str, Any]:
         with self._lock:
+            proposals = self._con.execute("SELECT * FROM proposals").fetchall()
             rows = self._con.execute("SELECT * FROM audit ORDER BY seq").fetchall()
         prev = GENESIS
         for r in rows:
@@ -116,6 +138,9 @@ class DecisionLedger:
             if r["prev_hash"] != prev or r["hash"] != expect:
                 return {"ok": False, "entries": len(rows), "broken_at_seq": r["seq"]}
             prev = r["hash"]
+        if missing := _missing_events(proposals, rows):
+            return {"ok": False, "entries": len(rows), "broken_at_seq": (rows[-1]["seq"] if rows else 0) + 1,
+                    "missing_events": missing[:20]}
         return {"ok": True, "entries": len(rows), "head": prev}
 
     def audit_log(self, proposal_id: str) -> list[dict[str, Any]]:
@@ -193,7 +218,7 @@ class DecisionLedger:
     def _row(self, proposal_id: str) -> sqlite3.Row:
         r = self._con.execute("SELECT * FROM proposals WHERE id=?", (proposal_id,)).fetchone()
         if r is None:
-            raise LedgerError(f"unknown proposal {proposal_id}")
+            raise UnknownProposal(f"unknown proposal {proposal_id}")
         return r
 
     @staticmethod
@@ -271,7 +296,7 @@ def _hindsight(p: dict[str, Any], snapshot: dict[str, Any] | None) -> dict[str, 
                 "model_error": None, "planner_error": None}
     original = PolicyInput(**snapshot)
     realised_daily = float(p["actual_demand"]) / window
-    ideal = decide(replace(original, daily_mean=realised_daily)).order_qty
+    ideal = decide(replace(original, daily_mean=realised_daily), order_placed=True).order_qty
     return {"outcome_window_days": window, "hindsight_ideal_qty": round(ideal, 1),
             "model_error": round(abs(float(p["recommended_qty"]) - ideal), 1),
             "planner_error": round(abs(float(p["final_qty"]) - ideal), 1)}

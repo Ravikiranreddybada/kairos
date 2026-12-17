@@ -100,7 +100,7 @@ export function TopBar({ page, store, stores, onStore, model, alerting, theme, o
             {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
           </button>
 
-          <Popover label="Model and data settings" buttonClassName={`${roundBtn} hidden sm:grid`} button={<Gear size={22} />}>
+          <Popover label="Model and data settings" buttonClassName={roundBtn} panelClassName="max-sm:fixed max-sm:inset-x-3 max-sm:top-[84px]" button={<Gear size={22} />}>
             {() => <ModelFacts model={model} />}
           </Popover>
 
@@ -195,6 +195,7 @@ function ModelFacts({ model }: { model?: ChampionModel }) {
           <dd className="tnum font-medium text-text">{v}</dd>
         </div>
       ))}
+      <a href={hrefFor("forecasts", { focus: "drift" })} className="mt-1 block py-1 font-medium text-blue-deep">Model health</a>
     </dl>
   );
 }

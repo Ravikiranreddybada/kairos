@@ -19,15 +19,35 @@ const VIEWS: { value: View; label: string }[] = [
 
 const riskTone = (p: number): Tone => (p >= 0.5 ? "red" : p >= 0.2 ? "amber" : "green");
 
+function useStored<T extends string>(key: string, initial: T) {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      return (sessionStorage.getItem(key) as T | null) ?? initial;
+    } catch {
+      return initial;
+    }
+  });
+  const set = (next: T) => {
+    setValue(next);
+    try {
+      sessionStorage.setItem(key, next);
+    } catch {
+      // storage blocked: the choice lasts until the page is left
+    }
+  };
+  return [value, set] as const;
+}
+
 export function InventoryPage({ store, view, onView, categories }: { store: string; view: View; categories: string[]; onView: (v: View) => void }) {
   const fmtMoney = useMoney();
-  const [level, setLevel] = useState<Level>("class");
+  // Filters survive Back from a SKU page.
+  const [level, setLevel] = useStored<Level>(`kairos.level.${store}`, "class");
   const sl = level === "class" ? undefined : Number(level);
-  const [category, setCategory] = useState<string>();
+  const [category, setCategory] = useStored<string>(`kairos.category.${store}`, "");
   const [cursor, setCursor] = useState({ view, offset: 0 });
   const offset = cursor.view === view ? cursor.offset : 0;
   const worklist = useLoad(
-    (signal) => fetchWorklist(store, signal, sl, { offset, view, category }),
+    (signal) => fetchWorklist(store, signal, sl, { offset, view, category: category || undefined }),
     [store, sl, offset, view, category],
   );
   const w = worklist.data;
@@ -71,8 +91,6 @@ export function InventoryPage({ store, view, onView, categories }: { store: stri
         <Stat
           label="Mean days of cover"
           value={w?.mean_days_of_cover?.toFixed(1) ?? (worklist.loading ? "…" : "–")}
-          href={hrefFor("inventory", { view: "healthy" })}
-          active={view === "healthy"}
           sub="SKUs with forecast demand"
         />
       </div>
@@ -85,8 +103,8 @@ export function InventoryPage({ store, view, onView, categories }: { store: stri
               Category
               <select
                 className="min-w-0 rounded-xl border border-line-2 bg-card px-3 py-2 text-text"
-                value={category ?? ""}
-                onChange={(event) => { setCategory(event.target.value || undefined); setCursor({ view, offset: 0 }); }}
+                value={category}
+                onChange={(event) => { setCategory(event.target.value); setCursor({ view, offset: 0 }); }}
               >
                 <option value="">Every category</option>
                 {categories.map((name) => <option key={name} value={name}>{titleCase(name)}</option>)}

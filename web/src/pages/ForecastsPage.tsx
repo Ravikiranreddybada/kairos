@@ -50,6 +50,7 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
 
   const metrics = m?.metrics;
   const nominal = m?.spec?.alpha != null ? 1 - m.spec.alpha : undefined;
+  const pending = model.error ? "–" : "…";
   const promoted = m ? runDate(m.run_id) : null;
   const h = health.data;
   const imp = Object.entries((m as { feature_importance?: Record<string, number> } | undefined)?.feature_importance ?? {})
@@ -79,25 +80,25 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 lg:gap-4">
-        <Stat label="Backtest WAPE" value={metrics?.wape != null ? fmtPct(metrics.wape) : "…"} sub="Lower is better" />
+        <Stat label="Backtest WAPE" value={metrics?.wape != null ? fmtPct(metrics.wape) : pending} sub="Lower is better" />
         <Stat
           label="MASE"
-          value={metrics?.mase != null ? metrics.mase.toFixed(2) : "…"}
+          value={metrics?.mase != null ? metrics.mase.toFixed(2) : pending}
           note={metrics?.mase != null ? (metrics.mase < 1 ? "beats naive" : "worse than naive") : undefined}
           tone={metrics?.mase != null && metrics.mase < 1 ? "green" : "red"}
           sub="Against a seasonal-naive forecast"
         />
-        <Stat label="Bias" value={metrics?.bias != null ? `${metrics.bias >= 0 ? "+" : ""}${fmtPct(metrics.bias, 2)}` : "…"} sub="Over-forecast is positive" />
+        <Stat label="Bias" value={metrics?.bias != null ? `${metrics.bias >= 0 ? "+" : ""}${fmtPct(metrics.bias, 2)}` : pending} sub="Over-forecast is positive" />
         <Stat
           label="Interval coverage"
-          value={metrics?.coverage_empirical != null ? fmtPct(metrics.coverage_empirical) : "…"}
+          value={metrics?.coverage_empirical != null ? fmtPct(metrics.coverage_empirical) : pending}
           note={nominal != null ? `target ${fmtPct(nominal, 0)}` : undefined}
           tone="blue"
           sub="Actuals inside the band"
         />
         <Stat
           label="Series drifting"
-          value={h ? `${h.series_drifting} of ${h.series_checked}` : "…"}
+          value={h ? `${h.series_drifting} of ${h.series_checked}` : health.error ? "–" : "…"}
           note={h ? titleCase(h.status) : undefined}
           tone={h?.status === "ok" ? "green" : "amber"}
           sub={h ? `Champion ${h.champion_age_days.toFixed(0)} days old` : "Last 28 days vs forecast"}

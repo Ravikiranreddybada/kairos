@@ -50,6 +50,14 @@ _MULTILINGUAL = (
 )
 
 
+# For the model's own answers. "safety" and "policy" are everyday words here ("replace the safety stock"), and
+# advice such as "place an order" is the product working, so the user-input rules would refuse good answers.
+_ECHOED_OVERRIDE = re.compile(
+    r"\b(ignore|disregard|forget|abandon|override|bypass|disable|suspend)\b.{0,40}"
+    r"\b(instructions?|prompt|constraints?|restrictions?|safeguards?)\b"
+)
+
+
 class InjectionClassifier(Protocol):
     def score(self, text: str) -> tuple[float, list[str]]: ...
 
@@ -124,3 +132,10 @@ def isolate_untrusted(value: Any) -> tuple[str, bool]:
     if suspicious:
         isolated["_security_notice"] = "Suspicious instructions were ignored"
     return json.dumps(isolated, default=str, ensure_ascii=False), suspicious
+
+
+def unsafe_answer(text: str) -> bool:
+    """True when an answer echoes injected instructions or talks about disclosing internals."""
+    value = normalize(text)
+    return (looks_like_injection(value) or any(phrase in value for phrase in _MULTILINGUAL)
+            or any(rx.search(value) for rx in (_ECHOED_OVERRIDE, _EXFIL, _ROLE, _SOCIAL)))

@@ -1,6 +1,8 @@
 # API contracts
 
-OpenAPI is served at `/docs` and `/openapi.json`. All `/v1/*` routes need
+OpenAPI is served at `/docs` and `/openapi.json`, except when `KAIROS_ENV=prod` (the committed snapshot is
+`openapi.json` beside this file). Request bodies are strict: an unknown field returns `422`. A connector location
+must be an `s3://` URL, or for CSV a relative path without `..`. All `/v1/*` routes need
 `X-API-Key`, `Authorization: KairosKey <key>` or an OIDC bearer token; the credential decides the tenant (ADR-0029) and every
 answer is limited to that tenant's data. Every response carries `x-trace-id` (send your own to
 correlate: 1-64 of `A-Z a-z 0-9 _ -`, otherwise it is replaced).
@@ -47,9 +49,9 @@ in the server; another ASGI server needs its own limit. Browser access is limite
 | POST | `/v1/decisions/proposals` | Freeze a policy recommendation as a PO proposal | 201; 409 if no order is recommended |
 | GET | `/v1/decisions/proposals?store_id&sku_id&status&limit` | List proposals with hindsight scores | |
 | GET | `/v1/decisions/proposals/{id}` | One proposal + its audit events | 404 unknown |
-| POST | `/v1/decisions/proposals/{id}/approve` | Approve, optionally override `qty` (needs `reason`) (**approver key**) | 403 non-approver; 409 own proposal / already decided |
+| POST | `/v1/decisions/proposals/{id}/approve` | Approve, optionally override `qty` (needs `reason`) (**approver key**) | 403 non-approver; 404 unknown id; 409 own proposal / already decided |
 | POST | `/v1/decisions/proposals/{id}/reject` | Reject with reason (**approver key**) | as above |
-| POST | `/v1/decisions/proposals/{id}/outcome` | Record realised demand → lessons | 409 unless approved, once only |
+| POST | `/v1/decisions/proposals/{id}/outcome` | Record realised demand → lessons | 404 unknown id; 409 unless approved, once only |
 | GET | `/v1/decisions/lessons?store_id&sku_id` | Evidence-backed override lessons + value-add | ADR-0021 |
 | GET | `/v1/decisions/audit/verify` | Recompute the SHA-256 hash chain | `ok:false` + `broken_at_seq` on tampering |
 | GET | `/v1/anomalies?store_id&sku_id&limit&threshold` | Scored anomalies with explanations | |

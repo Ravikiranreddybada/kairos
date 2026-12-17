@@ -18,7 +18,7 @@ import {
   fetchCostComparison,
 } from "../api";
 import { Card, Empty, RowsSkeleton } from "../dashboard/Card";
-import { fmtDay, fmtInt, fmtPct, fmtStamp, isoDay } from "../dashboard/format";
+import { fmtActor, fmtDate, fmtDay, fmtInt, fmtPct, fmtStamp, isoDay } from "../dashboard/format";
 import { hrefFor, skuForQuestion, skuHref, storeForQuestion } from "../shell/router";
 import { useLoad } from "../shell/useLoad";
 import { ChartLegend, DriverBars, HistoryForecastChart, TradeoffChart } from "./charts";
@@ -143,30 +143,30 @@ export function SkuPage({ store, sku, canPlan, onPolicySaved }: { store: string;
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6 lg:gap-4">
         <Stat
           label="Stockout risk"
-          value={d ? fmtPct(d.stockout_probability, 0) : "…"}
+          value={d ? fmtPct(d.stockout_probability, 0) : policy.error ? "–" : "…"}
           tone={d ? riskTone(d.stockout_probability) : "quiet"}
           note={d ? (d.stockout_probability >= 0.5 ? "high" : d.stockout_probability >= 0.2 ? "elevated" : "low") : undefined}
           sub="Within the lead time"
         />
         <Stat
           label="Inventory position"
-          value={d ? fmtInt(d.inventory_position) : "…"}
+          value={d ? fmtInt(d.inventory_position) : policy.error ? "–" : "…"}
           note={d ? `ROP ${fmtInt(d.reorder_point)}` : undefined}
           tone={d && d.inventory_position < d.reorder_point ? "red" : "green"}
           sub="Usable on hand + on order"
         />
-        <Stat label="Safety stock" value={d ? fmtInt(d.safety_stock) : "…"} sub={d ? `At ${fmtPct(d.service_level, 1)} service` : "units"} />
-        <Stat label="Days of cover" value={d ? (d.days_of_cover?.toFixed(1) ?? "–") : "…"} tone={d?.days_of_cover != null && d.days_of_cover < 7 ? "red" : "quiet"} sub="At forecast demand" />
+        <Stat label="Safety stock" value={d ? fmtInt(d.safety_stock) : policy.error ? "–" : "…"} sub={d ? `At ${fmtPct(d.service_level, 1)} service` : "units"} />
+        <Stat label="Days of cover" value={d ? (d.days_of_cover?.toFixed(1) ?? "–") : policy.error ? "–" : "…"} tone={d?.days_of_cover != null && d.days_of_cover < 7 ? "red" : "quiet"} sub="At forecast demand" />
         <Stat
           label="Suggested order"
-          value={d ? fmtInt(d.order_qty) : "…"}
+          value={d ? fmtInt(d.order_qty) : policy.error ? "–" : "…"}
           note={orderValue != null && d?.should_order ? fmtMoney(orderValue) : undefined}
           tone="violet"
           sub={d ? `EOQ ${fmtInt(d.eoq)} units` : "units"}
         />
         <Stat
           label="Next 28 days"
-          value={fc ? fmtInt(fc.total_units) : "…"}
+          value={fc ? fmtInt(fc.total_units) : forecast.error ? "–" : "…"}
           sub="units forecast"
         />
       </div>
@@ -324,7 +324,7 @@ export function SkuPage({ store, sku, canPlan, onPolicySaved }: { store: string;
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13.5px] font-medium text-text">
-                        {fmtDay(isoDay(a.date))}: {fmtInt(a.units_sold)} sold vs {a.baseline.toFixed(1)} expected
+                        {fmtDate(isoDay(a.date))}: {fmtInt(a.units_sold)} sold vs {a.baseline.toFixed(1)} expected
                       </span>
                       <span className="block truncate text-[12px] text-text-2">{a.explained_by ? `Explained by ${a.explained_by}` : "No known cause"}</span>
                     </span>
@@ -360,7 +360,7 @@ export function SkuPage({ store, sku, canPlan, onPolicySaved }: { store: string;
                       </span>
                       <span className="block truncate text-[12px] text-text-2">
                         {p.id} · {fmtStamp(new Date(p.created_at * 1000))}
-                        {p.proposed_by ? ` · by ${p.proposed_by}` : ""}
+                        {p.proposed_by ? ` · by ${fmtActor(p.proposed_by)}` : ""}
                       </span>
                     </span>
                     <Pill tone={statusTone(p.status)}>{titleCase(p.status)}</Pill>
@@ -455,7 +455,7 @@ function StressCard({ store, sku, policyVersion }: { store: string; sku: string;
   const r = stress.data;
   type Side = NonNullable<typeof r>["disrupted"];
   const rows: [string, (x: Side) => number, (v: number) => string, boolean][] = [
-    ["Stockout probability", (x) => x.prob_stockout_in_horizon, (v) => fmtPct(v, 0), true],
+    ["Stockout probability, 28 days", (x) => x.prob_stockout_in_horizon, (v) => fmtPct(v, 0), true],
     ["Expected stockout days", (x) => x.expected_stockout_days, (v) => v.toFixed(1), true],
     ["Fill rate", (x) => x.fill_rate, (v) => fmtPct(v, 1), false],
     ["Expected lost units", (x) => x.expected_lost_units, fmtInt, true],

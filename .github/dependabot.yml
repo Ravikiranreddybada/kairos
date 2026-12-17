@@ -13,3 +13,7 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
+    groups:
+      # react and react-dom must move together or `npm install` fails on peer versions
+      react:
+        patterns: [react, react-dom, "@types/react", "@types/react-dom"]

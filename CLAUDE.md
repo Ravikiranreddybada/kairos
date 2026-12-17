@@ -21,7 +21,8 @@ eval runs, reviews, human answers or phase gates block a task; do not write or r
 **Branches.** There are two: `main` for day-to-day work and `production` for what is live. Render and Vercel both
 deploy `production`, so the live URLs always show it. To release: commit on `main`, push it, fast-forward
 `production` (`git push origin main:production`), then redeploy Render (Vercel builds `production` on push). Never
-commit to `production` directly or force-push either branch. Dependabot branches are ignored.
+commit to `production` directly or force-push either branch. Dependabot branches are ignored: `web/vercel.json` turns off Vercel builds for `dependabot/**`, and
+`.github/dependabot.yml` groups the React packages so they update together.
 
 **Before pushing to `production`** (it is what both hosts deploy):
 1. Web change: `cd web && npm run build` must pass. Vercel project `kairos-web` has Root Directory `web`; keep it.

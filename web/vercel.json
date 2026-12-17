@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "git": { "deploymentEnabled": { "dependabot/**": false } },
   "rewrites": [
-    { "source": "/neon-auth/:path*", "destination": "https://ep-winter-haze-ber53nvu.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth/:path*" },
+    { "source": "/neon-auth/:path*", "destination": "/api/auth?p=:path*" },
     { "source": "/v1/:path*", "destination": "/api/proxy?p=:path*" }
   ]
 }

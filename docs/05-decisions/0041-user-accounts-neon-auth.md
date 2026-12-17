@@ -8,7 +8,8 @@ password. The database is already on Neon.
 
 ## Decision
 Use Neon Auth (managed Better Auth, on the Neon production branch). The web app calls it on its own origin
-(`/neon-auth/*`, rewritten by Vercel and Vite) so the session cookie is first-party. It sends the 15-minute EdDSA
+(`/neon-auth/*`: the function `web/api/auth.ts` on Vercel, the dev proxy in Vite) so the session cookie is
+first-party. A plain Vercel rewrite is not enough: it adds `X-Forwarded-Host`, which Neon rejects. It sends the 15-minute EdDSA
 token as `Authorization: Bearer`; the API verifies it with the existing OIDC settings, and the Vercel proxy forwards
 it instead of adding the guest key.
 

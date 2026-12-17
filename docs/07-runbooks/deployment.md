@@ -139,7 +139,7 @@ On the API set `KAIROS_OIDC_ISSUER` and `KAIROS_OIDC_AUDIENCE` to the Neon Auth 
 `KAIROS_OIDC_JWKS_URL` to `<auth url>/.well-known/jwks.json`, and `KAIROS_OIDC_ADMIN_EMAILS` to a JSON list of the
 emails that get write access, for example `["you@example.com"]` (they must sign in with Google, or be otherwise
 verified). Trust the web origin with `neon neon-auth domain add https://<web host>`. The auth URL is written in
-`web/vercel.json` and `web/vite.config.ts`; change both if the Neon branch changes.
+`web/api/auth.ts` (override: Vercel env `KAIROS_NEON_AUTH_URL`) and `web/vite.config.ts`; change both if the Neon branch changes.
 
 Build the refreshable synthetic image with `make docker-demo`. It passes the latest completed UTC
 day as the Docker build argument, so the seed layer refreshes as the date changes. The deployment

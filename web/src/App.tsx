@@ -12,7 +12,7 @@ import { InventoryPage, type View } from "./pages/InventoryPage";
 import { SkuPage } from "./pages/SkuPage";
 import { SignIn } from "./shell/SignIn";
 import { Shell } from "./shell/Shell";
-import { go, hrefFor, skuHref, useHashRoute } from "./shell/router";
+import { go, hrefFor, parse, skuHref, useHashRoute } from "./shell/router";
 import { useLoad } from "./shell/useLoad";
 
 const DEFAULT_STORE = "S01";
@@ -35,14 +35,20 @@ const TITLES: Record<string, string> = {
   "sign-in": "Sign in",
   upload: "Upload data",
   landing: "Inventory planning",
+  "not-found": "Page not found",
 };
 
-// Accounts without write access have nothing to do on the decisions page.
-const afterSignIn = (user: Session) => hrefFor(user.scopes.length > 1 ? "decisions" : "overview");
+function afterSignIn(user: Session) {
+  const next = parse(window.location.hash).params.get("next");
+  if (next?.startsWith("#/") && parse(next).page === "sku") return next;
+  return hrefFor(user.scopes.some((scope) => ["plan", "approve", "admin"].includes(scope)) ? "decisions" : "overview");
+}
 
 export function App() {
   const route = useHashRoute();
   const [session, setSession] = useState<Session>();
+  const [authError, setAuthError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
   const [preferredStore, setStore] = useState(initialStore);
   const landing = route.page === "landing";
   // Restore an account session after a reload, and finish the return trip from Google.
@@ -54,7 +60,9 @@ export function App() {
         setSession(user);
         if (window.location.hash.startsWith("#/sign-in")) go(afterSignIn(user));
       })
-      .catch(() => undefined); // signed out, or the account service is unreachable: stay a guest
+      .catch(() => {
+        if (window.location.hash.startsWith("#/sign-in")) setAuthError("Could not restore your account session. Try signing in again.");
+      });
   }, [landing]);
   const model = useLoad((s) => fetchChampion(s), [session, landing], !landing);
   const catalog = useLoad(fetchCatalog, [session, landing], !landing);
@@ -93,15 +101,36 @@ export function App() {
     if (route.page === "sku" && route.sku) go(skuHref(s, route.sku));
   };
 
+  async function leaveAccount() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setAuthError("");
+    try {
+      await signOut();
+      setSession(undefined);
+      go(hrefFor("sign-in"));
+    } catch {
+      setAuthError("Could not sign out. Check your connection and try again.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   if (landing) return <LandingPage />;
 
   let page;
   switch (route.page) {
+    case "not-found":
+      page = <section className="mx-auto my-12 max-w-lg rounded-2xl bg-card p-6">
+        <h1 className="text-2xl font-semibold">Page not found</h1>
+        <a className="mt-4 inline-block text-blue-deep underline" href={hrefFor("overview")}>Go to Overview</a>
+      </section>;
+      break;
     case "upload":
       page = session?.scopes.includes("admin") ? <UploadPage onDataChanged={refreshWorkspace} /> : <SignIn onSignIn={(user) => { setSession(user); if (!user.scopes.includes("admin")) go(afterSignIn(user)); }} />;
       break;
     case "sign-in":
-      page = <SignIn onSignIn={(user) => { setSession(user); go(afterSignIn(user)); }} />;
+      page = <SignIn onSignIn={(user) => { setAuthError(""); setSession(user); go(afterSignIn(user)); }} />;
       break;
     case "copilot":
       page = <CopilotPage stores={stores} store={store} defaultSku={worklist.data?.items[0]?.sku_id} privateSession={!!session} canPlan={session?.scopes.includes("plan") ?? false} initialQuestion={route.params.get("q") ?? undefined} />;
@@ -116,7 +145,7 @@ export function App() {
       page = <DecisionsPage store={store} session={session} />;
       break;
     case "sku":
-      page = <SkuPage onPolicySaved={worklist.reload} key={`${route.store}/${route.sku}`} store={route.store!} sku={route.sku!} canPlan={session?.scopes.includes("plan") ?? false} />;
+      page = <SkuPage onPolicySaved={worklist.reload} key={`${route.store}/${route.sku}`} store={route.store!} sku={route.sku!} signedIn={!!session} canPlan={session?.scopes.includes("plan") ?? false} />;
       break;
     default:
       page = <Dashboard store={store} model={model} worklist={worklist} />;
@@ -124,8 +153,9 @@ export function App() {
 
   return (
     <Currency.Provider value={model.data?.currency ?? "USD"}>
-      <Shell key={session ? JSON.stringify([session.tenant, session.subject, session.scopes]) : "guest"} page={route.page} store={store} stores={stores} onStore={onStore} model={model.data} alerting={alerting} session={session} onSignOut={() => { signOut(); setSession(undefined); go(hrefFor("sign-in")); }}>
-      {page}
+      <Shell key={session ? JSON.stringify([session.tenant, session.subject, session.scopes]) : "guest"} page={route.page} store={store} stores={stores} onStore={onStore} model={model.data} alerting={alerting} session={session} onSignOut={() => void leaveAccount()}>
+        {authError && <p role="alert" className="mb-3 text-sm text-red">{authError}</p>}
+        {page}
       </Shell>
     </Currency.Provider>
   );

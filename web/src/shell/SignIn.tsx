@@ -66,6 +66,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
 
   function submitAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const form = new FormData(event.currentTarget);
     const value = (name: string) => String(form.get(name) ?? "");
     void run(async () => {
@@ -89,6 +90,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
 
   function submitKey(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const form = new FormData(event.currentTarget);
     void run(async () => onSignIn(await signIn(String(form.get("credential")), form.get("kind") === "oidc")));
   }
@@ -96,6 +98,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
   return (
     <div className="mx-auto my-8 max-w-lg">
       <h1 className="mb-4 text-2xl font-semibold">{TEXT[mode].title}</h1>
+      <p className="mb-4 text-sm text-text-2">Public accounts have read access. Ask your workspace administrator for planner, approver or upload permissions.</p>
       <Card id="account" title="Your account">
         {(mode === "signin" || mode === "signup") && (
           <>

@@ -1,6 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  // The normal test workspace is signed out of Neon; account tests override this route.
+  await page.route("**/neon-auth/get-session", (route) => route.fulfill({ json: null }));
+});
+
 async function signIn(page: Page, key: string) {
   await page.getByRole("link", { name: "Sign in" }).click();
   await page.getByText("Use a workspace key or access token").click();

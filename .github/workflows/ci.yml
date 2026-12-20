@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main, production]
+  workflow_dispatch:
   schedule:
     - cron: "0 3 * * *"   # nightly: real-model eval
 
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   quality:
-    if: github.event_name != 'schedule'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5 # major version
@@ -36,7 +37,7 @@ jobs:
             [[ -z "$vulnerability" || "$vulnerability" == \#* ]] && continue
             ignore+=(--ignore-vuln "$vulnerability")
           done < security/pip-audit-allowlist.txt
-          uvx pip-audit --strict "${ignore[@]}" -r <(uv export --frozen --all-extras --no-hashes)
+          uvx pip-audit --strict --no-deps --disable-pip "${ignore[@]}" -r <(uv export --frozen --all-extras --no-hashes --no-emit-project)
       - name: Audit plan
         run: python scripts/taskctl.py audit
       - name: Reject mutable image tags
@@ -66,8 +67,12 @@ jobs:
         with: { name: eval-report, path: var/eval_report.json }
 
   web:
-    if: github.event_name != 'schedule'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     env:
       KAIROS_LLM_PROVIDER: fake
       OMP_NUM_THREADS: "4"
@@ -89,14 +94,15 @@ jobs:
       - working-directory: web
         run: |
           npm ci
-          npx playwright install --with-deps chromium
-          npm test
+          npm audit --audit-level=high
+          npx playwright install --with-deps ${{ matrix.browser }}
+          npm test -- --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v6
         if: failure()
-        with: { name: browser-results, path: web/test-results/ }
+        with: { name: browser-results-${{ matrix.browser }}, path: web/test-results/ }
 
   nightly-real-model-eval:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
       KAIROS_LLM_PROVIDER: anthropic
@@ -104,26 +110,19 @@ jobs:
       KAIROS_LLM_DAILY_BUDGET_USD: "5"
       KAIROS_DATA_DIR: var
     steps:
-      # Without the ANTHROPIC_API_KEY secret there is no real model to evaluate: skip, don't fail.
-      - name: Skip without an API key
+      - name: Require real-model credentials
         if: env.KAIROS_ANTHROPIC_API_KEY == ''
-        run: echo "::notice::ANTHROPIC_API_KEY is not set; real-model eval skipped."
-      - uses: actions/checkout@v5 # major version
-        if: env.KAIROS_ANTHROPIC_API_KEY != ''
-      - uses: actions/setup-python@v6 # major version
-        if: env.KAIROS_ANTHROPIC_API_KEY != ''
+        run: |
+          echo "::error::Set the ANTHROPIC_API_KEY Actions secret to run the real-model evaluation."
+          exit 1
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install uv==0.13.10
-        if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - run: uv lock --check
-        if: env.KAIROS_ANTHROPIC_API_KEY != ''
       - run: uv sync --frozen --extra llm
-        if: env.KAIROS_ANTHROPIC_API_KEY != ''
-      - run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
-        if: env.KAIROS_ANTHROPIC_API_KEY != ''
-      - run: kairos seed && kairos train && kairos eval --gate --require-real --out var/eval_report.json
-        if: env.KAIROS_ANTHROPIC_API_KEY != ''
-      - uses: actions/upload-artifact@v6 # major version
+      - run: .venv/bin/kairos seed && .venv/bin/kairos train && .venv/bin/kairos eval --gate --require-real --out var/eval_report.json
+      - uses: actions/upload-artifact@v6
         if: always() && env.KAIROS_ANTHROPIC_API_KEY != ''
         with: { name: nightly-eval, path: var/eval_report.json }
 

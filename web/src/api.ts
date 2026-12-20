@@ -56,9 +56,9 @@ export async function signInFromAccount(): Promise<Session | undefined> {
   return session;
 }
 
-export function signOut() {
+export async function signOut() {
+  if (usingAccount) await accountSignOut();
   authorization = undefined;
-  if (usingAccount) void accountSignOut().catch(() => undefined);
   usingAccount = false;
 }
 

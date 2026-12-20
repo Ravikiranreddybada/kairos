@@ -1,0 +1,91 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  // The normal test workspace is signed out of Neon; account tests override this route.
+  await page.route("**/neon-auth/get-session", (route) => route.fulfill({ json: null }));
+});
+
+test("unknown routes show a recovery link", async ({ page }) => {
+  await page.goto("/#/unknown/page");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to Overview" }).click();
+  await expect(page.getByRole("heading", { name: "Store S01", exact: true })).toBeVisible();
+});
+
+test("oversized questions stay in the composer for editing", async ({ page }) => {
+  await page.goto("/#/copilot");
+  const question = page.getByRole("textbox", { name: "Ask Kairos" });
+  const oversized = "a".repeat(2001);
+  await question.fill(oversized);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
+  await expect(page.getByText(/Shorten your question to/)).toBeVisible();
+  await question.press("Enter");
+  await expect(question).toHaveValue(oversized);
+  await question.fill("Which SKUs at S01 carry the most stockout risk?");
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
+});
+
+test("account login restores on reload and logout waits for the provider", async ({ page }) => {
+  // Exercise the browser and SDK against a controlled provider. Hosted Neon is verified separately.
+  let signedIn = false;
+  let logoutFails = true;
+  let authenticatedApiCalls = 0;
+  const account = {
+    user: { id: "reviewer", name: "Test Reviewer", email: "reviewer@example.invalid", emailVerified: true },
+    session: { id: "test-session", userId: "reviewer", token: "test-session-cookie", expiresAt: "2099-01-01T00:00:00Z" },
+  };
+  await page.route("**/neon-auth/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/sign-in/email")) {
+      const { password } = route.request().postDataJSON();
+      if (password === "incorrect-test-password") {
+        return route.fulfill({ status: 401, json: { message: "Invalid email or password" } });
+      }
+      signedIn = true;
+      return route.fulfill({ json: account });
+    }
+    if (path.endsWith("/get-session")) return route.fulfill({ json: signedIn ? account : null });
+    if (path.endsWith("/token")) return route.fulfill({ json: { token: "test-account-token" } });
+    if (path.endsWith("/sign-out")) {
+      if (logoutFails) return route.fulfill({ status: 400, json: { message: "Fixture failure" } });
+      signedIn = false;
+      return route.fulfill({ json: { success: true } });
+    }
+    throw new Error(`Unexpected account request: ${path}`);
+  });
+  await page.route("**/v1/**", async (route) => {
+    const headers = route.request().headers();
+    if (headers.authorization !== "Bearer test-account-token") return route.continue();
+    if (new URL(route.request().url()).pathname === "/v1/session") {
+      authenticatedApiCalls++;
+      return route.fulfill({ json: { tenant: "default", subject: "reviewer", scopes: ["read"] } });
+    }
+    delete headers.authorization;
+    return route.continue({ headers });
+  });
+
+  await page.goto("/#/sign-in");
+  await page.getByLabel("Email", { exact: true }).fill(account.user.email);
+  await page.getByLabel("Password", { exact: true }).fill("incorrect-test-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Invalid email or password");
+  await page.getByLabel("Password", { exact: true }).fill("correct-test-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const signOut = page.getByRole("button", { name: "Sign out", exact: true });
+  await expect(signOut).toBeVisible();
+  expect(authenticatedApiCalls).toBeGreaterThan(0);
+  const callsBeforeReload = authenticatedApiCalls;
+  await page.reload();
+  await expect(signOut).toBeVisible();
+  expect(authenticatedApiCalls).toBeGreaterThan(callsBeforeReload);
+
+  await signOut.click();
+  await expect(page.getByRole("alert")).toHaveText("Could not sign out. Check your connection and try again.");
+  await expect(signOut).toBeVisible();
+  logoutFails = false;
+  await signOut.click();
+  await expect(page.getByRole("heading", { name: "Sign in to Kairos" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Sign in to Kairos" })).toBeVisible();
+  await expect(signOut).toHaveCount(0);
+});

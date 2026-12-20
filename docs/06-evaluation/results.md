@@ -1,5 +1,12 @@
 # Current results
 
+> The tables below record historical runs. The December 20 locked rerun
+> on Python 3.12 with the same synthetic cutoff measured WAPE 0.32328,
+> MASE 0.72446, bias −0.872%, and 83.03% coverage. See the
+> [README benchmark command](../../README.md#quick-start). Offline copilot
+> timings depend on the machine and should be quoted with a run artifact.
+
+
 Default dataset: 4 stores × 12 SKUs × 730 days (seed 7), horizon 28, 3
 backtest folds. Reproduce: `make seed train eval`. Numbers are identical on
 macOS (Python 3.14) and in the Linux Docker image (Python 3.12).

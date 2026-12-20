@@ -95,7 +95,9 @@ export function DecisionsPage({ store, session }: { store: string; session?: Ses
                 <div className="flex flex-col items-center gap-3 py-10 text-center">
                   <p className="text-[14px] font-medium text-text">No proposals {status === "all" ? "yet" : `marked ${status}`}</p>
                   <p className="max-w-[46ch] text-[12.5px] text-pretty text-text-2">
-                    Open a SKU that needs an order and choose “Propose this order”. Approval needs an approver key, held by a different person.
+                    {session?.scopes.includes("plan")
+                      ? "Open a SKU that needs an order and choose Propose this order. A different person with approval access must review it."
+                      : "This view is read-only for you. Creating proposals requires planner access. Approval requires a separate approver."}
                   </p>
                   <a href={hrefFor("inventory", { view: "order" })} className="inline-flex items-center gap-1.5 rounded-full bg-blue-action px-4 py-2 text-[13px] font-medium text-white">
                     <LinkSimple size={15} />

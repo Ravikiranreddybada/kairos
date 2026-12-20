@@ -39,7 +39,7 @@ const statusTone = (s: string): Tone => (s === "approved" ? "green" : s === "rej
 type Range = "30" | "90" | "180";
 type Level = "class" | "0.9" | "0.95" | "0.98" | "0.99";
 
-export function SkuPage({ store, sku, canPlan, onPolicySaved }: { store: string; sku: string; canPlan: boolean; onPolicySaved: () => void }) {
+export function SkuPage({ store, sku, signedIn, canPlan, onPolicySaved }: { store: string; sku: string; signedIn: boolean; canPlan: boolean; onPolicySaved: () => void }) {
   const fmtMoney = useMoney();
   const [range, setRange] = useState<Range>("90");
   const [level, setLevel] = useState<Level>("class");
@@ -136,7 +136,11 @@ export function SkuPage({ store, sku, canPlan, onPolicySaved }: { store: string;
         ask={`Should we reorder ${skuForQuestion(sku)} at ${storeForQuestion(store)}?`}
       >
         {serviceLevel != null && <Pill tone="blue">Service level preview</Pill>}
-        {canPlan && serviceLevel == null && d?.should_order && d.order_qty > 0 && !policy.loading && <ProposeButton store={store} sku={sku} onDone={proposals.reload} />}
+        {serviceLevel == null && d?.should_order && d.order_qty > 0 && !policy.loading && (
+          canPlan ? <ProposeButton store={store} sku={sku} onDone={proposals.reload} />
+            : signedIn ? <p className="text-sm text-text-2">Your account needs planner access to propose this order.</p>
+              : <a href={hrefFor("sign-in", { next: skuHref(store, sku) })} className="text-sm text-blue-deep underline">Sign in with planner access to propose this order</a>
+        )}
       </PageHeader>
 
       {/* key numbers */}
@@ -370,7 +374,7 @@ export function SkuPage({ store, sku, canPlan, onPolicySaved }: { store: string;
             ) : (
               <Empty
                 title="No decisions yet"
-                detail={d?.should_order ? "Propose the suggested order; a second person approves it." : "No order is recommended for this SKU right now."}
+                detail={d?.should_order ? (canPlan ? "Propose the suggested order for a second person to review." : "Proposing the suggested order requires planner access.") : "No order is recommended for this SKU right now."}
               />
             )
           ) : proposals.loading ? (

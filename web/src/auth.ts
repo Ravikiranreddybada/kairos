@@ -25,7 +25,7 @@ export async function signInWithEmail(email: string, password: string) {
 
 /** Leaves the page for Google; the app restores the session when the browser comes back. */
 export async function signInWithGoogle() {
-  const back = `${window.location.origin}/#/sign-in`;
+  const back = `${window.location.origin}/${window.location.hash.startsWith("#/sign-in") ? window.location.hash : "#/sign-in"}`;
   check(await (await auth()).signIn.social({ provider: "google", callbackURL: back, errorCallbackURL: back }));
 }
 
@@ -38,7 +38,7 @@ export async function resetPassword(email: string, otp: string, password: string
 }
 
 export async function accountSignedIn() {
-  return !!(await (await auth()).getSession()).data?.user;
+  return !!check(await (await auth()).getSession()).data?.user;
 }
 
 export async function accountToken() {
@@ -48,5 +48,5 @@ export async function accountToken() {
 }
 
 export async function accountSignOut() {
-  await (await auth()).signOut();
+  check(await (await auth()).signOut());
 }

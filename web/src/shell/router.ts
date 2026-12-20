@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 //   #/sku/S01/SKU011        one series in depth
 //   #/copilot?q=...         chat, optionally asking q on arrival
 
-export type Page = "overview" | "forecasts" | "inventory" | "decisions" | "copilot" | "sku" | "sign-in" | "upload" | "landing";
+export type Page = "overview" | "forecasts" | "inventory" | "decisions" | "copilot" | "sku" | "sign-in" | "upload" | "landing" | "not-found";
 
 export interface Route {
   page: Page;
@@ -27,12 +27,12 @@ export function parse(hash: string): Route {
   try {
     parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   } catch {
-    return { page: "overview", params: new URLSearchParams(query) };
+    return { page: "not-found", params: new URLSearchParams(query) };
   }
   const params = new URLSearchParams(query);
   const head = (parts[0] ?? "overview") as Page;
-  if (head === "sku" && parts[1] && parts[2]) return { page: "sku", store: parts[1], sku: parts[2], params };
-  return { page: PAGES.includes(head) ? head : "overview", params };
+  if (head === "sku" && parts.length === 3) return { page: "sku", store: parts[1], sku: parts[2], params };
+  return { page: parts.length <= 1 && PAGES.includes(head) ? head : "not-found", params };
 }
 
 export function hrefFor(page: Exclude<Page, "sku">, params?: Record<string, string>): string {

@@ -99,7 +99,9 @@ jobs:
           npm test -- --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v6
         if: failure()
-        with: { name: browser-results-${{ matrix.browser }}, path: web/test-results/ }
+        with:
+          name: browser-results-${{ matrix.browser }}
+          path: web/test-results/
 
   nightly-real-model-eval:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

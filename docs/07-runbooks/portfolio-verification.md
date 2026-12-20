@@ -30,8 +30,8 @@ Upload requires admin access.
 
 | Check | Expected result |
 |---|---|
-| Guest opens Inventory and a SKU | Public synthetic data display. An order recommendation explains planner access. |
-| Guest tries a proposal | The API refuses the write. |
+| Guest opens Inventory and a SKU | Sign-in appears before workspace data or navigation. A successful sign-in returns to the requested page. |
+| Guest calls a workspace read, proposal or chat endpoint | The API returns 401. |
 | Create an email account and sign in | The app recognizes the Neon session. A public account can browse and has no write controls. |
 | Reload a signed-in page | The application restores the account and reads its scopes from the API. |
 | Sign out and reload | The sign-in screen stays signed out. |

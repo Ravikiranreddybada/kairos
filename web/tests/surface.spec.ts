@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { signIn } from "./workspace-sign-in";
 
 test.beforeEach(async ({ page }) => {
   // The normal test workspace is signed out of Neon; account tests override this route.
@@ -35,8 +36,14 @@ for (const { width, height, theme } of [
 
     for (const [name, url, heading] of routes) {
       await test.step(name, async () => {
-        await page.goto("about:blank");
-        await page.goto(url);
+        if (name === "Overview") {
+          await page.goto(url);
+          await signIn(page);
+        } else if (name === "Sign in") {
+          await page.getByRole("button", { name: "Sign out", exact: true }).click();
+        } else {
+          await page.evaluate((hash) => { window.location.hash = hash; }, url.slice(1));
+        }
         await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
         await page.waitForLoadState("networkidle");
         for (const selector of ["html", "main"]) {

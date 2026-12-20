@@ -13,11 +13,11 @@ inventory policy → a grounded AI copilot that planners can trust.
 The first request after it has been idle can take about a minute while the API wakes up.
 See [deployment](docs/07-runbooks/deployment.md#live-demo-deployed-2026-12-08-from-the-cli).
 
-1. Open the [forecast view](https://kairos-web-mu.vercel.app/#/forecasts) and choose a SKU to see its interval.
+1. [Sign in](https://kairos-web-mu.vercel.app/#/sign-in), then open the [forecast view](https://kairos-web-mu.vercel.app/#/forecasts) and choose a SKU to see its interval.
 2. Open the [reorder worklist](https://kairos-web-mu.vercel.app/#/inventory?view=risk) and drill into a recommendation.
 3. Ask the [copilot](https://kairos-web-mu.vercel.app/#/copilot) which SKUs at S01 carry the most stockout risk, then open its source.
 
-Public accounts have read access. A workspace administrator grants planner, approver, or upload access. See the [workspace verification guide](docs/07-runbooks/portfolio-verification.md).
+The landing page is public. Workspace views and data require sign-in. New accounts have read access. A workspace administrator grants planner, approver, or upload access. See the [workspace verification guide](docs/07-runbooks/portfolio-verification.md).
 
 ![Kairos inventory worklist showing reorder recommendations on a phone](docs/images/planner-worklist.png)
 

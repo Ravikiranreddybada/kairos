@@ -31,8 +31,6 @@ services:
     build: ./web
     environment:
       KAIROS_API_URL: http://api:8000
-      # Must be one of the API's read-only keys (dev default: dev-read-key).
-      KAIROS_WEB_API_KEY: ${KAIROS_WEB_API_KEY:-dev-read-key}
     ports: ["${KAIROS_WEB_PORT:-8080}:80"]
     depends_on:
       api: { condition: service_healthy }

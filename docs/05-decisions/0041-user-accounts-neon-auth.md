@@ -11,14 +11,17 @@ Use Neon Auth (managed Better Auth, on the Neon production branch). The web app 
 (`/neon-auth/*`: the function `web/api/auth.ts` on Vercel, the dev proxy in Vite) so the session cookie is
 first-party. A plain Vercel rewrite is not enough: it adds `X-Forwarded-Host`, which Neon rejects. It sends the 15-minute EdDSA
 token as `Authorization: Bearer`; the API verifies it with the existing OIDC settings, and the Vercel proxy forwards
-it instead of adding the guest key.
+it. The landing page and account endpoints are public. The workspace renders only after FastAPI validates a
+session. All browser API requests require an explicit credential. Vercel, Vite and nginx never inject a shared
+guest key. The hosted Vercel project defaults to the public Render API origin for production and previews;
+`KAIROS_API_URL` can override that destination.
 
 A token without a `scope` claim gets `read`. `plan`, `approve` and `admin` are added only for an email listed in
 `KAIROS_OIDC_ADMIN_EMAILS` whose token says `emailVerified` (Google sign-in does). Tokens that carry `scope` behave
 as before. Banned accounts are refused.
 
 ## Consequences
-- Anyone can register; a new account can see what a guest sees. Each account has its own rate-limit bucket, and the
+- Anyone can register. A new account has read access to the sample workspace after signing in. Each account has its own rate-limit bucket, and the
   daily LLM budget remains the spend cap.
 - Email sign-ups are not verified, so they never get write access, even with a listed email.
 - Google uses Neon's shared development credentials (Neon branding on the consent screen). Before real use, add your

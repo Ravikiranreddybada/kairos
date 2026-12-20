@@ -38,9 +38,13 @@ const TITLES: Record<string, string> = {
   "not-found": "Page not found",
 };
 
+function workspacePage(page: string) {
+  return !["landing", "sign-in", "not-found"].includes(page);
+}
+
 function afterSignIn(user: Session) {
   const next = parse(window.location.hash).params.get("next");
-  if (next?.startsWith("#/") && parse(next).page === "sku") return next;
+  if (next?.startsWith("#/") && workspacePage(parse(next).page)) return next;
   return hrefFor(user.scopes.some((scope) => ["plan", "approve", "admin"].includes(scope)) ? "decisions" : "overview");
 }
 
@@ -51,24 +55,49 @@ export function App() {
   const [signingOut, setSigningOut] = useState(false);
   const [preferredStore, setStore] = useState(initialStore);
   const landing = route.page === "landing";
-  // Restore an account session after a reload, and finish the return trip from Google.
+  const [restoring, setRestoring] = useState(true);
+  const needsSession = workspacePage(route.page);
+  const workspaceReady = needsSession && !!session;
+
+  // Keep the workspace unmounted until the API accepts the restored session.
   useEffect(() => {
     if (landing) return;
+    let current = true;
     signInFromAccount()
       .then((user) => {
-        if (!user) return;
+        if (!current || !user) return;
         setSession(user);
-        if (window.location.hash.startsWith("#/sign-in")) go(afterSignIn(user));
+        if (parse(window.location.hash).page === "sign-in") go(afterSignIn(user));
       })
       .catch(() => {
-        if (window.location.hash.startsWith("#/sign-in")) setAuthError("Could not restore your account session. Try signing in again.");
+        if (current) setAuthError("Could not restore your account session. Try signing in again.");
+      })
+      .finally(() => {
+        if (current) setRestoring(false);
       });
+    return () => { current = false; };
   }, [landing]);
-  const model = useLoad((s) => fetchChampion(s), [session, landing], !landing);
-  const catalog = useLoad(fetchCatalog, [session, landing], !landing);
+
+  useEffect(() => {
+    if (!restoring && needsSession && !session) {
+      go(hrefFor("sign-in", { next: window.location.hash }));
+    }
+  }, [restoring, needsSession, session, route]);
+
+  useEffect(() => {
+    const expire = () => {
+      setSession(undefined);
+      setAuthError("Your workspace session expired. Sign in again.");
+    };
+    window.addEventListener("kairos:session-expired", expire);
+    return () => window.removeEventListener("kairos:session-expired", expire);
+  }, []);
+
+  const model = useLoad((s) => fetchChampion(s), [session], workspaceReady);
+  const catalog = useLoad(fetchCatalog, [session], workspaceReady);
   const stores = catalog.data?.stores.length ? catalog.data.stores.map(({ store_id }) => store_id) : storesOf(model.data);
   const store = route.store ?? (stores.length && !stores.includes(preferredStore) ? stores[0] : preferredStore);
-  const worklist = useLoad((s) => fetchWorklist(store, s), [store, session, landing], !landing);
+  const worklist = useLoad((s) => fetchWorklist(store, s), [store, session], workspaceReady);
   const refreshCatalog = catalog.reload;
   const refreshModel = model.reload;
   const refreshWorklist = worklist.reload;
@@ -118,19 +147,36 @@ export function App() {
 
   if (landing) return <LandingPage />;
 
+  if (!session && restoring) return <main className="p-6" role="status">Checking your session…</main>;
+
+  if (route.page === "sign-in" || (needsSession && !session)) {
+    return (
+      <main className="h-full overflow-y-auto bg-frame px-5 py-4 text-text">
+        <a className="text-blue-deep underline" href="/">Kairos home</a>
+        <div className="mx-auto max-w-lg">
+          {authError && <p role="alert" className="mt-4 text-sm text-red">{authError}</p>}
+          <SignIn onSignIn={(user) => {
+            setAuthError("");
+            setSession(user);
+            go(afterSignIn(user));
+          }} />
+        </div>
+      </main>
+    );
+  }
+
+  if (route.page === "not-found") {
+    return <main className="mx-auto my-12 max-w-lg rounded-2xl bg-card p-6">
+      <h1 className="text-2xl font-semibold">Page not found</h1>
+      <a className="mt-4 inline-block text-blue-deep underline" href={hrefFor("overview")}>Go to Overview</a>
+    </main>;
+  }
+
   let page;
   switch (route.page) {
-    case "not-found":
-      page = <section className="mx-auto my-12 max-w-lg rounded-2xl bg-card p-6">
-        <h1 className="text-2xl font-semibold">Page not found</h1>
-        <a className="mt-4 inline-block text-blue-deep underline" href={hrefFor("overview")}>Go to Overview</a>
-      </section>;
-      break;
     case "upload":
-      page = session?.scopes.includes("admin") ? <UploadPage onDataChanged={refreshWorkspace} /> : <SignIn onSignIn={(user) => { setSession(user); if (!user.scopes.includes("admin")) go(afterSignIn(user)); }} />;
-      break;
-    case "sign-in":
-      page = <SignIn onSignIn={(user) => { setAuthError(""); setSession(user); go(afterSignIn(user)); }} />;
+      page = session?.scopes.includes("admin") ? <UploadPage onDataChanged={refreshWorkspace} />
+        : <p role="alert" className="p-4">Upload requires workspace admin access.</p>;
       break;
     case "copilot":
       page = <CopilotPage stores={stores} store={store} defaultSku={worklist.data?.items[0]?.sku_id} privateSession={!!session} canPlan={session?.scopes.includes("plan") ?? false} initialQuestion={route.params.get("q") ?? undefined} />;

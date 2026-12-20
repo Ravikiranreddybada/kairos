@@ -1,24 +1,19 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { readerHeaders, signIn } from "./workspace-sign-in";
 
 test.beforeEach(async ({ page }) => {
   // The normal test workspace is signed out of Neon; account tests override this route.
   await page.route("**/neon-auth/get-session", (route) => route.fulfill({ json: null }));
 });
 
-async function signIn(page: Page, key: string) {
-  await page.getByRole("link", { name: "Sign in" }).click();
-  await page.getByText("Use a workspace key or access token").click();
-  await page.getByLabel("Credential", { exact: true }).fill(key);
-  await page.getByRole("button", { name: "Sign in with key" }).click();
-  await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
-}
-
-test("public demo stays read-only and shows the forecast data date", async ({ page }) => {
+test("public landing directs visitors to sign in and readers cannot submit orders", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Explore the read-only demo" }).click();
+  await page.getByRole("link", { name: "Sign in to the workspace" }).click();
+  await signIn(page);
   await expect(page.getByText(/Forecast data as of .+ \d{4}/)).toBeVisible();
   const write = await page.request.post("/v1/decisions/proposals", {
+    headers: readerHeaders,
     data: { store_id: "S01", sku_id: "SKU001" },
   });
   expect(write.status()).toBe(403);
@@ -37,6 +32,7 @@ test("public demo stays read-only and shows the forecast data date", async ({ pa
 test("phone navigation and SKU loading states", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/decisions");
+  await signIn(page);
   await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Copilot", exact: true })).toBeInViewport();
   await page.getByRole("link", { name: "Copilot", exact: true }).click();
@@ -51,7 +47,7 @@ test("phone navigation and SKU loading states", async ({ page }) => {
 test("planner and approver complete an order and export CSV", async ({ page }) => {
   await page.goto("/#/decisions");
   await signIn(page, "dev-key");
-  const worklist = await page.request.get("/v1/inventory/worklist/S01");
+  const worklist = await page.request.get("/v1/inventory/worklist/S01", { headers: readerHeaders });
   const item = (await worklist.json()).items.find((row: { should_order: boolean }) => row.should_order);
   expect(item).toBeTruthy();
   await page.goto(`/#/sku/S01/${item.sku_id}`, { waitUntil: "commit" });
@@ -100,7 +96,7 @@ test("workspace admin uploads CSV, checks quality and trains through a polling i
   await page.goto("/#/decisions");
   await signIn(page, "dev-admin-key");
   await page.getByRole("link", { name: "Upload data" }).click();
-  const response = await page.request.get("/v1/sales/S01/SKU001?days=7");
+  const response = await page.request.get("/v1/sales/S01/SKU001?days=7", { headers: readerHeaders });
   expect(response.ok()).toBeTruthy();
   const sale = (await response.json()).daily.at(-1);
   const csv = `date,store_id,sku_id,units_sold,price,on_promo,stockout\n${sale.date},S01,SKU001,${sale.units_sold},${sale.price},${sale.on_promo},${sale.stockout}\n`;
@@ -127,6 +123,7 @@ test("workspace admin uploads CSV, checks quality and trains through a polling i
 test("keyboard filters, store switch, and forecast cards load through normal navigation", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/#/");
+  await signIn(page);
   const sections = page.getByRole("navigation", { name: "Sections" });
   await sections.getByRole("link", { name: "Forecasts" }).click();
   await expect(page.getByRole("main")).toBeFocused();
@@ -159,6 +156,7 @@ test("worklist shows loading, explains rate limits and retries successfully", as
     await route.fulfill({ status: 429, headers: { "Retry-After": "1" }, json: { detail: "rate limit" } });
   }, { times: 1 });
   await page.goto("/#/inventory");
+  await signIn(page);
   await expect(page.getByText("Loading the reorder worklist")).toBeVisible();
   release();
   await expect(page.getByText("Worklist unavailable", { exact: true })).toBeVisible();
@@ -170,6 +168,7 @@ test("worklist shows loading, explains rate limits and retries successfully", as
 test("copilot answers stock and follow-ups, then opens a new deep-linked question", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/#/copilot");
+  await signIn(page);
   const composer = page.getByLabel("Ask Kairos");
   await composer.fill("How many units of SKU002 are on hand at S01?");
   await composer.press("Enter");
@@ -198,7 +197,7 @@ test("planner saves a policy, can clear it, and cannot propose from a service pr
   await page.getByLabel("Credential", { exact: true }).fill("dev-key");
   await page.getByRole("button", { name: "Sign in with key" }).click();
   await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
-  const worklist = await page.request.get("/v1/inventory/worklist/S02");
+  const worklist = await page.request.get("/v1/inventory/worklist/S02", { headers: readerHeaders });
   const due = (await worklist.json()).items.find((item: { should_order: boolean; order_qty: number }) => item.should_order && item.order_qty > 0);
   expect(due).toBeTruthy();
   const skuRoute = `#/sku/S02/${due.sku_id}`;
@@ -237,7 +236,7 @@ test("approver can reject a proposal with a reason on a phone", async ({ page })
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/#/decisions");
   await signIn(page, "dev-key");
-  const worklist = await page.request.get("/v1/inventory/worklist/S03");
+  const worklist = await page.request.get("/v1/inventory/worklist/S03", { headers: readerHeaders });
   const due = (await worklist.json()).items.find((item: { should_order: boolean; order_qty: number }) => item.should_order && item.order_qty > 0);
   expect(due).toBeTruthy();
   await page.evaluate((sku) => { window.location.hash = `#/sku/S03/${sku}`; }, due.sku_id);
@@ -260,7 +259,7 @@ test("approver can reject a proposal with a reason on a phone", async ({ page })
 });
 
 test("history chart puts sales and the forecast for the same day on one keyboard-readable point", async ({ page }) => {
-  const served = await page.request.get("/v1/forecast/S01/SKU001");
+  const served = await page.request.get("/v1/forecast/S01/SKU001", { headers: readerHeaders });
   const firstDay = (await served.json()).daily[0].date;
   await page.route("**/v1/sales/S01/SKU001?*", async (route) => {
     const upstream = await route.fetch();
@@ -269,6 +268,7 @@ test("history chart puts sales and the forecast for the same day on one keyboard
     await route.fulfill({ response: upstream, json: body });
   });
   await page.goto("/#/sku/S01/SKU001");
+  await signIn(page);
   const chart = page.getByRole("group", { name: /Daily units sold and forecast/ });
   const data = chart.getByRole("status");
   await expect(async () => {

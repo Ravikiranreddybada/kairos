@@ -22,7 +22,7 @@ export default defineConfig({
     },
     {
       command: "npm run build && npm run preview -- --host 127.0.0.1 --port 5189 --strictPort",
-      env: { KAIROS_API_URL: api, KAIROS_WEB_API_KEY: "dev-read-key" },
+      env: { KAIROS_API_URL: api },
       url: baseURL,
       timeout: 60_000,
     },

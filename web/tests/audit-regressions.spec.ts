@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./workspace-sign-in";
 
 test.beforeEach(async ({ page }) => {
   // The normal test workspace is signed out of Neon; account tests override this route.
@@ -9,11 +10,13 @@ test("unknown routes show a recovery link", async ({ page }) => {
   await page.goto("/#/unknown/page");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await page.getByRole("link", { name: "Go to Overview" }).click();
+  await signIn(page);
   await expect(page.getByRole("heading", { name: "Store S01", exact: true })).toBeVisible();
 });
 
 test("oversized questions stay in the composer for editing", async ({ page }) => {
   await page.goto("/#/copilot");
+  await signIn(page);
   const question = page.getByRole("textbox", { name: "Ask Kairos" });
   const oversized = "a".repeat(2001);
   await question.fill(oversized);
@@ -60,7 +63,7 @@ test("account login restores on reload and logout waits for the provider", async
       authenticatedApiCalls++;
       return route.fulfill({ json: { tenant: "default", subject: "reviewer", scopes: ["read"] } });
     }
-    delete headers.authorization;
+    headers.authorization = "KairosKey dev-read-key";
     return route.continue({ headers });
   });
 
@@ -88,4 +91,24 @@ test("account login restores on reload and logout waits for the provider", async
   await page.reload();
   await expect(page.getByRole("heading", { name: "Sign in to Kairos" })).toBeVisible();
   await expect(signOut).toHaveCount(0);
+});
+
+test("signed-out deep links and data require sign-in", async ({ page }) => {
+  const workspaceRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/v1/")) workspaceRequests.push(request.url());
+  });
+  for (const hash of ["#/", "#/forecasts", "#/inventory", "#/decisions", "#/copilot", "#/sku/S01/SKU001", "#/upload"]) {
+    await page.goto(`/${hash}`);
+    await expect(page).toHaveURL(/#\/sign-in\?next=/);
+    await expect(page.getByRole("heading", { name: "Sign in to Kairos" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
+  }
+  expect(workspaceRequests).toEqual([]);
+  for (const path of ["session", "model", "forecasts/S01", "inventory/worklist/S01", "decisions/proposals"]) {
+    const response = await page.request.get(`/v1/${path}`);
+    expect(response.status(), path).toBe(401);
+  }
+  const chat = await page.request.post("/v1/agent/chat/stream", { data: { message: "Show today's stock" } });
+  expect(chat.status()).toBe(401);
 });

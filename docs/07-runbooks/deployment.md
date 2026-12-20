@@ -27,12 +27,11 @@ the `/data` volume). Until then `/readyz` returns 503.
 6. Set `KAIROS_LLM_DAILY_BUDGET_USD`.
 7. `kairos doctor` must exit 0. Apply the backup job ([backup-restore.md](backup-restore.md)).
 
-The Render demo runs with `KAIROS_ENV=staging`, not `prod`. Prod ignores environment API keys,
-so every authenticated route would return 401. Staging accepts them but still refuses the dev keys,
-and `KAIROS_ALLOW_FAKE_LLM=true` lets it serve without an Anthropic key. The web UI is on Vercel
-(`web/vercel.json`): `web/api/proxy.ts` forwards `/v1/*` to `KAIROS_API_URL` with
-`KAIROS_WEB_API_KEY`, which must be one of the API's `KAIROS_READ_ONLY_API_KEYS`. Set the API's
-`KAIROS_CORS_ORIGINS` to `["https://<vercel-domain>"]`.
+The Render service runs with `KAIROS_ENV=staging` and accepts explicitly configured workspace
+keys and Neon OIDC credentials. The Vercel proxy rejects requests without Authorization and forwards
+credentials to FastAPI for verification. Vercel uses the hosted Render API origin by default in
+production and preview. Set `KAIROS_API_URL` in each Vercel environment that should use a different
+backend. The app no longer needs `KAIROS_WEB_API_KEY`.
 
 ### Live demo (deployed 2026-12-08 from the CLI)
 
@@ -113,32 +112,24 @@ The repository must allow the production job token to create release branches;
 protect those branches from other writers. Never manually apply the unresolved
 manifest from the main branch.
 
-## Public demo and private planning workspace
+## Public landing page and private planning workspace
 
-Use a dedicated `KAIROS_READ_ONLY_API_KEYS` entry as the public proxy's `KAIROS_WEB_API_KEY`.
-Change both deployment environments together when migrating the demo. For database-backed auth,
-issue the demonstration credential with just `--scope read`. Existing planner database keys
-previously issued with only `read` need reissuing with `read` and `plan`. Human OIDC tokens for planners
-need both scopes. Approvers use `read` and `approve`.
+The landing page and sign-in form are public. Authenticated read access is required for all workspace
+pages and their APIs. New Neon accounts have read access. Planners need `read` and `plan`, and
+approvers need `read` and `approve`. Admin scope is required for data upload. Docker and Vite also
+forward the caller credential, so sign in with a workspace key for local use.
 
-For a private workspace, run the Docker or Vite web proxy and set a scoped guest read key. For
-persistent local installs, mount the configured data directory. Docker Compose seeds an empty
+For persistent local installs, mount the configured data directory. Docker Compose seeds an empty
 warehouse and trains when a champion is missing. With PostgreSQL apply migrations
 `0009_order_tracking` and `0010_policy_overrides` before serving the new code, and give the application
-role access to the new tenant-scoped planning settings table. Back up it with the rest of PostgreSQL.
-Local backups include `policy.sqlite` when present. Keep the workspace and its credentials behind HTTPS.
-
-Configure `KAIROS_OIDC_SIGNUP_URL`, `KAIROS_OIDC_PASSWORD_RESET_URL` and
-`KAIROS_OIDC_MANAGE_USERS_URL` for the identity provider that manages the workspace. The sign-in
-screen accepts access tokens issued by that provider and validates them with the existing issuer,
-audience and JWKS configuration.
+role access to the tenant-scoped planning settings table. Local backups include `policy.sqlite` when present.
 
 ### Accounts (Neon Auth, ADR-0041)
 
 On the API set `KAIROS_OIDC_ISSUER` and `KAIROS_OIDC_AUDIENCE` to the Neon Auth origin (scheme and host only),
 `KAIROS_OIDC_JWKS_URL` to `<auth url>/.well-known/jwks.json`, and `KAIROS_OIDC_ADMIN_EMAILS` to a JSON list of the
 emails that get write access, for example `["you@example.com"]` (they must sign in with Google, or be otherwise
-verified). Trust the web origin with `neon neon-auth domain add https://<web host>`. The auth URL is written in
+verified). Trust both the production web origin and any Vercel preview origin used for account testing with `neon neon-auth domain add https://<web host>`. The auth URL is written in
 `web/api/auth.ts` (override: Vercel env `KAIROS_NEON_AUTH_URL`) and `web/vite.config.ts`; change both if the Neon branch changes.
 
 Build the refreshable synthetic image with `make docker-demo`. It passes the latest completed UTC

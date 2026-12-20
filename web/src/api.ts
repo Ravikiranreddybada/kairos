@@ -1,7 +1,7 @@
 import { accountSignedIn, accountSignOut, accountToken } from "./auth";
 import type { ChatResult, Explain, Health, ModelCard, Network, NodeEvent, Policy, Stress, ToolCall, WhatIf } from "./types";
 
-// The Vite proxy adds X-API-Key; the browser only ever talks to /v1 on its own origin.
+// The browser talks to /v1 on its own origin with a caller credential.
 
 export interface Session {
   subject: string;
@@ -20,19 +20,12 @@ async function withSession(init?: RequestInit): Promise<RequestInit> {
   return { ...init, headers };
 }
 
-export async function fetchSession(signal?: AbortSignal) {
-  return getJson<Session>("/v1/session", undefined, signal);
-}
-
 const readSession = (credential: string) =>
   getJson<Session>("/v1/session", { headers: { Authorization: credential }, cache: "no-store" });
 
 export async function signIn(secret: string, oidc: boolean): Promise<Session> {
   const credential = `${oidc ? "Bearer" : "KairosKey"} ${secret.trim()}`;
   const session = await readSession(credential);
-  if (!session.scopes.some((scope) => ["plan", "approve", "admin"].includes(scope))) {
-    throw new ApiError("This workspace or credential has read-only access.", 403);
-  }
   authorization = async () => credential;
   usingAccount = false;
   return session;
@@ -88,7 +81,15 @@ async function readError(res: Response): Promise<ApiError> {
   return new ApiError(detail, res.status);
 }
 
+function expireSession(current: typeof authorization, status: number) {
+  if (status !== 401 || !current || current !== authorization) return;
+  authorization = undefined;
+  usingAccount = false;
+  window.dispatchEvent(new Event("kairos:session-expired"));
+}
+
 async function getJson<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<T> {
+  const current = new Headers(init?.headers).has("Authorization") ? undefined : authorization;
   let res: Response;
   try {
     res = await fetch(path, { ...(await withSession(init)), signal });
@@ -96,7 +97,10 @@ async function getJson<T>(path: string, init?: RequestInit, signal?: AbortSignal
     if ((e as Error).name === "AbortError") throw e;
     throw new ApiError("Kairos is temporarily unreachable. Check your connection and try again.", 0);
   }
-  if (!res.ok) throw await readError(res);
+  if (!res.ok) {
+    expireSession(current, res.status);
+    throw await readError(res);
+  }
   return (await res.json()) as T;
 }
 
@@ -115,6 +119,7 @@ export async function streamChat(
   onNode: (ev: NodeEvent) => void,
   signal?: AbortSignal,
 ): Promise<ChatResult> {
+  const current = authorization;
   let res: Response;
   try {
     res = await fetch("/v1/agent/chat/stream", { ...(await withSession(post({ message, session_id: sessionId }))), signal });
@@ -122,7 +127,10 @@ export async function streamChat(
     if ((e as Error).name === "AbortError") throw e;
     throw new ApiError("Kairos is temporarily unreachable. Check your connection and try again.", 0);
   }
-  if (!res.ok || !res.body) throw await readError(res);
+  if (!res.ok || !res.body) {
+    expireSession(current, res.status);
+    throw await readError(res);
+  }
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";

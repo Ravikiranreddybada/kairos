@@ -1,6 +1,6 @@
 # Kairos web
 
-React + Vite + TypeScript + Tailwind v4. The landing page is at `/`; the read-only demo starts at `/#/`. One app shell (top bar with tabs, icon rail, store picker, light/dark toggle)
+React + Vite + TypeScript + Tailwind v4. The landing page is at `/`; the signed-in workspace starts at `/#/`. One app shell (top bar with tabs, icon rail, store picker, light/dark toggle)
 and these pages on a hash router (`src/shell/router.ts`, no router dependency). Every tab, rail icon, KPI tile, card
 row and chart opens the page with the detail behind it:
 
@@ -38,7 +38,7 @@ npm install
 npm run dev                       # http://localhost:5188
 ```
 
-The dev proxy forwards `/v1` to the API and adds the `X-API-Key` header, and uses a read-only key for the guest. It forwards the private session’s authorization header to FastAPI.
+The dev proxy forwards the caller credential to FastAPI. For local use, sign in with the workspace API key `dev-read-key`.
 
 CSV uploads accept store and SKU IDs outside the demo format, such as `NORTH1` and `DRINK-7`.
 When typing IDs in offline Copilot, label them as `store: NORTH1` and `SKU: DRINK-7`.
@@ -46,18 +46,16 @@ When typing IDs in offline Copilot, label them as `store: NORTH1` and `SKU: DRIN
 | Env var | Default | Use |
 |---|---|---|
 | `KAIROS_API_URL` | `http://localhost:8000` | Where the API runs |
-| `KAIROS_WEB_API_KEY` | `dev-read-key` | Key the proxy sends (must be in `KAIROS_API_KEYS`) |
 
 `npm run build` type-checks and writes `dist/`. Do not put a key in the client bundle.
 
 ## Deploy
 
 `web/Dockerfile` builds the app and serves `dist/` with nginx (`nginx.conf.template`), which proxies `/v1` to
-`KAIROS_API_URL` and adds `X-API-Key: $KAIROS_WEB_API_KEY` server-side, with response buffering off so the copilot's
+`KAIROS_API_URL` with the caller credential and buffering disabled so the copilot's
 server-sent events stream through. `make up` runs it as the `web` service on :8080 (`KAIROS_WEB_PORT` to move it).
 
-The public proxy (`api/proxy.ts`) is read-only: it forwards GETs and the calculation and chat POSTs,
-and answers 403 to anything else.
+The Vercel proxy requires a caller credential and uses the hosted Render API by default. Set `KAIROS_API_URL` to use a separate backend. FastAPI validates the credential and enforces permission scopes.
 
 ## Browser checks
 
@@ -67,4 +65,4 @@ The suite starts both servers, uses test credentials and writes only to that tem
 It builds and serves the production bundle through Vite preview. Screenshots and failure traces are saved
 in `test-results/`. The test API uses a higher request allowance because all runs share one demo credential.
 Set `KAIROS_UI_TEST_RATE_LIMIT=120` to run a selected case with the default API allowance.
-The hosted Vercel demo remains read-only.
+The hosted landing page is public. The workspace requires an account or workspace credential.

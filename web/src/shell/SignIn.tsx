@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
-import { fetchSession, signIn, signInFromAccount, type Session } from "../api";
+import { signIn, signInFromAccount, type Session } from "../api";
 import { resetPassword, sendResetCode, signInWithEmail, signInWithGoogle, signUpWithEmail } from "../auth";
-import { useLoad } from "./useLoad";
 import { Card } from "../dashboard/Card";
 
 type Mode = "signin" | "signup" | "forgot" | "reset";
@@ -26,8 +25,6 @@ function Field({ label, ...input }: { label: string } & InputHTMLAttributes<HTML
 }
 
 export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
-  const workspace = useLoad(fetchSession, []);
-  const account = workspace.data?.account;
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -98,7 +95,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
   return (
     <div className="mx-auto my-8 max-w-lg">
       <h1 className="mb-4 text-2xl font-semibold">{TEXT[mode].title}</h1>
-      <p className="mb-4 text-sm text-text-2">Public accounts have read access. Ask your workspace administrator for planner, approver or upload permissions.</p>
+      <p className="mb-4 text-sm text-text-2">Sign in to access the workspace. New accounts have read access. Ask your workspace administrator for planner, approver or upload permissions.</p>
       <Card id="account" title="Your account">
         {(mode === "signin" || mode === "signup") && (
           <>
@@ -136,19 +133,13 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
           <form onSubmit={submitKey} className="mt-4 grid gap-4">
             <label className="grid gap-1 text-sm">Credential type
               <select name="kind" className={INPUT}>
-                <option value="key">Planner or approver API key</option>
+                <option value="key">Workspace API key</option>
                 <option value="oidc">Workspace OIDC access token</option>
               </select>
             </label>
             <Field label="Credential" name="credential" type="password" autoComplete="off" />
             <button type="submit" disabled={busy} className={PRIMARY}>Sign in with key</button>
           </form>
-          {(account?.signup || account?.reset) && (
-            <div className="mt-4 flex gap-4">
-              {account.signup && <a href={account.signup} className={LINK}>Create workspace account</a>}
-              {account.reset && <a href={account.reset} className={LINK}>Reset workspace password</a>}
-            </div>
-          )}
         </Card>
       </details>
     </div>

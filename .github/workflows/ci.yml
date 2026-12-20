@@ -16,6 +16,9 @@ permissions:
 
 jobs:
   quality:
+    permissions:
+      contents: read
+      pull-requests: read
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -23,6 +26,9 @@ jobs:
         with: { fetch-depth: 0 } # gitleaks scans the whole pushed range
       - name: Scan tracked files for secrets
         uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
       - uses: actions/setup-python@v6 # major version
         with: { python-version: "3.12", cache: pip }
       - run: pip install uv==0.13.10

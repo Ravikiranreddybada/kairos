@@ -99,9 +99,9 @@ export function DecisionsPage({ store, session }: { store: string; session?: Ses
                       ? "Open a SKU that needs an order and choose Propose this order. A different person with approval access must review it."
                       : "This view is read-only for you. Creating proposals requires planner access. Approval requires a separate approver."}
                   </p>
-                  <a href={hrefFor("inventory", { view: "order" })} className="inline-flex items-center gap-1.5 rounded-full bg-blue-action px-4 py-2 text-[13px] font-medium text-white">
+                  <a href={session?.scopes.includes("plan") ? hrefFor("inventory", { view: "order" }) : hrefFor("demo")} className="inline-flex items-center gap-1.5 rounded-full bg-blue-action px-4 py-2 text-[13px] font-medium text-white">
                     <LinkSimple size={15} />
-                    SKUs that need an order
+                    {session?.scopes.includes("plan") ? "SKUs that need an order" : "Explore the order walkthrough"}
                   </a>
                 </div>
               }

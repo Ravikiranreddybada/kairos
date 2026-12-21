@@ -79,6 +79,7 @@ export function UploadPage({ onDataChanged }: { onDataChanged: () => void }) {
       <h1 className="text-2xl font-semibold">Upload planning data</h1>
       <Card id="csv-upload" title="Upload CSV files">
         <p className="mt-2 text-sm text-text-2">For a new workspace, upload stores.csv, suppliers.csv, skus.csv, sales.csv and inventory.csv together.</p>
+        <p className="mt-2 text-sm text-text-2"><a href="/data/kairos-planning-sample.zip" download className="text-blue-deep underline">Download sample CSVs</a> and unzip them before uploading to a test workspace.</p>
         <form onSubmit={upload} className="mt-4 flex flex-wrap items-center gap-3">
           <label className="grid min-w-0 max-w-full gap-1 text-sm">Planning CSV files
             <input name="files" type="file" accept=".csv,text/csv" multiple required className="min-w-0 max-w-full" />

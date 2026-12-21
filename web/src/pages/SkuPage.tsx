@@ -3,7 +3,8 @@ import { PlanningSettingsCard } from "./PlanningSettingsCard";
 import { CheckCircle, ClipboardText, Spinner, WarningCircle, WaveSine } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import {
-  fetchCatalog,
+  type Catalog,
+  type Worklist,
   fetchExplain,
   fetchForecast,
   fetchNetwork,
@@ -13,25 +14,15 @@ import {
   fetchSkuAnomalies,
   fetchStress,
   fetchWhatIf,
-  fetchWorklist,
   proposeOrder,
   fetchCostComparison,
 } from "../api";
 import { Card, Empty, RowsSkeleton } from "../dashboard/Card";
 import { fmtActor, fmtDate, fmtDay, fmtInt, fmtPct, fmtStamp, isoDay } from "../dashboard/format";
 import { hrefFor, skuForQuestion, skuHref, storeForQuestion } from "../shell/router";
-import { useLoad } from "../shell/useLoad";
+import { useLoad, type Load } from "../shell/useLoad";
 import { ChartLegend, DriverBars, HistoryForecastChart, TradeoffChart } from "./charts";
 import { DataTable, PageHeader, Pill, Segmented, Slider, Stat, titleCase, type Tone } from "./ui";
-
-function useDebounced<T>(value: T, ms = 300): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = window.setTimeout(() => setV(value), ms);
-    return () => window.clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 const riskTone = (p: number): Tone => (p >= 0.5 ? "red" : p >= 0.2 ? "amber" : "green");
 const statusTone = (s: string): Tone => (s === "approved" ? "green" : s === "rejected" ? "red" : "amber");
@@ -39,16 +30,22 @@ const statusTone = (s: string): Tone => (s === "approved" ? "green" : s === "rej
 type Range = "30" | "90" | "180";
 type Level = "class" | "0.9" | "0.95" | "0.98" | "0.99";
 
-export function SkuPage({ store, sku, signedIn, canPlan, onPolicySaved }: { store: string; sku: string; signedIn: boolean; canPlan: boolean; onPolicySaved: () => void }) {
+export function SkuPage({ store, sku, catalog, worklist, signedIn, canPlan, onPolicySaved }: {
+  store: string;
+  sku: string;
+  catalog: Load<Catalog>;
+  worklist: Load<Worklist>;
+  signedIn: boolean;
+  canPlan: boolean;
+  onPolicySaved: () => void;
+}) {
   const fmtMoney = useMoney();
   const [range, setRange] = useState<Range>("90");
   const [level, setLevel] = useState<Level>("class");
   const [policyVersion, setPolicyVersion] = useState(0);
   const serviceLevel = level === "class" ? undefined : Number(level);
 
-  const catalog = useLoad((s) => fetchCatalog(s), []);
   const meta = catalog.data?.stores.some((s) => s.store_id === store) ? catalog.data.skus.find((k) => k.sku_id === sku) : undefined;
-  const worklist = useLoad((s) => fetchWorklist(store, s), [store], !!meta);
   const sales = useLoad((s) => fetchSales(store, sku, Number(range), s), [store, sku, range], !!meta);
   const forecast = useLoad((s) => fetchForecast(store, sku, 28, s), [store, sku], !!meta);
   const explain = useLoad((s) => fetchExplain(store, sku, s), [store, sku], !!meta);
@@ -454,8 +451,8 @@ export function ProposeButton({ store, sku, onDone }: { store: string; sku: stri
 function StressCard({ store, sku, policyVersion }: { store: string; sku: string; policyVersion: number }) {
   const [delay, setDelay] = useState(3);
   const [shock, setShock] = useState(20);
-  const scenario = useDebounced({ lead_time_delay_days: delay, demand_shock_pct: shock });
-  const stress = useLoad((s) => fetchStress(store, sku, scenario, s), [store, sku, scenario.lead_time_delay_days, scenario.demand_shock_pct, policyVersion]);
+  const [scenario, setScenario] = useState<{ lead_time_delay_days: number; demand_shock_pct: number }>();
+  const stress = useLoad((s) => fetchStress(store, sku, scenario!, s), [store, sku, scenario, policyVersion], !!scenario);
   const r = stress.data;
   type Side = NonNullable<typeof r>["disrupted"];
   const rows: [string, (x: Side) => number, (v: number) => string, boolean][] = [
@@ -471,6 +468,7 @@ function StressCard({ store, sku, policyVersion }: { store: string; sku: string;
         <Slider label="Supplier delay" value={delay} min={0} max={21} step={1} format={(v) => `+${v} day${v === 1 ? "" : "s"}`} onChange={setDelay} />
         <Slider label="Demand shock" value={shock} min={-50} max={150} step={5} format={(v) => `${v > 0 ? "+" : ""}${v}%`} onChange={setShock} />
       </div>
+      <button type="button" className="mt-4 w-fit rounded-xl border border-line-2 px-4 py-2 text-sm" onClick={() => setScenario({ lead_time_delay_days: delay, demand_shock_pct: shock })} disabled={stress.loading}>Run supply simulation</button>
       {r ? (
         <div className={`mt-4 transition-opacity duration-150 ${stress.loading ? "opacity-60" : ""}`}>
           <table className="w-full text-[13.5px]">
@@ -512,7 +510,7 @@ function StressCard({ store, sku, policyVersion }: { store: string; sku: string;
       ) : stress.loading ? (
         <RowsSkeleton rows={5} height={30} />
       ) : (
-        <Empty error title="Simulation unavailable" detail={stress.error} onRetry={stress.reload} />
+        stress.error ? <Empty error title="Simulation unavailable" detail={stress.error} onRetry={stress.reload} /> : null
       )}
     </Card>
   );
@@ -520,8 +518,8 @@ function StressCard({ store, sku, policyVersion }: { store: string; sku: string;
 
 function PromoCard({ store, sku }: { store: string; sku: string }) {
   const [days, setDays] = useState(7);
-  const debounced = useDebounced(days);
-  const w = useLoad((s) => fetchWhatIf(store, sku, debounced, s), [store, sku, debounced]);
+  const [appliedDays, setAppliedDays] = useState<number>();
+  const w = useLoad((s) => fetchWhatIf(store, sku, appliedDays!, s), [store, sku, appliedDays], appliedDays !== undefined);
   const r = w.data;
   const max = r ? Math.max(r.baseline_units, r.promo_units ?? 0, 1) : 1;
   return (
@@ -529,6 +527,7 @@ function PromoCard({ store, sku }: { store: string; sku: string }) {
       <div className="mt-4">
         <Slider label="Promotion length" value={days} min={1} max={14} step={1} format={(v) => `${v} day${v === 1 ? "" : "s"}`} onChange={setDays} />
       </div>
+      <button type="button" className="mt-4 w-fit rounded-xl border border-line-2 px-4 py-2 text-sm" onClick={() => setAppliedDays(days)} disabled={w.loading || appliedDays === days}>Run promotion scenario</button>
       {r ? (
         <div className={`mt-5 flex flex-1 flex-col gap-4 transition-opacity duration-150 ${w.loading ? "opacity-60" : ""}`}>
           {[
@@ -556,7 +555,7 @@ function PromoCard({ store, sku }: { store: string; sku: string }) {
       ) : w.loading ? (
         <RowsSkeleton rows={3} height={30} />
       ) : (
-        <Empty error title="What-if unavailable" detail={w.error} onRetry={w.reload} />
+        w.error ? <Empty error title="What-if unavailable" detail={w.error} onRetry={w.reload} /> : null
       )}
     </Card>
   );

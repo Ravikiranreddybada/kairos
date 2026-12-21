@@ -15,6 +15,11 @@ flowchart LR
   API --> Gemini[Gemini configured on Render]
 ```
 
+The public walkthrough at `/#/demo` ships a synthetic forecast and the corresponding policy snapshot. It can run
+while Render is starting. Its example order lifecycle leaves the hosted ledger untouched. The signed-in
+workspace depends on Render. Session validation retries a transient gateway failure once, and the workspace
+connection screen links to the walkthrough.
+
 The Kubernetes manifests are a deployment option. The GitHub image pipeline and
 the Vercel/Render release path are documented separately in the
 [deployment runbook](deployment.md). The
@@ -30,15 +35,20 @@ Upload requires admin access.
 
 | Check | Expected result |
 |---|---|
+| Guest opens the walkthrough while the workspace API is unavailable | Forecast, reorder recommendation and example order lifecycle still work. No account or workspace API call is made. |
 | Guest opens Inventory and a SKU | Sign-in appears before workspace data or navigation. A successful sign-in returns to the requested page. |
 | Guest calls a workspace read, proposal or chat endpoint | The API returns 401. |
 | Create an email account and sign in | The app recognizes the Neon session. A public account can browse and has no write controls. |
 | Reload a signed-in page | The application restores the account and reads its scopes from the API. |
 | Sign out and reload | The sign-in screen stays signed out. |
 | Continue with Google and complete consent | The browser returns to Kairos and the app restores the Neon session. |
-| Request a password reset using the test inbox | Enter the emailed code, choose a new password, sign in with the new password, and verify the old password fails. |
+| Request a password reset using the test inbox | Open the emailed reset link, choose a new password, sign in with the new password, and verify the old password fails. |
 | Planner proposes and tries to approve with the same identity | The proposal is recorded, and self-approval is refused. A distinct approver can approve. |
 | Admin uploads a fixture with valid and invalid rows | Valid rows load and invalid rows appear in quarantine. |
+
+To validate the upload flow in a disposable workspace, unzip the five files from the landing page and upload
+them together. Run `python scripts/build-demo-upload-sample.py` to refresh the sample before its latest data
+falls outside the 120-day ingestion freshness limit. The script requires the installed Kairos environment.
 
 The browser suite covers the account lifecycle with a controlled provider
 response and exercises the separate planner and approver workflow with local

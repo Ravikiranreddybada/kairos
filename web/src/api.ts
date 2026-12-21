@@ -20,8 +20,16 @@ async function withSession(init?: RequestInit): Promise<RequestInit> {
   return { ...init, headers };
 }
 
-const readSession = (credential: string) =>
-  getJson<Session>("/v1/session", { headers: { Authorization: credential }, cache: "no-store" });
+async function readSession(credential: string) {
+  const init: RequestInit = { headers: { Authorization: credential }, cache: "no-store" };
+  try {
+    return await getJson<Session>("/v1/session", init);
+  } catch (error) {
+    // Render may finish waking after the first gateway timeout. Session reads are safe to retry.
+    if (!(error instanceof ApiError) || ![502, 503, 504].includes(error.status)) throw error;
+    return getJson<Session>("/v1/session", init);
+  }
+}
 
 export async function signIn(secret: string, oidc: boolean): Promise<Session> {
   const credential = `${oidc ? "Bearer" : "KairosKey"} ${secret.trim()}`;

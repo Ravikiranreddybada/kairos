@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { signIn } from "./workspace-sign-in";
 
@@ -166,4 +167,23 @@ test("workspace-key sign-in retries once when the hosted API first times out", a
   await signIn(page);
   await expect(page).toHaveURL(/#\/inventory\?view=order$/);
   await expect(page.getByRole("heading", { name: "Inventory at S01" })).toBeVisible();
+});
+
+
+test("Overview loading placeholders have valid accessibility semantics", async ({ page }) => {
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/v1/model", async (route) => {
+    await delayed;
+    await route.continue();
+  });
+  try {
+    await page.goto("/#/");
+    await signIn(page);
+    await expect(page.getByText("Loading forecast coverage", { exact: true })).toBeAttached();
+    const result = await new AxeBuilder({ page }).withRules(["aria-prohibited-attr"]).analyze();
+    expect(result.violations).toEqual([]);
+  } finally {
+    release();
+  }
 });

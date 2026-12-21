@@ -121,7 +121,7 @@ test("the public walkthrough stays available without workspace services", async 
   });
   await page.goto("/");
   await page.getByRole("link", { name: "Explore the read-only demo" }).click();
-  await expect(page.getByRole("heading", { name: "Demand forecast" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Demand forecast", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "See the reorder recommendation" }).click();
   await expect(page.getByRole("heading", { name: "Why replenish SKU011?" })).toBeVisible();
   await page.getByRole("button", { name: "Follow the order through receipt" }).click();

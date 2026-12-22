@@ -13,8 +13,15 @@ try {
   document.documentElement.dataset.theme = "light";
 }
 
+// Keep the one-time token in memory before the app mounts.
+const authParams = new URLSearchParams(window.location.search);
+const recovery = authParams.has("reset")
+  ? { token: authParams.has("error") ? null : authParams.get("token") }
+  : undefined;
+if (recovery) history.replaceState(history.state, "", "/#/sign-in?reset=1");
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <App recovery={recovery} />
   </StrictMode>,
 );

@@ -1,6 +1,6 @@
 import { CheckCircle, XCircle } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { fetchAccuracy, fetchCatalog, fetchStoreForecasts, fetchModelHealth } from "../api";
+import { fetchAccuracy, fetchStoreForecasts, fetchModelHealth, type Catalog } from "../api";
 import { Card, Empty, RowsSkeleton } from "../dashboard/Card";
 import { fmtDay, fmtInt, fmtPct, isoDay } from "../dashboard/format";
 import { modelName, runDate, type ChampionModel } from "../dashboard/model";
@@ -30,9 +30,8 @@ const featureName = (k: string) => FEATURE_NAMES[k] ?? titleCase(k);
 const patternTone = (p?: string): Tone => (p === "smooth" ? "green" : p === "erratic" ? "amber" : p === "intermittent" ? "violet" : p === "lumpy" ? "red" : "quiet");
 const PAGE_SIZE = 24;
 
-export function ForecastsPage({ store, model, focus }: { store: string; model: Load<ChampionModel>; focus?: string }) {
+export function ForecastsPage({ store, model, catalog, focus }: { store: string; model: Load<ChampionModel>; catalog: Load<Catalog>; focus?: string }) {
   const health = useLoad((s) => fetchModelHealth(s, 12), []);
-  const catalog = useLoad((s) => fetchCatalog(s), []);
   const accuracy = useLoad((s) => fetchAccuracy(s), []);
   const m = model.data;
   const patterns = (m?.demand_patterns ?? []).filter((p) => p.store_id === store);
@@ -109,7 +108,10 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
         {model.error ? (
           <Empty error title="Champion model unavailable" detail={model.error} onRetry={model.reload} />
         ) : !m ? (
-          <RowsSkeleton rows={3} height={110} />
+          <div role="status" className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <span className="sr-only">Loading SKU forecasts</span>
+            {Array.from({ length: 12 }, (_, index) => <div key={index} aria-hidden className="skeleton h-[145px] animate-pulse rounded-[18px]" />)}
+          </div>
         ) : !skus.length ? (
           <Empty title="No series for this store" detail="The champion was not trained on this store." />
         ) : forecasts.error ? (
@@ -123,7 +125,7 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
                 <li key={k}>
                   <a
                     href={skuHref(store, k)}
-                    className="block rounded-[18px] bg-card-2 p-4 transition-[background-color,transform] duration-150 hover:bg-line active:scale-[0.99]"
+                    className="block min-h-[145px] rounded-[18px] bg-card-2 p-4 transition-[background-color,transform] duration-150 hover:bg-line active:scale-[0.99]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[15px] font-medium text-text">{k}</span>
@@ -206,7 +208,7 @@ export function ForecastsPage({ store, model, focus }: { store: string; model: L
                     {g.passed ? <CheckCircle size={20} weight="fill" className="mt-px shrink-0 text-green" /> : <XCircle size={20} weight="fill" className="mt-px shrink-0 text-red" />}
                     <span className="min-w-0">
                       <span className="block text-[13.5px] font-medium text-text">{titleCase(g.name)}</span>
-                      <span className="block text-[12.5px] text-text-2">{g.detail}</span>
+                      <span className="block text-[12.5px] text-text-2">{g.name === "beats_champion" && g.detail === "no champion yet" ? "First release. No previous champion for comparison." : g.detail}</span>
                     </span>
                   </li>
                 ))}

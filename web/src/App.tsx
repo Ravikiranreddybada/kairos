@@ -1,11 +1,12 @@
 import { Currency } from "./currency";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchCatalog, fetchWorklist, fetchWorkspaceStatus, signInFromAccount, signOut, switchSample, type Session } from "./api";
 import { CopilotPage } from "./chat/CopilotPage";
 import { Dashboard } from "./dashboard/Dashboard";
 import { fetchChampion, storesOf } from "./dashboard/model";
 import { LandingPage } from "./pages/LandingPage";
 import { WorkspaceSetup } from "./pages/WorkspaceSetup";
+import { DemoPage } from "./pages/DemoPage";
 import { UploadPage } from "./pages/UploadPage";
 import { DecisionsPage } from "./pages/DecisionsPage";
 import { ForecastsPage } from "./pages/ForecastsPage";
@@ -35,13 +36,14 @@ const TITLES: Record<string, string> = {
   copilot: "Copilot",
   "sign-in": "Sign in",
   upload: "Upload data",
-  demo: "Sample workspace",
+  sample: "Sample workspace",
   landing: "Inventory planning",
+  demo: "Replenishment walkthrough",
   "not-found": "Page not found",
 };
 
 function workspacePage(page: string) {
-  return !["landing", "sign-in", "not-found"].includes(page);
+  return !["landing", "demo", "sign-in", "not-found"].includes(page);
 }
 
 function afterSignIn(user: Session) {
@@ -50,16 +52,18 @@ function afterSignIn(user: Session) {
   return hrefFor(user.scopes.some((scope) => ["plan", "approve", "admin"].includes(scope)) ? "decisions" : "overview");
 }
 
-export function App() {
+export function App({ recovery }: { recovery?: { token: string | null } }) {
   const route = useHashRoute();
   const [session, setSession] = useState<Session>();
+  const acceptedSession = useRef<Session>();
   const [authError, setAuthError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [preferredStore, setStore] = useState(initialStore);
-  const landing = route.page === "landing";
-  const [restoring, setRestoring] = useState(true);
+  const publicPage = ["landing", "demo", "not-found"].includes(route.page);
+  const recovering = route.page === "sign-in" && route.params.has("reset");
+  const [restoring, setRestoring] = useState(!recovering);
   const needsSession = workspacePage(route.page);
-  const enteringDemo = route.page === "demo";
+  const enteringDemo = route.page === "sample";
   const [switchError, setSwitchError] = useState("");
   const [switchAttempt, retrySwitch] = useState(0);
   const privateWorkspace = !!session?.workspace && !session.demo;
@@ -74,20 +78,22 @@ export function App() {
     setSwitchError("");
     switchSample(true, ctrl.signal).then((sample) => {
       setSession(sample);
-      go(hrefFor("overview"));
+      const next = route.params.get("next");
+      go(next?.startsWith("#/") && ["sku", "copilot"].includes(parse(next).page) ? next : hrefFor("overview"), { replace: true });
     }).catch((error: Error) => {
       if (!ctrl.signal.aborted) setSwitchError(error.message);
     });
     return () => ctrl.abort();
-  }, [session, enteringDemo, switchAttempt]);
+  }, [session, enteringDemo, route.params, switchAttempt]);
 
   // Keep the workspace unmounted until the API accepts the restored session.
   useEffect(() => {
-    if (landing) return;
+    if (publicPage || recovering) return;
     let current = true;
     signInFromAccount()
       .then((user) => {
         if (!current || !user) return;
+        acceptedSession.current = user;
         setSession(user);
         if (parse(window.location.hash).page === "sign-in") go(afterSignIn(user));
       })
@@ -98,16 +104,19 @@ export function App() {
         if (current) setRestoring(false);
       });
     return () => { current = false; };
-  }, [landing]);
+  }, [publicPage, recovering]);
 
   useEffect(() => {
-    if (!restoring && needsSession && !session) {
-      go(hrefFor("sign-in", { next: window.location.hash }));
+    // A queued hashchange can render before React commits the accepted session.
+    const hash = window.location.hash;
+    if (!restoring && needsSession && !acceptedSession.current && workspacePage(parse(hash).page)) {
+      go(hrefFor("sign-in", { next: hash }), { replace: true });
     }
   }, [restoring, needsSession, session, route]);
 
   useEffect(() => {
     const expire = () => {
+      acceptedSession.current = undefined;
       setSession(undefined);
       setAuthError("Your workspace session expired. Sign in again.");
     };
@@ -159,6 +168,7 @@ export function App() {
     setAuthError("");
     try {
       await signOut();
+      acceptedSession.current = undefined;
       setSession(undefined);
       go(hrefFor("sign-in"));
     } catch {
@@ -185,27 +195,10 @@ export function App() {
     go(hrefFor("forecasts"));
   }, [refreshStatus, refreshWorkspace]);
 
-  if (landing) return <LandingPage />;
+  if (route.page === "landing") return <LandingPage />;
+  if (route.page === "demo") return <DemoPage />;
 
-  if (!session && restoring) return <main className="p-6" role="status">Checking your session…</main>;
-
-  if (route.page === "sign-in" || (needsSession && !session)) {
-    return (
-      <main className="h-full overflow-y-auto bg-frame px-5 py-4 text-text">
-        <a className="text-blue-deep underline" href="/">Kairos home</a>
-        <div className="mx-auto max-w-lg">
-          {authError && <p role="alert" className="mt-4 text-sm text-red">{authError}</p>}
-          <SignIn onSignIn={(user) => {
-            setAuthError("");
-            setSession(user);
-            go(afterSignIn(user));
-          }} />
-        </div>
-      </main>
-    );
-  }
-
-  if (enteringDemo && !session?.demo) {
+  if (enteringDemo && session && !session.demo) {
     return <main className="mx-auto mt-12 max-w-lg rounded-2xl bg-card p-6">
       <h1 className="text-2xl font-semibold">Sample workspace</h1>
       {switchError ? <div className="mt-3 space-y-3 text-sm">
@@ -240,7 +233,7 @@ export function App() {
           <span className="font-semibold">{session?.workspace?.name}</span>
           <nav aria-label="Workspace" className="flex flex-wrap gap-4 text-sm text-blue-deep">
             {workspaceStatus.data?.forecast_ready && <a className="underline" href={hrefFor("forecasts")}>Forecasts</a>}
-            {session?.sample_available && <a className="underline" href={hrefFor("demo")}>Explore sample data</a>}
+            {session?.sample_available && <a className="underline" href={hrefFor("sample")}>Explore sample data</a>}
             <button type="button" className="underline" onClick={() => void leaveAccount()}>Sign out</button>
           </nav>
         </header>
@@ -267,17 +260,45 @@ export function App() {
     </main>;
   }
 
+
+  if (!session && restoring && !recovering) return <main className="mx-auto max-w-lg p-6">
+    <p role="status" className="text-lg font-semibold">Connecting to your workspace…</p>
+    <p className="mt-2 text-text-2">If the hosted API is starting up, this can take a minute.</p>
+    <a className="mt-4 inline-block text-blue-deep underline" href={hrefFor("demo")}>Explore the sample while you wait</a>
+  </main>;
+
+  if (route.page === "sign-in" || (needsSession && !session)) {
+    return (
+      <main className="h-full overflow-y-auto bg-frame px-5 py-4 text-text">
+        <a className="text-blue-deep underline" href="/">Kairos home</a>
+        <div className="mx-auto max-w-lg">
+          {authError && <p role="alert" className="mt-4 text-sm text-red">{authError}</p>}
+          <SignIn recovery={recovering ? recovery ?? { token: null } : undefined} onSignIn={(user) => {
+            setAuthError("");
+            acceptedSession.current = user;
+            setSession(user);
+            go(afterSignIn(user), { replace: true });
+          }} />
+        </div>
+      </main>
+    );
+  }
+
   let page;
   switch (route.page) {
     case "upload":
       page = session?.scopes.includes("admin") ? <UploadPage onDataChanged={refreshWorkspace} onPublished={refreshWorkspace} />
-        : <p role="alert" className="p-4">Upload requires workspace admin access.</p>;
+        : <section className="rounded-2xl bg-card p-6">
+          <h1 className="text-2xl font-semibold">Upload planning data</h1>
+          <p className="my-3 text-text-2">Upload requires workspace admin access. Ask your workspace administrator for access.</p>
+          <a className="text-blue-deep underline" href={hrefFor("overview")}>Return to Overview</a>
+        </section>;
       break;
     case "copilot":
       page = <CopilotPage stores={stores} store={store} defaultSku={worklist.data?.items[0]?.sku_id} privateSession={!!session} canPlan={session?.scopes.includes("plan") ?? false} initialQuestion={route.params.get("q") ?? undefined} />;
       break;
     case "forecasts":
-      page = <ForecastsPage key={store} store={store} model={model} focus={route.params.get("focus") ?? undefined} />;
+      page = <ForecastsPage key={store} store={store} model={model} catalog={catalog} focus={route.params.get("focus") ?? undefined} />;
       break;
     case "inventory":
       page = <InventoryPage key={store} store={store} categories={[...new Set(catalog.data?.skus.map((sku) => sku.category))].sort()} view={view} onView={(v) => go(hrefFor("inventory", { view: v }))} />;
@@ -286,7 +307,7 @@ export function App() {
       page = <DecisionsPage store={store} session={session} />;
       break;
     case "sku":
-      page = <SkuPage onPolicySaved={worklist.reload} key={`${route.store}/${route.sku}`} store={route.store!} sku={route.sku!} signedIn={!!session} canPlan={session?.scopes.includes("plan") ?? false} />;
+      page = <SkuPage catalog={catalog} worklist={worklist} onPolicySaved={worklist.reload} key={`${route.store}/${route.sku}`} store={route.store!} sku={route.sku!} signedIn={!!session} canPlan={session?.scopes.includes("plan") ?? false} />;
       break;
     default:
       page = <Dashboard store={store} model={model} worklist={worklist} />;
@@ -294,7 +315,7 @@ export function App() {
 
   return (
     <Currency.Provider value={model.data?.currency ?? "USD"}>
-      <Shell key={session ? JSON.stringify([session.tenant, session.subject, session.scopes]) : "guest"} page={route.page} store={store} stores={stores} onStore={onStore} model={model.data} alerting={alerting} session={session} onSignOut={() => void leaveAccount()}>
+      <Shell key={session ? JSON.stringify([session.tenant, session.subject, session.scopes]) : "guest"} page={route.page} store={store} stores={stores} onStore={onStore} model={model.data} modelLoading={model.loading} alerting={alerting} session={session} onSignOut={() => void leaveAccount()}>
         {session?.demo ? <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-blue-soft px-4 py-2 text-sm">
           <p><strong>Sample workspace.</strong> Forecasts use synthetic retail data.</p>
           <button type="button" onClick={() => void leaveSample()} className="text-blue-deep underline">Back to my workspace</button>

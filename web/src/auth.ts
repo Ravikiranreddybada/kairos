@@ -29,12 +29,13 @@ export async function signInWithGoogle() {
   check(await (await auth()).signIn.social({ provider: "google", callbackURL: back, errorCallbackURL: back }));
 }
 
-export async function sendResetCode(email: string) {
-  check(await (await auth()).emailOtp.sendVerificationOtp({ email, type: "forget-password" }));
+export async function requestPasswordReset(email: string) {
+  const redirectTo = new URL("/?reset=1", window.location.origin).href;
+  check(await (await auth()).requestPasswordReset({ email, redirectTo }));
 }
 
-export async function resetPassword(email: string, otp: string, password: string) {
-  check(await (await auth()).emailOtp.resetPassword({ email, otp, password }));
+export async function resetPassword(token: string, newPassword: string) {
+  check(await (await auth()).resetPassword({ token, newPassword }));
 }
 
 export async function accountSignedIn() {

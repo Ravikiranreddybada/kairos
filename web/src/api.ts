@@ -27,11 +27,16 @@ async function withSession(init?: RequestInit): Promise<RequestInit> {
   return { ...init, headers };
 }
 
-const readSession = (credential: string, demo = false) =>
-  getJson<Session>("/v1/session", {
-    headers: demo ? { Authorization: credential, "X-Kairos-Workspace": "demo" } : { Authorization: credential },
-    cache: "no-store",
-  });
+async function readSession(credential: string, demo = false) {
+  const init: RequestInit = { headers: demo ? { Authorization: credential, "X-Kairos-Workspace": "demo" } : { Authorization: credential }, cache: "no-store" };
+  try {
+    return await getJson<Session>("/v1/session", init);
+  } catch (error) {
+    // Render may finish waking after the first gateway timeout. Session reads are safe to retry.
+    if (!(error instanceof ApiError) || ![502, 503, 504].includes(error.status)) throw error;
+    return getJson<Session>("/v1/session", init);
+  }
+}
 
 export async function switchSample(demo: boolean, signal?: AbortSignal): Promise<Session> {
   const current = authorization;

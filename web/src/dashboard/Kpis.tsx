@@ -50,7 +50,7 @@ function Kpi({ label, value, note, sub, icon: I, tone, href }: KpiProps) {
       </div>
       <p className="mt-2.5 flex items-baseline gap-2 lg:mt-[16px]">
         {value === null ? (
-          <span className="skeleton inline-block h-7 w-24 animate-pulse" aria-label="Loading" />
+          <span className="skeleton inline-block h-7 w-24 animate-pulse" aria-hidden />
         ) : (
           <span className="tnum text-[25px] leading-[30px] font-medium tracking-[-0.01em] text-text">{value}</span>
         )}

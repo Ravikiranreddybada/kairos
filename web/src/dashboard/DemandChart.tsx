@@ -89,7 +89,10 @@ export function DemandChart({ store, skus, sku, onSku, pending }: Props) {
       {fc.data ? (
         <Plot data={fc.data} onOpen={() => go(skuHref(store, fc.data!.sku_id))} />
       ) : pending || (fc.loading && sku) ? (
-        <div className="skeleton mt-6 flex-1 animate-pulse" aria-label="Loading forecast" />
+        <div role="status" className="mt-6 flex min-h-[180px] flex-1">
+          <span className="sr-only">Loading forecast</span>
+          <div aria-hidden className="skeleton flex-1 animate-pulse" />
+        </div>
       ) : (
         <Empty
           error={!!fc.error && fc.error !== "no-sku"}

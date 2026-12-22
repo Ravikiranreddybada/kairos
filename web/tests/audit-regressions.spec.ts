@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { signIn } from "./workspace-sign-in";
 
@@ -214,4 +215,78 @@ test("a new account imports its own data and can opt into the sample", async ({ 
   await page.getByRole("button", { name: "Back to my workspace" }).click();
   await expect(page.getByText("Sample workspace.", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Store NORTH1", exact: true })).toBeVisible();
+});
+
+test("the public walkthrough stays available without workspace services", async ({ page }) => {
+  const workspaceRequests: string[] = [];
+  await page.route(/\/(v1|neon-auth)\//, (route) => {
+    workspaceRequests.push(new URL(route.request().url()).pathname);
+    return route.abort();
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Explore the read-only demo" }).click();
+  await expect(page.getByRole("heading", { name: "Demand forecast", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "See the reorder recommendation" }).click();
+  await expect(page.getByRole("heading", { name: "Why replenish SKU011?" })).toBeVisible();
+  await page.getByRole("button", { name: "Follow the order through receipt" }).click();
+  await expect(page.getByRole("heading", { name: "Example decision record" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Outcome recorded" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download upload-ready sample CSVs" })).toHaveAttribute("href", "/data/kairos-planning-sample.zip");
+  expect(workspaceRequests).toEqual([]);
+});
+
+test("password recovery requests a native link and removes the callback token from the URL", async ({ page, baseURL }) => {
+  let email: string | undefined;
+  let redirectTo: string | undefined;
+  let recovered = false;
+  await page.route("**/neon-auth/request-password-reset", (route) => {
+    ({ email, redirectTo } = route.request().postDataJSON());
+    return route.fulfill({ json: { status: true } });
+  });
+  await page.route("**/neon-auth/reset-password", (route) => {
+    const body = route.request().postDataJSON();
+    recovered = body.token === "test-reset-token" && body.newPassword === "test-new-password";
+    return route.fulfill({ json: { status: true } });
+  });
+  await page.goto("/#/sign-in");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await page.getByLabel("Email", { exact: true }).fill("reviewer@example.invalid");
+  await page.getByRole("button", { name: "Email reset link" }).click();
+  await expect(page.getByRole("status")).toContainText("a reset link is on its way");
+  expect(email).toBe("reviewer@example.invalid");
+  expect(redirectTo).toBe(new URL("/?reset=1", baseURL).href);
+
+  await page.goto("/?reset=1&token=test-reset-token");
+  await expect(page).toHaveURL(/\/#\/sign-in\?reset=1$/);
+  await page.getByLabel("New password", { exact: true }).fill("test-new-password");
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByRole("status")).toHaveText("Password changed. Sign in with the new one.");
+  expect(recovered).toBe(true);
+});
+
+test("workspace-key sign-in retries once when the hosted API first times out", async ({ page }) => {
+  await page.route("**/v1/session", (route) => route.fulfill({ status: 504 }), { times: 1 });
+  await page.goto("/#/inventory?view=order");
+  await signIn(page);
+  await expect(page).toHaveURL(/#\/inventory\?view=order$/);
+  await expect(page.getByRole("heading", { name: "Inventory at S01" })).toBeVisible();
+});
+
+
+test("Overview loading placeholders have valid accessibility semantics", async ({ page }) => {
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/v1/model", async (route) => {
+    await delayed;
+    await route.continue();
+  });
+  try {
+    await page.goto("/#/");
+    await signIn(page);
+    await expect(page.getByText("Loading forecast coverage", { exact: true })).toBeAttached();
+    const result = await new AxeBuilder({ page }).withRules(["aria-prohibited-attr"]).analyze();
+    expect(result.violations).toEqual([]);
+  } finally {
+    release();
+  }
 });

@@ -17,7 +17,7 @@ See [deployment](docs/07-runbooks/deployment.md#live-demo-deployed-2026-12-08-fr
 2. Open the [reorder worklist](https://kairos-web-mu.vercel.app/#/inventory?view=risk) and drill into a recommendation.
 3. Ask the [copilot](https://kairos-web-mu.vercel.app/#/copilot) which SKUs at S01 carry the most stockout risk, then open its source.
 
-The landing page is public. Workspace views and data require sign-in. In a deployment with durable workspace storage, new accounts can create a private workspace, upload and validate CSVs, and generate their first forecast. The sample workspace is a separate read-only option. See the [workspace verification guide](docs/07-runbooks/portfolio-verification.md).
+The landing page and [read-only walkthrough](https://kairos-web-mu.vercel.app/#/demo) are public. Workspace views and data require sign-in. New accounts can create a private workspace, upload and validate CSVs, and generate their first forecast. The sample workspace is a separate read-only option. See the [workspace verification guide](docs/07-runbooks/portfolio-verification.md).
 
 ![Kairos inventory worklist showing reorder recommendations on a phone](docs/images/planner-worklist.png)
 

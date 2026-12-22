@@ -57,7 +57,7 @@ export function WorkspaceSetup({ onCreated, onSignOut, sampleAvailable, authErro
               <li>Upload and review your CSVs</li>
               <li>Generate forecasts</li>
             </ol>
-            {sampleAvailable && <a href={hrefFor("demo")} className="mt-5 inline-block text-blue-deep underline">Explore sample data</a>}
+            {sampleAvailable && <a href={hrefFor("sample")} className="mt-5 inline-block text-blue-deep underline">Explore sample data</a>}
           </aside>
         </div>
       </div>

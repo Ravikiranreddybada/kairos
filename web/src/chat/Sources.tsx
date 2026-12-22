@@ -79,9 +79,10 @@ function Evidence({ cacheKey, call, citations }: { cacheKey: string; call: ToolC
       {call.is_error ? (
         <p className="text-[13px] text-red">This tool call failed. The answer did not use it.</p>
       ) : state.kind === "loading" ? (
-        <div aria-label="Loading evidence" className="grid gap-2">
-          <div className="h-20 rounded-[12px] bg-card-2" />
-          <div className="h-3 w-2/3 rounded-full bg-card-2" />
+        <div role="status" className="grid gap-2">
+          <span className="sr-only">Loading evidence</span>
+          <div className="h-20 rounded-[12px] bg-card-2" aria-hidden />
+          <div className="h-3 w-2/3 rounded-full bg-card-2" aria-hidden />
         </div>
       ) : state.kind === "error" ? (
         <p className="text-[13px] text-text-2">Could not re-read this evidence. {state.message}</p>

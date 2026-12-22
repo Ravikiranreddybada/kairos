@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 //   #/sku/S01/SKU011        one series in depth
 //   #/copilot?q=...         chat, optionally asking q on arrival
 
-export type Page = "overview" | "forecasts" | "inventory" | "decisions" | "copilot" | "sku" | "sign-in" | "upload" | "demo" | "landing" | "not-found";
+export type Page = "overview" | "forecasts" | "inventory" | "decisions" | "copilot" | "sku" | "sign-in" | "upload" | "demo" | "sample" | "landing" | "not-found";
 
 export interface Route {
   page: Page;
@@ -17,7 +17,7 @@ export interface Route {
   params: URLSearchParams;
 }
 
-const PAGES: Page[] = ["overview", "forecasts", "inventory", "decisions", "copilot", "sign-in", "upload", "demo"];
+const PAGES: Page[] = ["overview", "forecasts", "inventory", "decisions", "copilot", "sign-in", "upload", "demo", "sample"];
 
 export function parse(hash: string): Route {
   if (!hash) return { page: "landing", params: new URLSearchParams() };
@@ -47,8 +47,13 @@ export const askHref = (question: string) => hrefFor("copilot", { q: question })
 export const storeForQuestion = (store: string) => /^S\d{2,5}$/i.test(store) ? store : `store: ${store}`;
 export const skuForQuestion = (sku: string) => /^SKU\d{3,8}$/i.test(sku) ? sku : `SKU: ${sku}`;
 
-export function go(href: string) {
-  window.location.hash = href;
+export function go(href: string, { replace = false } = {}) {
+  if (!replace) {
+    window.location.hash = href;
+  } else if (href !== window.location.hash) {
+    history.replaceState(history.state, "", href);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }
 }
 
 export function useHashRoute(): Route {

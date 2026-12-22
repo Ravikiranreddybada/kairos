@@ -62,7 +62,10 @@ export function CoverageGauge({ model, health }: { model: Load<ChampionModel>; h
     <Card id="coverage" title="Forecast Coverage" onRefresh={refresh} href={hrefFor("forecasts")} hrefLabel="Model" ask="Is the forecast model drifting?" className="lg:h-[351px]">
       {cov == null ? (
         model.loading ? (
-          <div className="skeleton mx-auto mt-8 h-[180px] w-full max-w-[388px] animate-pulse" aria-label="Loading" />
+          <div role="status">
+            <span className="sr-only">Loading forecast coverage</span>
+            <div className="skeleton mx-auto mt-8 h-[180px] w-full max-w-[388px] animate-pulse" aria-hidden />
+          </div>
         ) : (
           <Empty error={!!model.error} title="Coverage unavailable" detail={model.error ?? "The champion model has no backtest coverage."} />
         )

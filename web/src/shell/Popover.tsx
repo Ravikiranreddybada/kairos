@@ -55,7 +55,11 @@ export function Popover({ label, button, buttonClassName, panelClassName = "", a
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={(event) => {
+          // WebKit does not focus buttons on click. Keep arrow keys on the open trigger.
+          event.currentTarget.focus();
+          setOpen((o) => !o);
+        }}
         className={buttonClassName}
       >
         {button}

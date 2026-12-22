@@ -23,7 +23,8 @@ export function LandingPage() {
             Sign in to the workspace <ArrowRight size={17} aria-hidden />
           </a>
           <p className="max-w-xl text-sm text-text-2">Create a private workspace, upload your CSV exports, and review the data before generating forecasts.</p>
-          <a href={hrefFor("demo")} className="w-fit text-sm font-medium text-blue-deep underline">Explore sample data</a>
+          <a href={hrefFor("demo")} className="w-fit text-sm font-medium text-blue-deep underline">Explore the read-only demo</a>
+          <a href="/data/kairos-planning-sample.zip" download className="w-fit text-sm text-blue-deep underline">Download upload-ready sample CSVs</a>
         </section>
         <section aria-label="Planning features" className="grid gap-4 border-t border-line-2 py-8 sm:grid-cols-3">
           {features.map(({ icon: Icon, title, detail }) => (

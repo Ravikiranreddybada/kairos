@@ -111,6 +111,7 @@ export function UploadPage({ status, onDataChanged, onPublished }: {
       </div>
       <Card id="csv-upload" title="Upload CSV files">
         <p className="mt-2 text-sm text-text-2">Use stores.csv, suppliers.csv, skus.csv, sales.csv and inventory.csv. Upload related files together, or load stores, suppliers, and SKUs before sales and inventory. You can upload up to 4 MB at a time.</p>
+        <p className="mt-2 text-sm text-text-2"><a href="/data/kairos-planning-sample.zip" download className="text-blue-deep underline">Download sample CSVs</a> and unzip them before uploading to a test workspace.</p>
         {status?.templates && <details className="mt-3 text-sm text-text-2">
           <summary className="cursor-pointer font-medium text-text">Download CSV headers</summary>
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2">

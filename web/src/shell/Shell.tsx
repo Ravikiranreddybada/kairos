@@ -13,6 +13,7 @@ interface Props {
   stores: string[];
   onStore: (s: string) => void;
   model?: ChampionModel;
+  modelLoading: boolean;
   alerting: boolean;
   session?: Session;
   onSignOut: () => void;
@@ -20,19 +21,21 @@ interface Props {
 }
 
 /** Says so when the data behind the forecast is more than a week old. */
-function StaleData({ end }: { end?: string }) {
-  if (!end) return null;
+function StaleData({ end, loading }: { end?: string; loading: boolean }) {
+  if (!end) return <p role="status" className="mb-3 min-h-[54px] px-4 py-2 text-[13px] text-text-2 sm:min-h-[36px]">
+    {loading ? "Loading forecast data…" : "Forecast date unavailable."}
+  </p>;
   const days = Math.floor((Date.now() - isoDay(end).getTime()) / 86_400_000);
   const date = isoDay(end).toLocaleDateString(undefined, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
   return (
-    <p role="status" className={`mb-3 rounded-2xl px-4 py-2 text-[13px] ${days > 7 ? "bg-amber-soft text-text" : "text-text-2"}`}>
+    <p role="status" className={`mb-3 min-h-[54px] rounded-2xl px-4 sm:min-h-[36px] py-2 text-[13px] ${days > 7 ? "bg-amber-soft text-text" : "text-text-2"}`}>
       Forecast data as of {date}.{days > 7 && ` Data is ${days} days old. Forecasts and order advice are out of date.`}
     </p>
   );
 }
 
 /** App frame: top bar, icon rail, and a scrolling content area that pages render into. */
-export function Shell({ page, store, stores, onStore, model, alerting, session, onSignOut, children }: Props) {
+export function Shell({ page, store, stores, onStore, model, modelLoading, alerting, session, onSignOut, children }: Props) {
   const [theme, setTheme] = useTheme();
   const main = useRef<HTMLElement>(null);
   const previousPage = useRef(page);
@@ -49,6 +52,7 @@ export function Shell({ page, store, stores, onStore, model, alerting, session, 
         stores={stores}
         onStore={onStore}
         model={model}
+        modelLoading={modelLoading}
         alerting={alerting}
         theme={theme}
         onTheme={setTheme}
@@ -57,8 +61,8 @@ export function Shell({ page, store, stores, onStore, model, alerting, session, 
       />
       <div className="flex min-h-0 flex-1 gap-6 pt-3 lg:pt-5">
         <Rail page={page} theme={theme} onTheme={setTheme} />
-        <main ref={main} id="content" tabIndex={-1} className={`min-w-0 flex-1 overflow-y-auto pb-5 [scrollbar-gutter:stable] ${page === "copilot" ? "flex flex-col" : ""}`}>
-          <StaleData end={model?.data?.end} />
+        <main ref={main} id="content" tabIndex={-1} className={`min-w-0 flex-1 overflow-y-auto pb-5 [scrollbar-gutter:stable] [overflow-anchor:none] ${page === "copilot" ? "flex flex-col" : ""}`}>
+          <StaleData end={model?.data?.end} loading={modelLoading} />
           {children}
         </main>
       </div>

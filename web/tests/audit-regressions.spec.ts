@@ -193,7 +193,7 @@ test("a new account imports its own data and can opt into the sample", async ({ 
     return route.fulfill({ json: [] });
   });
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Explore sample data" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Explore the read-only demo" })).toBeVisible();
   await page.getByRole("link", { name: "Sign in to the workspace" }).click();
   await page.getByLabel("Email", { exact: true }).fill(account.user.email);
   await page.getByLabel("Password", { exact: true }).fill("correct-test-password");
@@ -209,7 +209,7 @@ test("a new account imports its own data and can opt into the sample", async ({ 
   await expect(page.getByRole("heading", { name: "Forecasts at NORTH1" })).toBeVisible();
   await expect(page.getByRole("link", { name: /DRINK-7.*37 units/ })).toBeVisible();
 
-  await page.goto("/#/demo");
+  await page.getByRole("link", { name: "Explore sample data" }).click();
   await expect(page.getByText("Sample workspace.", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Store S01", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Back to my workspace" }).click();

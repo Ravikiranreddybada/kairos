@@ -14,6 +14,7 @@ from kairos.api.dependencies import (
     idempotent_write,
     on_query_pool,
     read_system,
+    session_system,
 )
 from kairos.api.idempotency import IdempotentCall
 from kairos.api.keystore import Principal
@@ -31,13 +32,16 @@ router = APIRouter()
 # Writes accept an ``Idempotency-Key`` so a retried request happens once.
 @router.get("/v1/session", tags=["auth"])
 async def session(
-    response: Response, s: System = Depends(read_system),
+    response: Response, s: System = Depends(session_system),
     principal: Principal = Depends(require_api_key),
 ) -> dict[str, Any]:
     response.headers["Cache-Control"] = "no-store"
     settings = s.settings
     return {
-        "subject": principal.subject, "tenant": settings.tenant_id, "scopes": sorted(principal.scopes),
+        "subject": principal.subject, "tenant": principal.tenant_id, "scopes": sorted(principal.scopes),
+        "workspace": ({"name": principal.workspace_name} if principal.personal_tenant else None),
+        "demo": principal.demo,
+        "sample_available": bool(getattr(settings, "demo_data_dir", None)),
         "account": {
             "signup": settings.oidc_signup_url,
             "reset": settings.oidc_password_reset_url,

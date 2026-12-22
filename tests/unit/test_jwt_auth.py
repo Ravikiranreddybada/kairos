@@ -45,3 +45,26 @@ def test_jwt_rejects_unsigned_tokens():
     token = jwt.encode({"sub": "user-1"}, key="", algorithm="none")
     with pytest.raises(ValueError):
         verifier.verify(token)
+
+
+def test_unscoped_accounts_have_stable_personal_tenants():
+    private, public = _keys()
+    verifier = JWTVerifier(
+        "https://issuer.test", "kairos", public_key=public, admin_emails=["owner@example.invalid"],
+    )
+
+    def account(subject, **assigned):
+        claims = {
+            "sub": subject, "iss": "https://issuer.test", "aud": "kairos",
+            "exp": datetime.now(UTC) + timedelta(minutes=5), "email": "owner@example.invalid",
+            "emailVerified": True, **assigned,
+        }
+        return verifier.verify(jwt.encode(claims, private, algorithm="RS256"))
+
+    first = account("user-1")
+    assert first.personal_tenant is not None and first.personal_tenant.startswith("account-")
+    assert account("user-1").personal_tenant == first.personal_tenant
+    assert account("user-2").personal_tenant != first.personal_tenant
+    assert first.scopes == frozenset({"read"})
+    assert "admin" in account("user-1", tenant_id="acme").scopes
+    assert verifier.verify(_token(private, tenant_id="acme")).personal_tenant is None

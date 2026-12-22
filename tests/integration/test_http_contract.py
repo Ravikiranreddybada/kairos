@@ -51,6 +51,8 @@ ROUTES = [
     ("GET", "/v1/inventory/settings/{store_id}/{sku_id}", "/v1/inventory/settings/S01/SKU001", None, 200),
     ("PUT", "/v1/inventory/settings/{store_id}/{sku_id}", "/v1/inventory/settings/S01/SKU001", {"service_level": 1}, 422),
     ("GET", "/v1/sales/totals", "/v1/sales/totals?group_by=category", None, 200),
+    ("POST", "/v1/workspace", "/v1/workspace", {"name": "Warehouse"}, 403),
+    ("GET", "/v1/workspace/status", "/v1/workspace/status", None, 403),
     ("GET", "/v1/session", "/v1/session", None, 200),
     ("POST", "/v1/admin/ingest/csv", "/v1/admin/ingest/csv", {"files": [{"name": "sales.csv", "text": "invalid"}]}, 403),
     ("POST", "/v1/decisions/proposals/{proposal_id}/{stage}", "/v1/decisions/proposals/PO-missing/ordered", {}, 404),

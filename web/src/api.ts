@@ -7,25 +7,53 @@ export interface Session {
   subject: string;
   tenant: string;
   scopes: string[];
+  workspace?: { name: string | null } | null;
+  demo?: boolean;
+  sample_available?: boolean;
   account?: { signup?: string; reset?: string; manage?: string };
 }
 
 // Set only while signed in: a pasted key, or a short-lived account token that is renewed on demand.
 let authorization: (() => Promise<string>) | undefined;
 let usingAccount = false;
+let viewingDemo = false;
 
 async function withSession(init?: RequestInit): Promise<RequestInit> {
   const headers = new Headers(init?.headers);
-  if (authorization && !headers.has("Authorization")) headers.set("Authorization", await authorization());
+  if (authorization && !headers.has("Authorization")) {
+    if (viewingDemo) headers.set("X-Kairos-Workspace", "demo");
+    headers.set("Authorization", await authorization());
+  }
   return { ...init, headers };
 }
 
-const readSession = (credential: string) =>
-  getJson<Session>("/v1/session", { headers: { Authorization: credential }, cache: "no-store" });
+const readSession = (credential: string, demo = false) =>
+  getJson<Session>("/v1/session", {
+    headers: demo ? { Authorization: credential, "X-Kairos-Workspace": "demo" } : { Authorization: credential },
+    cache: "no-store",
+  });
+
+export async function switchSample(demo: boolean, signal?: AbortSignal): Promise<Session> {
+  const current = authorization;
+  if (!current) throw new Error("Sign in to access the sample workspace.");
+  const session = await readSession(await current(), demo);
+  if (current !== authorization || signal?.aborted) throw new Error("Workspace selection was interrupted.");
+  viewingDemo = demo;
+  return session;
+}
+
+export async function createWorkspace(name: string, key: string): Promise<Session> {
+  await getJson<{ name: string }>("/v1/workspace", {
+    ...post({ name }),
+    headers: { "content-type": "application/json", "Idempotency-Key": key },
+  });
+  return getJson<Session>("/v1/session", { cache: "no-store" });
+}
 
 export async function signIn(secret: string, oidc: boolean): Promise<Session> {
   const credential = `${oidc ? "Bearer" : "KairosKey"} ${secret.trim()}`;
   const session = await readSession(credential);
+  viewingDemo = false;
   authorization = async () => credential;
   usingAccount = false;
   return session;
@@ -44,6 +72,7 @@ export async function signInFromAccount(): Promise<Session | undefined> {
     return `Bearer ${token}`;
   };
   const session = await readSession(await bearer());
+  viewingDemo = false;
   authorization = bearer;
   usingAccount = true;
   return session;
@@ -51,6 +80,7 @@ export async function signInFromAccount(): Promise<Session | undefined> {
 
 export async function signOut() {
   if (usingAccount) await accountSignOut();
+  viewingDemo = false;
   authorization = undefined;
   usingAccount = false;
 }
@@ -83,6 +113,7 @@ async function readError(res: Response): Promise<ApiError> {
 
 function expireSession(current: typeof authorization, status: number) {
   if (status !== 401 || !current || current !== authorization) return;
+  viewingDemo = false;
   authorization = undefined;
   usingAccount = false;
   window.dispatchEvent(new Event("kairos:session-expired"));
@@ -460,8 +491,31 @@ export function decideOrder(
 
 export interface UploadReport {
   files: { source: string; status: string; rows_loaded: number; rows_quarantined: number; reasons: Record<string, number>; detail: string }[];
-  quality: { ready_to_train: boolean; coverage: { rows: number; stores: number; skus: number } };
+  quality: DataQuality;
 }
+
+export interface DataQuality {
+  ready_to_train: boolean;
+  train_blockers?: string[];
+  quarantine_rows?: number;
+  coverage: { rows: number; stores: number; skus: number };
+}
+
+interface TrainingJob {
+  id: string;
+  status: string;
+  error?: string;
+}
+
+export interface WorkspaceStatus {
+  forecast_ready: boolean;
+  quality: DataQuality;
+  job: TrainingJob | null;
+  templates?: Record<string, string[]>;
+}
+
+export const fetchWorkspaceStatus = (signal?: AbortSignal) =>
+  getJson<WorkspaceStatus>("/v1/workspace/status", { cache: "no-store" }, signal);
 
 export function uploadCsv(body: string, key: string) {
   return getJson<UploadReport>("/v1/admin/ingest/csv", {
@@ -471,10 +525,10 @@ export function uploadCsv(body: string, key: string) {
   });
 }
 
-export function startTraining() {
+export function startTraining(key: string) {
   return getJson<{ job_id?: string; detail: string }>("/v1/admin/train", {
     method: "POST",
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": key },
   });
 }
 
@@ -507,4 +561,4 @@ export const fetchCostComparison = (store: string, sku: string, signal?: AbortSi
   getJson<CostComparison>(`/v1/inventory/cost-comparison/${encodeURIComponent(store)}/${encodeURIComponent(sku)}`, undefined, signal);
 
 export const fetchTrainingJob = (id: string, signal?: AbortSignal) =>
-  getJson<{ status: string; error?: string }>(`/v1/admin/jobs/${encodeURIComponent(id)}`, undefined, signal);
+  getJson<TrainingJob>(`/v1/admin/jobs/${encodeURIComponent(id)}`, undefined, signal);

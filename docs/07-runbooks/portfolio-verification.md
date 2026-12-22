@@ -24,21 +24,23 @@ shows how data reach training and serving.
 
 ## Account and write checks
 
-Use a disposable workspace for writes. Public signup gives read access.
+Use a disposable workspace for writes. Run self-service onboarding checks on a deployment with
+durable workspace storage. A workspace owner can upload and generate forecasts for their tenant.
 A workspace administrator must provision distinct planner and approver identities.
-Upload requires admin access.
 
 | Check | Expected result |
 |---|---|
-| Guest opens Inventory and a SKU | Sign-in appears before workspace data or navigation. A successful sign-in returns to the requested page. |
+| Guest opens Inventory and a SKU | Sign-in appears before workspace data or navigation. A returning user with a published forecast opens the requested page. |
 | Guest calls a workspace read, proposal or chat endpoint | The API returns 401. |
-| Create an email account and sign in | The app recognizes the Neon session. A public account can browse and has no write controls. |
+| Create an email account and sign in | The app recognizes the Neon session and offers to create a private workspace. |
 | Reload a signed-in page | The application restores the account and reads its scopes from the API. |
 | Sign out and reload | The sign-in screen stays signed out. |
 | Continue with Google and complete consent | The browser returns to Kairos and the app restores the Neon session. |
 | Request a password reset using the test inbox | Enter the emailed code, choose a new password, sign in with the new password, and verify the old password fails. |
 | Planner proposes and tries to approve with the same identity | The proposal is recorded, and self-approval is refused. A distinct approver can approve. |
-| Admin uploads a fixture with valid and invalid rows | Valid rows load and invalid rows appear in quarantine. |
+| Create a workspace and upload a fixture with valid and invalid rows | The workspace starts empty. Valid rows load and invalid rows appear in quarantine. |
+| Generate the first forecast | The app opens Forecasts after publication. The store and SKU come from the imported data. |
+| Choose Explore sample data and then return to your workspace | The sample dashboard is labeled and has read-only access. Your workspace resumes with its own data. |
 
 The browser suite covers the account lifecycle with a controlled provider
 response and exercises the separate planner and approver workflow with local

@@ -33,6 +33,7 @@ from kairos.observability import get_logger
 from kairos.rag.index import HybridIndex
 from kairos.rag.tree import DocTree
 from kairos.tenancy import DEFAULT_TENANT, validate_tenant_id
+from kairos.workspaces import DEMO_TENANT
 
 log = get_logger(__name__)
 
@@ -237,6 +238,17 @@ class TenantSystems:
             if found is None:
                 if len(self._others) + 1 >= self.base.settings.max_tenants:
                     raise TooManyTenants(f"tenant limit of {self.base.settings.max_tenants} reached")
-                found = build(self.base.settings.for_tenant(tenant_id), shared=self.base.shared)
+                settings = self.base.settings.for_tenant(tenant_id)
+                warehouse = None
+                if tenant_id == DEMO_TENANT and settings.demo_data_dir:
+                    settings = settings.model_copy(update={
+                        "data_dir": settings.demo_data_dir,
+                        "warehouse_backend": "duckdb",
+                        "artifact_backend": "local",
+                        "ledger_backend": "local",
+                        "memory_backend": "local",
+                    })
+                    warehouse = Warehouse(settings.warehouse_path, read_only=True)
+                found = build(settings, wh=warehouse, shared=self.base.shared)
                 self._others[tenant_id] = found
             return found

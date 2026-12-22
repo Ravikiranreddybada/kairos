@@ -7,10 +7,10 @@ job (`kairos train`), MCP server (`kairos mcp`), eval (`kairos eval`).
 | Target | Contents | Used by |
 |---|---|---|
 | `runtime` (default) | Code, locked dependencies, migrations. No data | CI publish, compose, Kubernetes |
-| `demo` | `runtime` plus synthetic data and a trained champion | Render (`BUILD_TARGET=demo`), `make docker-demo` |
+| `demo` | `runtime` plus an isolated sample tenant with synthetic data and a trained champion | Render (`BUILD_TARGET=demo`), `make docker-demo` |
 
 A `runtime` container serves a champion only after it can reach one in the artifact store (S3, or
-the `/data` volume). Until then `/readyz` returns 503.
+the `/data` volume). Until then `/readyz` returns 503 unless the configured sample champion is available.
 
 ## Configuration before the first production start
 
@@ -115,9 +115,24 @@ manifest from the main branch.
 ## Public landing page and private planning workspace
 
 The landing page and sign-in form are public. Authenticated read access is required for all workspace
-pages and their APIs. New Neon accounts have read access. Planners need `read` and `plan`, and
-approvers need `read` and `approve`. Admin scope is required for data upload. Docker and Vite also
-forward the caller credential, so sign in with a workspace key for local use.
+pages and their APIs. New Neon accounts create a private workspace before uploading their first CSVs.
+Existing managed credentials keep their tenant and scopes. Planners need `read` and `plan`, and
+approvers need `read` and `approve`. A self-service owner can import and train their tenant. Docker
+and Vite forward the caller credential, so sign in with a workspace key for local use.
+
+For customer onboarding, put `KAIROS_DATA_DIR` on durable storage. Account workspace names and
+local model artifacts live there, along with the DuckDB warehouse when that backend is selected.
+Use a single API process with a local volume. The current free Render demo has an ephemeral
+filesystem and should not accept customer imports until it has durable storage. Training jobs are
+process-local. After a restart, the upload screen reloads stored validation and forecast status
+and can launch another run if an unfinished run did not publish.
+
+The optional sample dataset lives in `KAIROS_DEMO_DATA_DIR/tenants/sample-demo`. The Docker demo
+image provides it outside the writable data directory. For a local sample, seed and train with
+`KAIROS_DATA_DIR` pointed to that separate sample root and pass `--tenant sample-demo` to both CLI
+commands. Then set `KAIROS_DEMO_DATA_DIR` to the sample root when starting the API. Leave it unset
+to disable the sample API. To smoke-test the demo, add `X-Kairos-Workspace: demo` to each
+authenticated API request above. The header selects the configured sample with read scope only.
 
 For persistent local installs, mount the configured data directory. Docker Compose seeds an empty
 warehouse and trains when a champion is missing. With PostgreSQL apply migrations
@@ -127,9 +142,10 @@ role access to the tenant-scoped planning settings table. Local backups include 
 ### Accounts (Neon Auth, ADR-0041)
 
 On the API set `KAIROS_OIDC_ISSUER` and `KAIROS_OIDC_AUDIENCE` to the Neon Auth origin (scheme and host only),
-`KAIROS_OIDC_JWKS_URL` to `<auth url>/.well-known/jwks.json`, and `KAIROS_OIDC_ADMIN_EMAILS` to a JSON list of the
-emails that get write access, for example `["you@example.com"]` (they must sign in with Google, or be otherwise
-verified). Trust both the production web origin and any Vercel preview origin used for account testing with `neon neon-auth domain add https://<web host>`. The auth URL is written in
+`KAIROS_OIDC_JWKS_URL` to `<auth url>/.well-known/jwks.json`. Account tokens without workspace
+claims follow private onboarding. For managed access, use workspace keys or scoped OIDC tokens.
+`KAIROS_OIDC_ADMIN_EMAILS` applies to verified emails on tokens with an explicit `tenant_id` and no
+`scope` claim. Trust both the production web origin and any Vercel preview origin used for account testing with `neon neon-auth domain add https://<web host>`. The auth URL is written in
 `web/api/auth.ts` (override: Vercel env `KAIROS_NEON_AUTH_URL`) and `web/vite.config.ts`; change both if the Neon branch changes.
 
 Build the refreshable synthetic image with `make docker-demo`. It passes the latest completed UTC

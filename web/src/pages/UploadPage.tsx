@@ -1,15 +1,30 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { fetchTrainingJob, startTraining, uploadCsv, type UploadReport } from "../api";
+import { fetchTrainingJob, startTraining, uploadCsv, type UploadReport, type WorkspaceStatus } from "../api";
 import { Card } from "../dashboard/Card";
 
-export function UploadPage({ onDataChanged }: { onDataChanged: () => void }) {
+const PRIMARY = "rounded-xl bg-blue-action px-4 py-2 font-medium text-white disabled:opacity-60";
+const UPLOAD_LIMIT = 4_000_000;
+
+export function UploadPage({ status, onDataChanged, onPublished }: {
+  status?: WorkspaceStatus;
+  onDataChanged: () => void;
+  onPublished: () => void;
+}) {
   const [report, setReport] = useState<UploadReport>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [training, setTraining] = useState("");
-  const [job, setJob] = useState<string>();
+  const [job, setJob] = useState<string>(() => {
+    const run = status?.job;
+    return run?.status === "queued" || run?.status === "running" ? run.id : "";
+  });
   const [pollError, setPollError] = useState("");
   const lastUpload = useRef<{ body: string; key: string }>();
+  const trainKey = useRef<string>();
+  const personal = !!status;
+  const quality = report?.quality ?? status?.quality;
+  const priorFailure = status?.job?.status === "failed" ? status.job.error : "";
+  const [showPriorFailure, setShowPriorFailure] = useState(true);
   useEffect(() => {
     if (!job || pollError) return;
     const ctrl = new AbortController();
@@ -19,16 +34,17 @@ export function UploadPage({ onDataChanged }: { onDataChanged: () => void }) {
         const result = await fetchTrainingJob(id, ctrl.signal);
         if (ctrl.signal.aborted) return;
         if (result.status === "succeeded") {
-          onDataChanged();
-          setTraining("Training finished. Open Forecasts to see the current champion.");
+          setTraining(personal ? "Forecast published." : "Training finished. Forecasts show the current champion.");
+          onPublished();
         } else if (result.status === "failed") {
           setTraining("");
           setError(result.error ?? "Training failed.");
         } else {
-          timer = window.setTimeout(() => void check(id), 1500);
+          setTraining("Generating forecasts. This can take a few minutes.");
+          timer = window.setTimeout(() => void check(id), 2000);
           return;
         }
-        setJob(undefined);
+        setJob("");
       } catch (err) {
         if (ctrl.signal.aborted) return;
         setPollError((err as Error).message);
@@ -36,22 +52,31 @@ export function UploadPage({ onDataChanged }: { onDataChanged: () => void }) {
     }
     void check(job);
     return () => { ctrl.abort(); if (timer != null) window.clearTimeout(timer); };
-  }, [job, pollError, onDataChanged]);
+  }, [job, pollError, personal, onPublished]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || job) return;
     setBusy(true);
     setError("");
-    setReport(undefined);
+    setShowPriorFailure(false);
     setTraining("");
     try {
       const input = new FormData(event.currentTarget);
       const selected = input.getAll("files").filter((file): file is File => file instanceof File && file.size > 0);
       if (!selected.length) throw new Error("Choose at least one non-empty CSV file.");
+      if (selected.length > 12) throw new Error("Choose up to 12 CSV files per upload.");
+      if (selected.reduce((size, file) => size + file.size, 0) > UPLOAD_LIMIT) {
+        throw new Error("Upload up to 4 MB at a time. Split large files into batches.");
+      }
       const files = await Promise.all(selected.map(async (file) => ({ name: file.name, text: await file.text() })));
       const body = JSON.stringify({ files });
+      if (new TextEncoder().encode(body).length > UPLOAD_LIMIT) {
+        throw new Error("Upload up to 4 MB at a time. Split large files into batches.");
+      }
       if (lastUpload.current?.body !== body) lastUpload.current = { body, key: crypto.randomUUID() };
       setReport(await uploadCsv(body, lastUpload.current.key));
+      trainKey.current = undefined;
       onDataChanged();
     } catch (err) {
       setError((err as Error).message);
@@ -61,12 +86,16 @@ export function UploadPage({ onDataChanged }: { onDataChanged: () => void }) {
   }
 
   async function train() {
+    if (busy || job) return;
     setBusy(true);
     setError("");
+    setShowPriorFailure(false);
+    trainKey.current ??= crypto.randomUUID();
     try {
-      const result = await startTraining();
-      setJob(result.job_id);
-      setTraining(result.job_id ? `Training queued as job ${result.job_id}.` : result.detail);
+      const result = await startTraining(trainKey.current);
+      trainKey.current = undefined;
+      setJob(result.job_id ?? "");
+      setTraining(result.job_id ? "Generating forecasts. This can take a few minutes." : result.detail);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -75,39 +104,60 @@ export function UploadPage({ onDataChanged }: { onDataChanged: () => void }) {
   }
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-4">
-      <h1 className="text-2xl font-semibold">Upload planning data</h1>
+    <div className="mx-auto grid max-w-4xl gap-5 pb-8">
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Upload planning data</h1>
+        <p className="mt-2 max-w-xl text-text-2">Bring daily sales and product, store, and supplier records. Add an inventory snapshot to get reorder recommendations.</p>
+      </div>
       <Card id="csv-upload" title="Upload CSV files">
-        <p className="mt-2 text-sm text-text-2">For a new workspace, upload stores.csv, suppliers.csv, skus.csv, sales.csv and inventory.csv together.</p>
-        <form onSubmit={upload} className="mt-4 flex flex-wrap items-center gap-3">
-          <label className="grid min-w-0 max-w-full gap-1 text-sm">Planning CSV files
-            <input name="files" type="file" accept=".csv,text/csv" multiple required className="min-w-0 max-w-full" />
+        <p className="mt-2 text-sm text-text-2">Use stores.csv, suppliers.csv, skus.csv, sales.csv and inventory.csv. Upload related files together, or load stores, suppliers, and SKUs before sales and inventory. You can upload up to 4 MB at a time.</p>
+        {status?.templates && <details className="mt-3 text-sm text-text-2">
+          <summary className="cursor-pointer font-medium text-text">Download CSV headers</summary>
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+            {Object.entries(status.templates).map(([name, columns]) => <li key={name}>
+              <a className="text-blue-deep underline" href={`data:text/csv;charset=utf-8,${encodeURIComponent(columns.join(",") + "\n")}`} download={name}>{name}</a>
+            </li>)}
+          </ul>
+          <p className="mt-2">Use YYYY-MM-DD dates. Include zero-sale days and mark stockouts in your sales file.</p>
+        </details>}
+        <form onSubmit={upload} className="mt-5 flex flex-wrap items-end gap-3">
+          <label className="grid min-w-0 max-w-full gap-2 text-sm">Planning CSV files
+            <input name="files" type="file" accept=".csv,text/csv" multiple required disabled={busy || !!job} className="min-w-0 max-w-full rounded-xl border border-line-2 p-2" />
           </label>
-          <button type="submit" disabled={busy || !!job} className="rounded-xl bg-blue-action px-4 py-2 text-white">{busy ? "Working…" : "Upload and validate"}</button>
+          <button type="submit" disabled={busy || !!job} className={PRIMARY}>Upload and validate</button>
         </form>
-        {error && <p className="mt-3 text-red" role="alert">{error}</p>}
+        {error && <p className="mt-3 text-sm text-red" role="alert">{error}</p>}
+        {showPriorFailure && priorFailure && <p className="mt-3 text-sm text-red" role="alert">{priorFailure}</p>}
       </Card>
-      {report && (
+      {(report || (quality && quality.coverage.rows > 0)) && (
         <Card id="data-quality" title="Data quality">
-          <ul className="mt-3 grid gap-3">
+          {report && <ul className="mt-3 grid gap-3">
             {report.files.map((file) => <li key={file.source} className="rounded-xl bg-card-2 p-3">
               <p className="font-medium">{file.source} · {file.status}</p>
               <p className="text-sm text-text-2">{file.rows_loaded} loaded, {file.rows_quarantined} quarantined</p>
               {file.detail && <p className="text-sm text-text-2">{file.detail}</p>}
               {Object.entries(file.reasons).map(([reason, count]) => <p key={reason} className="text-sm">{reason.replaceAll("_", " ")} ({count})</p>)}
             </li>)}
-          </ul>
-          <p className="mt-4 text-sm">{report.quality.coverage.rows} sales rows across {report.quality.coverage.stores} stores and {report.quality.coverage.skus} SKUs.</p>
-          {report.quality.ready_to_train ? (
-            <button type="button" disabled={busy || !!job} onClick={train} className="mt-3 rounded-xl bg-blue-action px-4 py-2 text-white">Train forecast</button>
-          ) : <p className="mt-2 text-sm text-text-2">Add sufficient valid sales history to train a forecast.</p>}
-          {training && <p className="mt-3 text-sm" role="status">{training}</p>}
-          {pollError && <div className="mt-3 text-sm">
-            <p className="text-red" role="alert">Could not check training status. {pollError}</p>
-            <button type="button" className="text-blue underline" onClick={() => setPollError("")}>Retry training status</button>
-          </div>}
+          </ul>}
+          {quality && <p className="mt-4 text-sm">
+            {quality.coverage.rows.toLocaleString()} sales rows across {quality.coverage.stores} stores and {quality.coverage.skus} SKUs.
+            {!!quality.quarantine_rows && ` ${quality.quarantine_rows.toLocaleString()} rows quarantined in this workspace.`}
+          </p>}
         </Card>
       )}
+      {(quality || job) && <Card id="generate-forecast" title="Generate forecast">
+        {quality?.ready_to_train ? <>
+          <p className="mt-2 text-sm text-text-2">Your valid sales history is ready for backtesting. Kairos publishes the forecast once it passes the model checks.</p>
+          <button type="button" disabled={busy || !!job} onClick={() => void train()} className={`mt-4 ${PRIMARY}`}>{personal ? "Generate forecast" : "Train forecast"}</button>
+        </> : <ul className="mt-2 space-y-1 text-sm text-text-2">
+          {(quality?.train_blockers ?? ["Add sufficient valid sales history to train a forecast."]).map((detail) => <li key={detail}>{detail}</li>)}
+        </ul>}
+        {training && <p className="mt-3 text-sm" role="status">{training}</p>}
+        {pollError && <div className="mt-3 text-sm">
+          <p className="text-red" role="alert">Could not check training status. {pollError}</p>
+          <button type="button" className="text-blue-deep underline" onClick={() => setPollError("")}>Retry training status</button>
+        </div>}
+      </Card>}
     </div>
   );
 }

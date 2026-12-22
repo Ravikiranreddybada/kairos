@@ -112,3 +112,106 @@ test("signed-out deep links and data require sign-in", async ({ page }) => {
   const chat = await page.request.post("/v1/agent/chat/stream", { data: { message: "Show today's stock" } });
   expect(chat.status()).toBe(401);
 });
+
+test("a new account imports its own data and can opt into the sample", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  let signedIn = false;
+  let workspaceName: string | null = null;
+  let imported = false;
+  let published = false;
+  const account = {
+    user: { id: "owner", name: "Northwind Owner", email: "owner@example.invalid", emailVerified: true },
+    session: { id: "setup-session", userId: "owner", token: "setup-cookie", expiresAt: "2099-01-01T00:00:00Z" },
+  };
+  await page.route("**/neon-auth/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/sign-in/email")) {
+      signedIn = true;
+      return route.fulfill({ json: account });
+    }
+    if (path.endsWith("/get-session")) return route.fulfill({ json: signedIn ? account : null });
+    if (path.endsWith("/token")) return route.fulfill({ json: { token: "test-onboarding-token" } });
+    return route.abort();
+  });
+  await page.route("**/v1/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const headers = request.headers();
+    const sample = headers["x-kairos-workspace"] === "demo";
+    expect(headers.authorization).toBe("Bearer test-onboarding-token");
+    if (path === "/v1/session") {
+      return route.fulfill({ json: {
+        subject: "owner", tenant: sample ? "sample-demo" : "account-owner",
+        scopes: !sample && workspaceName ? ["admin", "read"] : ["read"],
+        workspace: { name: sample ? null : workspaceName }, demo: sample, sample_available: true,
+      } });
+    }
+    const quality = {
+      ready_to_train: imported, coverage: { rows: imported ? 180 : 0, stores: imported ? 1 : 0, skus: imported ? 1 : 0 },
+      train_blockers: imported ? [] : ["Upload sales.csv."],
+    };
+    if (path === "/v1/workspace") {
+      workspaceName = request.postDataJSON().name;
+      return route.fulfill({ status: 201, json: { name: workspaceName } });
+    }
+    if (path === "/v1/workspace/status") return route.fulfill({ json: { forecast_ready: published, quality, job: null } });
+    if (path === "/v1/admin/ingest/csv") {
+      imported = true;
+      expect(request.postDataJSON().files[0].name).toBe("sales.csv");
+      return route.fulfill({ json: {
+        files: [{ source: "sales.csv", status: "succeeded", rows_loaded: 180, rows_quarantined: 1, reasons: { unknown_store: 1 }, detail: "" }],
+        quality: { ...quality, ready_to_train: true, coverage: { rows: 180, stores: 1, skus: 1 } },
+      } });
+    }
+    if (path === "/v1/admin/train") {
+      expect(imported).toBe(true);
+      return route.fulfill({ status: 202, json: { job_id: "own-forecast" } });
+    }
+    if (path === "/v1/admin/jobs/own-forecast") {
+      published = true;
+      return route.fulfill({ json: { status: "succeeded" } });
+    }
+    expect(sample || published, path).toBe(true);
+    const storeId = sample ? "S01" : "NORTH1";
+    if (path === "/v1/model") return route.fulfill({ json: {
+      run_id: "20261221T000000Z", data: { rows: 180 }, demand_patterns: [{ store_id: storeId, sku_id: sample ? "SKU001" : "DRINK-7", pattern: "smooth" }],
+    } });
+    if (path === "/v1/catalog") return route.fulfill({ json: { stores: [{ store_id: storeId }], skus: [] } });
+    if (path === "/v1/model/health") return route.fulfill({ json: {
+      status: "ok", series_checked: 1, series_drifting: 0, champion_age_days: 0, worst: [],
+    } });
+    if (path === "/v1/forecasts/NORTH1") return route.fulfill({ json: [{
+      store_id: "NORTH1", sku_id: "DRINK-7", total_units: 37,
+      daily: [{ date: "2026-12-22", yhat: 37, lo: 29, hi: 45 }],
+    }] });
+    if (path === "/v1/anomalies") return route.fulfill({ json: { count: 0, anomalies: [] } });
+    if (path === "/v1/decisions/proposals") return route.fulfill({ json: { count: 0, items: [] } });
+    if (path === `/v1/inventory/worklist/${storeId}`) return route.fulfill({ json: {
+      store_id: storeId, items: [], skus_checked: 1, total_at_risk: 0, total_to_order: 0,
+    } });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Explore sample data" })).toBeVisible();
+  await page.getByRole("link", { name: "Sign in to the workspace" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(account.user.email);
+  await page.getByLabel("Password", { exact: true }).fill("correct-test-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Workspace name").fill("Northwind");
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Upload planning data" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
+  await page.getByLabel("Planning CSV files").setInputFiles({ name: "sales.csv", mimeType: "text/csv", buffer: Buffer.from("fixture") });
+  await page.getByRole("button", { name: "Upload and validate" }).click();
+  await expect(page.getByText("180 loaded, 1 quarantined")).toBeVisible();
+  await page.getByRole("button", { name: "Generate forecast" }).click();
+  await expect(page.getByRole("heading", { name: "Forecasts at NORTH1" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /DRINK-7.*37 units/ })).toBeVisible();
+
+  await page.goto("/#/demo");
+  await expect(page.getByText("Sample workspace.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Store S01", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back to my workspace" }).click();
+  await expect(page.getByText("Sample workspace.", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Store NORTH1", exact: true })).toBeVisible();
+});

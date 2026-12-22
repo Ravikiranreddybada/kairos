@@ -47,7 +47,7 @@ The job uses `pg_dump` 16. Raise the image version before the server's major ver
 kairos backup --out /backups/$(date -u +%Y%m%dT%H%M%SZ)
 ```
 
-Copies, for every tenant, the checkpointed warehouse, the ledger and memory (SQLite online backup
+Copies, for every tenant, the workspace name, the checkpointed warehouse, the ledger and memory (SQLite online backup
 API) and the model registry, including its data snapshots. `manifest.json` with sha256 per file is written last, so an
 interrupted backup cannot be restored. Postgres and S3 data are listed under `skipped`.
 

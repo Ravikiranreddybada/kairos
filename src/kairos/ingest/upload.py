@@ -3,6 +3,7 @@ from dataclasses import asdict
 
 from pydantic import BaseModel, Field
 
+from kairos.config import Settings
 from kairos.data.protocol import WarehouseProtocol
 from kairos.ingest.base import SourceRef
 from kairos.ingest.pipeline import ingest
@@ -35,6 +36,6 @@ class BrowserCsv:
         return self.files[ref.name]
 
 
-def load_upload(wh: WarehouseProtocol, upload: CsvUpload, limit: int) -> dict[str, object]:
-    files = ingest(wh, BrowserCsv(upload.files), max_file_bytes=limit)
-    return {"files": [asdict(file) for file in files], "quality": quality_report(wh)}
+def load_upload(wh: WarehouseProtocol, upload: CsvUpload, settings: Settings) -> dict[str, object]:
+    files = ingest(wh, BrowserCsv(upload.files), max_file_bytes=settings.ingest_max_file_bytes)
+    return {"files": [asdict(file) for file in files], "quality": quality_report(wh, settings)}

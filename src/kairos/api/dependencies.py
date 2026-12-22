@@ -94,6 +94,29 @@ def _system_for(request: Request, principal: Principal) -> System:
 
 
 def read_system(request: Request, principal: Principal = Depends(require_api_key)) -> System:
+    if principal.personal_tenant and not (principal.workspace_name or principal.demo):
+        raise HTTPException(403, "Create a workspace to access planning data.")
+    return _system_for(request, principal)
+
+
+def session_system(request: Request, principal: Principal = Depends(require_api_key)) -> System:
+    # A read of the setup screen must not provision a tenant or open its warehouse.
+    if principal.personal_tenant and not (principal.workspace_name or principal.demo):
+        return system(request)
+    return _system_for(request, principal)
+
+
+def require_workspace_account(
+    principal: Principal = Depends(require_api_key),
+) -> Principal:
+    if not principal.personal_tenant or principal.demo:
+        raise HTTPException(403, "A self-service account is required to create a workspace.")
+    return principal
+
+
+def account_system(
+    request: Request, principal: Principal = Depends(require_workspace_account),
+) -> System:
     return _system_for(request, principal)
 
 
@@ -135,6 +158,7 @@ def _idempotent(auth: Callable[..., Principal]) -> Callable[..., Awaitable[Idemp
 
 idempotent_write = _idempotent(require_planner_key)
 idempotent_approval = _idempotent(require_approver_key)
+idempotent_account = _idempotent(require_workspace_account)
 idempotent_admin = _idempotent(require_admin_key)
 
 

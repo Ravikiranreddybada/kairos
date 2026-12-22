@@ -19,7 +19,7 @@ setup:            ## create venv + install everything
 	uv sync --frozen --python 3.12 --extra dev --extra mcp --extra llm --extra prod --extra tune
 
 openapi:          ## refresh committed OpenAPI snapshot
-	$(PY) -c 'import json; from kairos.api.main import app; open("docs/03-system-design/openapi.json", "w").write(json.dumps(app.openapi(), indent=2, sort_keys=True) + "\\n")'
+	$(PY) -c 'import json; from kairos.api.main import app; open("docs/03-system-design/openapi.json", "w").write(json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n")'
 
 seed:             ## generate synthetic data into var/warehouse.duckdb
 	$(BIN)/kairos seed

@@ -204,10 +204,11 @@ class Settings(BaseSettings):
     approver_api_keys: list[str] = Field(default_factory=lambda: ["dev-approver-key"])
     approver_api_keys_file: Path | None = None
     auth_backend: Literal["env", "database"] = "env"
+    demo_data_dir: Path | None = None
     oidc_issuer: str | None = None
     oidc_audience: str | None = None
     oidc_jwks_url: str | None = None
-    # Verified emails that get plan/approve/admin when the token carries no scope claim.
+    # Verified emails that get managed scopes on a tenant-assigned token without a scope claim.
     oidc_admin_emails: list[str] = Field(default_factory=list)
     oidc_signup_url: AnyHttpUrl | None = None
     oidc_password_reset_url: AnyHttpUrl | None = None

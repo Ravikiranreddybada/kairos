@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 //   #/sku/S01/SKU011        one series in depth
 //   #/copilot?q=...         chat, optionally asking q on arrival
 
-export type Page = "overview" | "forecasts" | "inventory" | "decisions" | "copilot" | "sku" | "sign-in" | "upload" | "landing" | "not-found";
+export type Page = "overview" | "forecasts" | "inventory" | "decisions" | "copilot" | "sku" | "sign-in" | "upload" | "demo" | "landing" | "not-found";
 
 export interface Route {
   page: Page;
@@ -17,7 +17,7 @@ export interface Route {
   params: URLSearchParams;
 }
 
-const PAGES: Page[] = ["overview", "forecasts", "inventory", "decisions", "copilot", "sign-in", "upload"];
+const PAGES: Page[] = ["overview", "forecasts", "inventory", "decisions", "copilot", "sign-in", "upload", "demo"];
 
 export function parse(hash: string): Route {
   if (!hash) return { page: "landing", params: new URLSearchParams() };

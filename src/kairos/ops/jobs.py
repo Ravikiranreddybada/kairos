@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -23,11 +24,16 @@ class JobRun:
 class JobStore:
     def __init__(self) -> None:
         self.runs: dict[str, JobRun] = {}
+        self._latest: dict[str, JobRun] = {}
 
     def create(self, tenant_id: str) -> JobRun:
         run = JobRun(uuid.uuid4().hex, tenant_id, created_at=datetime.now(UTC).isoformat())
         self.runs[run.id] = run
+        self._latest[tenant_id] = run
         return run
+
+    def latest(self, tenant_id: str) -> JobRun | None:
+        return self._latest.get(tenant_id)
 
     def get(self, run_id: str) -> JobRun | None:
         return self.runs.get(run_id)
@@ -42,14 +48,27 @@ class InProcessLauncher:
         self._tasks: set[asyncio.Task[None]] = set()  # the loop holds only weak references
 
     def launch(self, run: JobRun, work: Callable[[], Any]) -> None:
+        self._start(run, lambda: asyncio.to_thread(work))
+
+    def track(
+        self, run: JobRun, future: Future[None], cleanup: Callable[[], Awaitable[None]],
+    ) -> None:
+        self._start(run, lambda: asyncio.wrap_future(future), cleanup)
+
+    def _start(
+        self, run: JobRun, work: Callable[[], Awaitable[Any]],
+        cleanup: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
         async def execute() -> None:
             run.status = "running"
             try:
-                await asyncio.to_thread(work)
+                await work()
                 run.status = "succeeded"
             except Exception as exc:
                 run.status, run.error = "failed", str(exc)
             finally:
+                if cleanup is not None:
+                    await cleanup()
                 run.finished_at = datetime.now(UTC).isoformat()
 
         task = asyncio.create_task(execute())

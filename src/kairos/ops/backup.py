@@ -26,6 +26,7 @@ from kairos.config import Settings
 from kairos.data.warehouse import SANDBOX_CONFIG
 from kairos.decisions.ledger import DecisionLedger
 from kairos.tenancy import local_tenants
+from kairos.workspaces import WORKSPACE_NAME_FILE
 
 MANIFEST = "manifest.json"
 VERSION = 1
@@ -102,6 +103,9 @@ def backup(settings: Settings, out: Path) -> dict[str, Any]:
 
     for tenant in local_tenants(root):
         scoped = settings.for_tenant(tenant)
+        workspace_name = scoped.tenant_dir / WORKSPACE_NAME_FILE
+        if workspace_name.is_file():
+            shutil.copyfile(workspace_name, place(workspace_name))
         if scoped.warehouse_backend != "duckdb":
             skipped.add("warehouse (postgres)")
         elif scoped.warehouse_path.exists():

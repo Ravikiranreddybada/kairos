@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from kairos.tenancy import validate_tenant_id
+from kairos.workspaces import ACCOUNT_PREFIX
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,9 @@ class Principal:
     tenant_id: str
     scopes: frozenset[str]
     subject: str
+    personal_tenant: str | None = None
+    workspace_name: str | None = None
+    demo: bool = False
 
 
 @dataclass(frozen=True)
@@ -198,15 +202,20 @@ class JWTVerifier:
             raise ValueError("invalid JWT") from exc
         if claims.get("banned"):
             raise ValueError("account is banned")
-        scopes = frozenset(str(claims.get("scope", "")).split())
-        if "scope" not in claims:
-            # Account providers such as Neon Auth send no scopes: a signed-in user reads,
-            # and only a listed, verified email may write.
-            scopes = frozenset({"read"})
-            email = str(claims.get("email", "")).lower()
-            if claims.get("emailVerified") is True and email in self.admin_emails:
-                scopes |= {"plan", "approve", "admin"}
         subject = str(claims["sub"])
+        scopes = frozenset(str(claims.get("scope", "")).split())
+        personal_tenant = None
+        if "scope" not in claims:
+            scopes = frozenset({"read"})
+            if "tenant_id" not in claims:
+                # Account tokens without an assigned tenant always start in their own workspace.
+                account_id = hashlib.sha256(f"{self.issuer}\0{subject}".encode()).hexdigest()[:48]
+                personal_tenant = f"{ACCOUNT_PREFIX}{account_id}"
+            else:
+                email = str(claims.get("email", "")).lower()
+                if claims.get("emailVerified") is True and email in self.admin_emails:
+                    scopes |= {"plan", "approve", "admin"}
         return Principal(
-            f"oidc:{subject}", str(claims.get("tenant_id", "default")), scopes, subject
+            f"oidc:{subject}", str(claims.get("tenant_id", "default")), scopes, subject,
+            personal_tenant=personal_tenant,
         )

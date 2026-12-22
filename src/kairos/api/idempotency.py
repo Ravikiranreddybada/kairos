@@ -28,6 +28,7 @@ from fastapi.encoders import jsonable_encoder
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
+from kairos.api.executors import Saturated
 from kairos.config import Settings
 from kairos.decisions.ledger import LedgerError
 from kairos.forecasting.service import NotFound, NotReady
@@ -37,7 +38,7 @@ from kairos.tenancy import RequestContext
 log = get_logger(__name__)
 
 # Raised before anything was changed, so a retry may safely run again.
-NO_EFFECT_ERRORS: tuple[type[Exception], ...] = (HTTPException, LedgerError, NotFound, NotReady)
+NO_EFFECT_ERRORS: tuple[type[Exception], ...] = (HTTPException, LedgerError, NotFound, NotReady, Saturated)
 REPLAY_HEADER = "Idempotency-Replayed"
 _MEMORY_MAX_ITEMS = 10_000
 

@@ -24,7 +24,7 @@ row and chart opens the page with the detail behind it:
 Look: the UVentra inventory dashboard reference (`design/references/dashboard/`), tokens in `src/theme.css`
 (shared by every page, light and dark; chat-only surfaces in `src/chat/chat.css` have dark values too). The chat's empty
 state follows the SayHalo reference and its answer view the dark side-panel reference (`design/references/copilot-chat/`),
-both in Kairos colours. Type is Figtree: its zero is narrower than O, so SKU and store codes read correctly. Guests enter with a server-side read credential. Users create an account, log in, continue with Google or reset a password through Neon Auth (`src/auth.ts`, ADR-0041); that session survives a reload. A planner, approver or administrator API key or a workspace OIDC access token still works, and is held only in memory. The Docker/nginx image has no `/neon-auth` route, so accounts work on Vercel and `npm run dev`/`preview`. For local account sign-in the API also needs `KAIROS_OIDC_ISSUER`, `_AUDIENCE` and `_JWKS_URL` (see `.env.example`). The store defaults to S01 and is remembered in `localStorage`.
+both in Kairos colours. Type is Figtree: its zero is narrower than O, so SKU and store codes read correctly. Users create an account, log in, continue with Google or reset a password through Neon Auth (`src/auth.ts`, ADR-0041); that session survives a reload. A planner, approver or administrator API key or a workspace OIDC access token still works, and is held only in memory. The Docker/nginx image has no `/neon-auth` route, so accounts work on Vercel and `npm run dev`/`preview`. For local account sign-in the API also needs `KAIROS_OIDC_ISSUER`, `_AUDIENCE` and `_JWKS_URL` (see `.env.example`). The store defaults to S01 and is remembered in `localStorage`.
 
 ## Run
 
@@ -39,6 +39,16 @@ npm run dev                       # http://localhost:5188
 ```
 
 The dev proxy forwards the caller credential to FastAPI. For local use, sign in with the workspace API key `dev-read-key`.
+
+New accounts name their workspace, upload CSVs and review accepted and quarantined rows. Use the
+downloadable headers for stores, suppliers, SKUs, daily sales and inventory. Inventory is needed for
+reorder recommendations. Submit up to 4 MB per browser upload. Use daily rows for every active
+store and SKU, including zero-sale days, and flag stockouts. The quality screen shows any history
+requirements that still need attention. Generate a forecast after validation and the app opens
+Forecasts once a champion has published.
+
+Explore sample data opens a separate read-only workspace when the API has a sample dataset
+configured. Switch back to return to your own workspace. [Deployment setup](../docs/07-runbooks/deployment.md#public-landing-page-and-private-planning-workspace).
 
 CSV uploads accept store and SKU IDs outside the demo format, such as `NORTH1` and `DRINK-7`.
 When typing IDs in offline Copilot, label them as `store: NORTH1` and `SKU: DRINK-7`.

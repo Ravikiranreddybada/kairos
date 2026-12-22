@@ -1,10 +1,11 @@
 import { Currency } from "./currency";
 import { useCallback, useEffect, useState } from "react";
-import { fetchCatalog, fetchWorklist, signInFromAccount, signOut, type Session } from "./api";
+import { fetchCatalog, fetchWorklist, fetchWorkspaceStatus, signInFromAccount, signOut, switchSample, type Session } from "./api";
 import { CopilotPage } from "./chat/CopilotPage";
 import { Dashboard } from "./dashboard/Dashboard";
 import { fetchChampion, storesOf } from "./dashboard/model";
 import { LandingPage } from "./pages/LandingPage";
+import { WorkspaceSetup } from "./pages/WorkspaceSetup";
 import { UploadPage } from "./pages/UploadPage";
 import { DecisionsPage } from "./pages/DecisionsPage";
 import { ForecastsPage } from "./pages/ForecastsPage";
@@ -34,6 +35,7 @@ const TITLES: Record<string, string> = {
   copilot: "Copilot",
   "sign-in": "Sign in",
   upload: "Upload data",
+  demo: "Sample workspace",
   landing: "Inventory planning",
   "not-found": "Page not found",
 };
@@ -57,7 +59,27 @@ export function App() {
   const landing = route.page === "landing";
   const [restoring, setRestoring] = useState(true);
   const needsSession = workspacePage(route.page);
-  const workspaceReady = needsSession && !!session;
+  const enteringDemo = route.page === "demo";
+  const [switchError, setSwitchError] = useState("");
+  const [switchAttempt, retrySwitch] = useState(0);
+  const privateWorkspace = !!session?.workspace && !session.demo;
+  const needsWorkspace = privateWorkspace && !session?.workspace?.name;
+  const workspaceStatus = useLoad(fetchWorkspaceStatus, [session], privateWorkspace && !needsWorkspace);
+  const workspaceReady = needsSession && !!session && !enteringDemo
+    && (!privateWorkspace || (route.page !== "upload" && Boolean(workspaceStatus.data?.forecast_ready)));
+
+  useEffect(() => {
+    if (!session || !enteringDemo || session.demo) return;
+    const ctrl = new AbortController();
+    setSwitchError("");
+    switchSample(true, ctrl.signal).then((sample) => {
+      setSession(sample);
+      go(hrefFor("overview"));
+    }).catch((error: Error) => {
+      if (!ctrl.signal.aborted) setSwitchError(error.message);
+    });
+    return () => ctrl.abort();
+  }, [session, enteringDemo, switchAttempt]);
 
   // Keep the workspace unmounted until the API accepts the restored session.
   useEffect(() => {
@@ -95,9 +117,10 @@ export function App() {
 
   const model = useLoad((s) => fetchChampion(s), [session], workspaceReady);
   const catalog = useLoad(fetchCatalog, [session], workspaceReady);
-  const stores = catalog.data?.stores.length ? catalog.data.stores.map(({ store_id }) => store_id) : storesOf(model.data);
+  const trainedStores = storesOf(model.data);
+  const stores = trainedStores.length ? trainedStores : (catalog.data?.stores ?? []).map(({ store_id }) => store_id);
   const store = route.store ?? (stores.length && !stores.includes(preferredStore) ? stores[0] : preferredStore);
-  const worklist = useLoad((s) => fetchWorklist(store, s), [store, session], workspaceReady);
+  const worklist = useLoad((s) => fetchWorklist(store, s), [store, session], workspaceReady && stores.length > 0);
   const refreshCatalog = catalog.reload;
   const refreshModel = model.reload;
   const refreshWorklist = worklist.reload;
@@ -145,6 +168,23 @@ export function App() {
     }
   }
 
+  async function leaveSample() {
+    setSwitchError("");
+    try {
+      setSession(await switchSample(false));
+      go(hrefFor("overview"));
+    } catch (err) {
+      setSwitchError((err as Error).message);
+    }
+  }
+
+  const refreshStatus = workspaceStatus.reload;
+  const forecastPublished = useCallback(() => {
+    refreshStatus();
+    refreshWorkspace();
+    go(hrefFor("forecasts"));
+  }, [refreshStatus, refreshWorkspace]);
+
   if (landing) return <LandingPage />;
 
   if (!session && restoring) return <main className="p-6" role="status">Checking your session…</main>;
@@ -165,6 +205,61 @@ export function App() {
     );
   }
 
+  if (enteringDemo && !session?.demo) {
+    return <main className="mx-auto mt-12 max-w-lg rounded-2xl bg-card p-6">
+      <h1 className="text-2xl font-semibold">Sample workspace</h1>
+      {switchError ? <div className="mt-3 space-y-3 text-sm">
+        <p role="alert">{switchError}</p>
+        {session?.sample_available && <button type="button" onClick={() => retrySwitch((n) => n + 1)} className="text-blue-deep underline">Try again</button>}
+        <a href={hrefFor("overview")} className="block text-blue-deep underline">Go to my workspace</a>
+      </div> : <p role="status" className="mt-3">Opening sample data…</p>}
+    </main>;
+  }
+
+  if (needsWorkspace && session) {
+    return <WorkspaceSetup authError={authError} sampleAvailable={session.sample_available} onSignOut={() => void leaveAccount()} onCreated={(user) => {
+      setSession(user);
+      go(hrefFor("upload"));
+    }} />;
+  }
+
+  if (privateWorkspace && !workspaceStatus.data) {
+    return <main className="mx-auto mt-12 max-w-lg rounded-2xl bg-card p-6">
+      <h1 className="text-2xl font-semibold">{session?.workspace?.name}</h1>
+      {workspaceStatus.error ? <>
+        <p role="alert" className="mt-3 text-red">{workspaceStatus.error}</p>
+        <button type="button" onClick={refreshStatus} className="mt-3 text-blue-deep underline">Retry workspace status</button>
+      </> : <p role="status" className="mt-3">Checking your planning data…</p>}
+    </main>;
+  }
+
+  if (privateWorkspace && (route.page === "upload" || !workspaceStatus.data?.forecast_ready)) {
+    return <main className="h-full overflow-y-auto bg-frame px-5 text-text sm:px-10">
+      <div className="mx-auto max-w-4xl">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-line-2 py-5">
+          <span className="font-semibold">{session?.workspace?.name}</span>
+          <nav aria-label="Workspace" className="flex flex-wrap gap-4 text-sm text-blue-deep">
+            {workspaceStatus.data?.forecast_ready && <a className="underline" href={hrefFor("forecasts")}>Forecasts</a>}
+            {session?.sample_available && <a className="underline" href={hrefFor("demo")}>Explore sample data</a>}
+            <button type="button" className="underline" onClick={() => void leaveAccount()}>Sign out</button>
+          </nav>
+        </header>
+        {authError && <p role="alert" className="mb-4 text-sm text-red">{authError}</p>}
+        <UploadPage key={session?.tenant} status={workspaceStatus.data} onDataChanged={refreshWorkspace} onPublished={forecastPublished} />
+      </div>
+    </main>;
+  }
+
+  if (privateWorkspace && workspaceReady && route.page !== "upload" && !model.data) {
+    return <main className="mx-auto mt-12 max-w-lg rounded-2xl bg-card p-6">
+      <h1 className="text-2xl font-semibold">{session?.workspace?.name}</h1>
+      {model.error ? <>
+        <p role="alert" className="mt-3 text-red">{model.error}</p>
+        <button type="button" onClick={refreshModel} className="mt-3 text-blue-deep underline">Retry forecasts</button>
+      </> : <p role="status" className="mt-3">Loading your forecasts…</p>}
+    </main>;
+  }
+
   if (route.page === "not-found") {
     return <main className="mx-auto my-12 max-w-lg rounded-2xl bg-card p-6">
       <h1 className="text-2xl font-semibold">Page not found</h1>
@@ -175,7 +270,7 @@ export function App() {
   let page;
   switch (route.page) {
     case "upload":
-      page = session?.scopes.includes("admin") ? <UploadPage onDataChanged={refreshWorkspace} />
+      page = session?.scopes.includes("admin") ? <UploadPage onDataChanged={refreshWorkspace} onPublished={refreshWorkspace} />
         : <p role="alert" className="p-4">Upload requires workspace admin access.</p>;
       break;
     case "copilot":
@@ -200,7 +295,11 @@ export function App() {
   return (
     <Currency.Provider value={model.data?.currency ?? "USD"}>
       <Shell key={session ? JSON.stringify([session.tenant, session.subject, session.scopes]) : "guest"} page={route.page} store={store} stores={stores} onStore={onStore} model={model.data} alerting={alerting} session={session} onSignOut={() => void leaveAccount()}>
-        {authError && <p role="alert" className="mb-3 text-sm text-red">{authError}</p>}
+        {session?.demo ? <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-blue-soft px-4 py-2 text-sm">
+          <p><strong>Sample workspace.</strong> Forecasts use synthetic retail data.</p>
+          <button type="button" onClick={() => void leaveSample()} className="text-blue-deep underline">Back to my workspace</button>
+        </div> : session?.workspace?.name && <p className="px-4 py-2 text-sm font-medium">{session.workspace.name}</p>}
+        {(authError || switchError) && <p role="alert" className="mb-3 text-sm text-red">{authError || switchError}</p>}
         {page}
       </Shell>
     </Currency.Provider>

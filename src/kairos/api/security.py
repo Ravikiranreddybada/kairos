@@ -10,12 +10,14 @@ import hashlib
 import hmac
 import threading
 import time
+from dataclasses import replace
 from typing import Protocol, runtime_checkable
 
 from fastapi import Header, HTTPException, Request, status
 
 from kairos.api.keystore import Principal
 from kairos.tenancy import DEFAULT_TENANT, InvalidTenant, validate_tenant_id
+from kairos.workspaces import DEMO_TENANT, workspace_name
 
 
 @runtime_checkable
@@ -103,6 +105,18 @@ def _authenticate(
             principal = _env_principal(request, x_api_key)
     if principal is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing or invalid credentials")
+    settings = request.app.state.system.settings
+    if request.headers.get("X-Kairos-Workspace") == "demo":
+        if "read" not in principal.scopes or not getattr(settings, "demo_data_dir", None):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "sample workspace is unavailable")
+        principal = replace(principal, tenant_id=DEMO_TENANT, scopes=frozenset({"read"}), demo=True)
+    elif principal.personal_tenant:
+        tenant = principal.personal_tenant
+        name = workspace_name(settings.for_tenant(tenant).tenant_dir)
+        scopes = frozenset({"read", "admin"}) if name else frozenset({"read"})
+        principal = replace(principal, tenant_id=tenant, scopes=scopes, workspace_name=name)
+    if principal.tenant_id == DEMO_TENANT and not principal.demo:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "select the sample workspace explicitly")
     if required_scope not in principal.scopes:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"{required_scope} scope required")
 

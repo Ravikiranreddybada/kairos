@@ -22,10 +22,8 @@ export function LandingPage() {
           <a href={hrefFor("sign-in", { next: hrefFor("overview") })} className="flex w-fit items-center gap-2 rounded-full bg-blue-action px-5 py-3 text-sm font-medium text-white">
             Sign in to the workspace <ArrowRight size={17} aria-hidden />
           </a>
-          <p className="text-sm text-text-3">The workspace uses synthetic retail data. Sign in to access it. New accounts have read access. Proposing orders, approving orders and uploading data require workspace permissions.</p>
-          <p className="max-w-xl text-sm text-text-2">For a real sales example, download the UK weekly sales sample from the UCI Online Retail dataset (2010–2011).
-            <a href="/data/uci-online-retail-weekly.csv" download className="ml-2 text-blue-deep underline">Download CSV</a>
-          </p>
+          <p className="max-w-xl text-sm text-text-2">Create a private workspace, upload your CSV exports, and review the data before generating forecasts.</p>
+          <a href={hrefFor("demo")} className="w-fit text-sm font-medium text-blue-deep underline">Explore sample data</a>
         </section>
         <section aria-label="Planning features" className="grid gap-4 border-t border-line-2 py-8 sm:grid-cols-3">
           {features.map(({ icon: Icon, title, detail }) => (

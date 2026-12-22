@@ -95,7 +95,7 @@ export function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
   return (
     <div className="mx-auto my-8 max-w-lg">
       <h1 className="mb-4 text-2xl font-semibold">{TEXT[mode].title}</h1>
-      <p className="mb-4 text-sm text-text-2">Sign in to access the workspace. New accounts have read access. Ask your workspace administrator for planner, approver or upload permissions.</p>
+      <p className="mb-4 text-sm text-text-2">Sign in to open your workspace or create one for your planning data.</p>
       <Card id="account" title="Your account">
         {(mode === "signin" || mode === "signup") && (
           <>

@@ -92,3 +92,7 @@ Decision: Yes, with ADR-0031 superseding that part.
 ## Q-15 2026-12-05 Claude Code task P2-03
 Question: Where is drift state kept? The task says `job_runs`, which does not exist.
 Decision: `drift_state.json` in the artifact store; no new table (ADR-0038).
+
+- Account onboarding (ADR-0042) uses one private workspace per self-service account and
+  keeps managed workspace access through keys and scoped tokens. Workspace state uses the
+  existing tenant directory on a durable volume.

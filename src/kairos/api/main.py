@@ -36,6 +36,7 @@ from kairos.api.dependencies import (
     on_query_pool,
     read_system,
     system,
+    tenant_systems,
 )
 from kairos.api.dependencies import (
     admin_system as admin_system,
@@ -72,6 +73,7 @@ from kairos.observability import (
     span,
     trace,
 )
+from kairos.workspaces import DEMO_TENANT
 
 log = get_logger(__name__)
 T = TypeVar("T")
@@ -225,6 +227,7 @@ if _cors_origins:
             "Content-Type",
             "Idempotency-Key",
             "X-API-Key",
+            "X-Kairos-Workspace",
             "X-Trace-Id",
             "traceparent",
         ],
@@ -263,13 +266,16 @@ async def healthz() -> dict[str, str]:
 
 
 @app.get("/readyz", tags=["ops"])
-def readyz(s: System = Depends(system)) -> JSONResponse:
+def readyz(request: Request, s: System = Depends(system)) -> JSONResponse:
     """Ready only when the champion and its manifest are reachable in the artifact store."""
     champion = None
     ok = False
     try:
         registry = s.forecasts.registry
         champion = registry.champion()
+        if champion is None and getattr(s.settings, "demo_data_dir", None):
+            registry = tenant_systems(request.app).get(DEMO_TENANT).forecasts.registry
+            champion = registry.champion()
         ok = champion is not None and registry.store.exists(f"runs/{champion}/manifest.json")
     except Exception:
         log.exception("artifact store unreachable")

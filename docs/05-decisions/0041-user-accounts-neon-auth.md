@@ -1,6 +1,6 @@
 # ADR-0041: User accounts through Neon Auth
 
-Status: Accepted (2026-12-17)
+Status: Accepted (2026-12-17). See [ADR-0042](0042-account-workspaces.md) for workspace provisioning and demo access.
 
 ## Context
 Sign-in only accepted a pasted API key or token. People need to create an account, log in, use Google and reset a
@@ -16,14 +16,14 @@ session. All browser API requests require an explicit credential. Vercel, Vite a
 guest key. The hosted Vercel project defaults to the public Render API origin for production and previews;
 `KAIROS_API_URL` can override that destination.
 
-A token without a `scope` claim gets `read`. `plan`, `approve` and `admin` are added only for an email listed in
-`KAIROS_OIDC_ADMIN_EMAILS` whose token says `emailVerified` (Google sign-in does). Tokens that carry `scope` behave
-as before. Banned accounts are refused.
+A token without a `scope` claim gets `read`. The API can grant managed `plan`, `approve` and `admin`
+scopes when an unscoped token has a `tenant_id`, a verified email and that email is listed in
+`KAIROS_OIDC_ADMIN_EMAILS`. Tokens that carry `scope` use their assigned permissions.
+Banned accounts are refused.
 
 ## Consequences
-- Anyone can register. A new account has read access to the sample workspace after signing in. Each account has its own rate-limit bucket, and the
-  daily LLM budget remains the spend cap.
-- Email sign-ups are not verified, so they never get write access, even with a listed email.
+- Anyone can register and create their private workspace. The sample workspace is an explicit read-only choice after sign-in. Each account has its own rate-limit bucket, and the daily LLM budget remains the spend cap.
+- Managed admin permissions still require a verified address on the configured email list.
 - Google uses Neon's shared development credentials (Neon branding on the consent screen). Before real use, add your
   own Google OAuth client and custom SMTP.
 - The Docker/nginx web image has no `/neon-auth` route: there, sign in with a key or token.

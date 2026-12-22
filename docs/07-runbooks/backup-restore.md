@@ -9,7 +9,7 @@ a P1 incident.
 |---|---|---|---|
 | Decision ledger (Postgres) | 15 min | 1 h | WAL archiving / managed point-in-time recovery (PITR) |
 | Other Postgres data | 15 min | 1 h | Same instance, same PITR |
-| Model registry | 24 h | 1 h | Object-store versioning, or a daily local backup |
+| Model registry | 24 h | 1 h | Postgres backup for hosted private workspaces, object-store versioning, or a daily local backup |
 | Local backends (DuckDB, SQLite, files) | the backup interval | 1 h | `kairos backup` |
 
 The targets need Postgres for the ledger. A local backup needs the DuckDB writer lock, so it

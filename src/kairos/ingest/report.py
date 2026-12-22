@@ -21,7 +21,11 @@ INPUTS = {
 def quality_report(
     warehouse: WarehouseProtocol, settings: Settings | None = None
 ) -> dict[str, Any]:
-    missing = [file for table, file in INPUTS.items() if not warehouse.has_table(table)]
+    missing = [
+        file for table, file in INPUTS.items()
+        if not warehouse.has_table(table)
+        or warehouse.query(f"SELECT 1 FROM {table} LIMIT 1").empty
+    ]
     blockers = [f"Upload {', '.join(missing)}."] if missing else []
     coverage: dict[str, int | str | None] = {"rows": 0, "skus": 0, "stores": 0, "start": None, "end": None}
     contract: dict[str, object] = {"passed": False, "checks": []}

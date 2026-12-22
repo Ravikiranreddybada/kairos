@@ -163,9 +163,11 @@ class ForecastService:
         self._current()
         horizon_days = max(1, min(horizon_days, self.settings.horizon_days))
         rows = self.wh.query(
-            "SELECT sku_id, date, yhat, lo, hi, model, run_id FROM fact_forecast "
-            "WHERE store_id = ? AND sku_id IN (SELECT unnest(?)) "
-            "QUALIFY row_number() OVER (PARTITION BY sku_id ORDER BY date) <= ? "
+            "SELECT sku_id, date, yhat, lo, hi, model, run_id FROM ("
+            "SELECT sku_id, date, yhat, lo, hi, model, run_id, "
+            "row_number() OVER (PARTITION BY sku_id ORDER BY date) AS row_num "
+            "FROM fact_forecast WHERE store_id = ? AND sku_id IN (SELECT unnest(CAST(? AS text[])))"
+            ") AS ranked WHERE row_num <= ? "
             "ORDER BY sku_id, date",
             [store_id, skus, horizon_days],
         )

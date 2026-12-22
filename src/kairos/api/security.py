@@ -112,7 +112,7 @@ def _authenticate(
         principal = replace(principal, tenant_id=DEMO_TENANT, scopes=frozenset({"read"}), demo=True)
     elif principal.personal_tenant:
         tenant = principal.personal_tenant
-        name = workspace_name(settings.for_tenant(tenant).tenant_dir)
+        name = workspace_name(settings.for_tenant(tenant))
         scopes = frozenset({"read", "admin"}) if name else frozenset({"read"})
         principal = replace(principal, tenant_id=tenant, scopes=scopes, workspace_name=name)
     if principal.tenant_id == DEMO_TENANT and not principal.demo:

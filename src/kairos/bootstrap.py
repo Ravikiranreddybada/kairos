@@ -33,7 +33,7 @@ from kairos.observability import get_logger
 from kairos.rag.index import HybridIndex
 from kairos.rag.tree import DocTree
 from kairos.tenancy import DEFAULT_TENANT, validate_tenant_id
-from kairos.workspaces import DEMO_TENANT
+from kairos.workspaces import ACCOUNT_PREFIX, DEMO_TENANT
 
 log = get_logger(__name__)
 
@@ -112,6 +112,10 @@ def _build_memory(settings: Settings) -> MemoryStore:
 
 def build_registry(settings: Settings) -> Registry:
     """The model registry of ``settings.tenant_id``: one champion per tenant."""
+    if settings.tenant_id.startswith(ACCOUNT_PREFIX) and settings.pg_dsn:
+        from kairos.forecasting.pg_store import PgArtifactStore
+
+        return Registry(PgArtifactStore(settings.pg_dsn, settings.tenant_id))
     if settings.artifact_backend == "local":
         return Registry(LocalArtifactStore(settings.registry_dir))
     from kairos.forecasting.s3_store import S3ArtifactStore
@@ -240,6 +244,8 @@ class TenantSystems:
                     raise TooManyTenants(f"tenant limit of {self.base.settings.max_tenants} reached")
                 settings = self.base.settings.for_tenant(tenant_id)
                 warehouse = None
+                if tenant_id.startswith(ACCOUNT_PREFIX) and settings.pg_dsn:
+                    settings = settings.model_copy(update={"warehouse_backend": "postgres"})
                 if tenant_id == DEMO_TENANT and settings.demo_data_dir:
                     settings = settings.model_copy(update={
                         "data_dir": settings.demo_data_dir,

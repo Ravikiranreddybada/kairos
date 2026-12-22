@@ -120,12 +120,14 @@ Existing managed credentials keep their tenant and scopes. Planners need `read` 
 approvers need `read` and `approve`. A self-service owner can import and train their tenant. Docker
 and Vite forward the caller credential, so sign in with a workspace key for local use.
 
-For customer onboarding, put `KAIROS_DATA_DIR` on durable storage. Account workspace names and
-local model artifacts live there, along with the DuckDB warehouse when that backend is selected.
-Use a single API process with a local volume. The current free Render demo has an ephemeral
-filesystem and should not accept customer imports until it has durable storage. Training jobs are
-process-local. After a restart, the upload screen reloads stored validation and forecast status
-and can launch another run if an unfinished run did not publish.
+Hosted private workspaces use the existing Neon Postgres database for workspace names, CSV data,
+quarantine, forecast rows, and model artifacts. Apply migration `0011_account_workspaces` using
+the direct owner connection before deploying. Configure the pooled application DSN with a role
+subject to forced row-level security. See [tenant database roles](tenancy.md). A deployment
+without a DSN uses file-backed workspaces and needs a persistent `KAIROS_DATA_DIR` and one API
+process. Training jobs run inside the API process. After a restart the upload screen reloads the
+stored validation and forecast status. Users can start another run if the interrupted run did
+not publish.
 
 The optional sample dataset lives in `KAIROS_DEMO_DATA_DIR/tenants/sample-demo`. The Docker demo
 image provides it outside the writable data directory. For a local sample, seed and train with

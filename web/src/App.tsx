@@ -49,6 +49,7 @@ function workspacePage(page: string) {
 function afterSignIn(user: Session) {
   const next = parse(window.location.hash).params.get("next");
   if (next?.startsWith("#/") && workspacePage(parse(next).page)) return next;
+  if (user.workspace) return hrefFor("forecasts");
   return hrefFor(user.scopes.some((scope) => ["plan", "approve", "admin"].includes(scope)) ? "decisions" : "overview");
 }
 
@@ -319,7 +320,10 @@ export function App({ recovery }: { recovery?: { token: string | null } }) {
         {session?.demo ? <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-blue-soft px-4 py-2 text-sm">
           <p><strong>Sample workspace.</strong> Forecasts use synthetic retail data.</p>
           <button type="button" onClick={() => void leaveSample()} className="text-blue-deep underline">Back to my workspace</button>
-        </div> : session?.workspace?.name && <p className="px-4 py-2 text-sm font-medium">{session.workspace.name}</p>}
+        </div> : session?.workspace?.name && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+          <p className="font-medium">{session.workspace.name}</p>
+          {session.sample_available && <a href={hrefFor("sample")} className="text-blue-deep underline">Explore sample data</a>}
+        </div>}
         {(authError || switchError) && <p role="alert" className="mb-3 text-sm text-red">{authError || switchError}</p>}
         {page}
       </Shell>

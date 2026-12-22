@@ -16,6 +16,7 @@ import io
 import json
 import platform
 import subprocess
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -329,8 +330,10 @@ def train(
     passed = all(g.passed for g in gates)
     promoted = bool(promote and passed)
     if promoted:
-        registry.promote(run_id, reason="; ".join(g.detail for g in gates))
-        _publish(wh, bottom, coherent.assign(run_id=run_id))
+        publication = getattr(registry.store, "publication", nullcontext)
+        with publication():
+            registry.promote(run_id, reason="; ".join(g.detail for g in gates))
+            _publish(wh, bottom, coherent.assign(run_id=run_id))
     log.info(
         "training finished",
         fields={"run_id": run_id, "promoted": promoted, "spec": spec, "wape": metrics["wape"]},
@@ -387,15 +390,17 @@ def rollback(wh: WarehouseProtocol, settings: Settings, registry: Registry | Non
     """
     registry = registry or Registry(settings.registry_dir)
     current = registry.champion()
-    previous = registry.rollback()
-    try:
-        publish_run(wh, registry, previous)
-    except FileNotFoundError:
-        if current:
-            registry.promote(
-                current, reason="rollback aborted: previous run has no forecast snapshot"
-            )
-        raise
+    publication = getattr(registry.store, "publication", None)
+    with publication() if publication else nullcontext():
+        previous = registry.rollback()
+        try:
+            publish_run(wh, registry, previous)
+        except FileNotFoundError:
+            if current and publication is None:
+                registry.promote(
+                    current, reason="rollback aborted: previous run has no forecast snapshot"
+                )
+            raise
     log.info("rolled back", fields={"from": current, "to": previous})
     return previous
 

@@ -11,6 +11,7 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from psycopg import Connection
@@ -22,6 +23,9 @@ from kairos.tenancy import DEFAULT_TENANT
 POOL_MAX_SIZE = 24
 _pools: dict[str, tuple[ConnectionPool, int]] = {}
 _lock = threading.Lock()
+_publication: ContextVar[tuple[ConnectionPool, str, Connection[Any]] | None] = ContextVar(
+    "forecast_publication", default=None,
+)
 
 
 def normalize_dsn(value: str) -> str:
@@ -59,15 +63,33 @@ def tenant_transaction(
     *,
     row_factory: Any = tuple_row,
     isolation: str | None = None,
+    share_connection: bool = False,
 ) -> Iterator[Connection[Any]]:
     """A transaction whose rows are limited to ``tenant_id`` by row-level security."""
+    publication = _publication.get()
+    if publication is not None and publication[:2] == (pool, tenant_id):
+        conn = publication[2]
+        previous = conn.row_factory
+        conn.row_factory = row_factory
+        try:
+            yield conn
+        finally:
+            conn.row_factory = previous
+        return
     with pool.connection() as conn:
         conn.row_factory = row_factory  # set every time: pooled connections keep the last one
         with conn.transaction():
             if isolation == "read committed":
                 conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             conn.execute("SELECT set_config('kairos.tenant_id', %s, true)", [tenant_id])
-            yield conn
+            if share_connection:
+                token = _publication.set((pool, tenant_id, conn))
+                try:
+                    yield conn
+                finally:
+                    _publication.reset(token)
+            else:
+                yield conn
 
 
 def bypasses_rls(pool: ConnectionPool) -> bool:

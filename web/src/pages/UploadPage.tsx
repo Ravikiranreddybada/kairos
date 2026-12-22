@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { fetchTrainingJob, startTraining, uploadCsv, type UploadReport, type WorkspaceStatus } from "../api";
+import { ApiError, fetchTrainingJob, startTraining, uploadCsv, type UploadReport, type WorkspaceStatus } from "../api";
 import { Card } from "../dashboard/Card";
 
 const PRIMARY = "rounded-xl bg-blue-action px-4 py-2 font-medium text-white disabled:opacity-60";
@@ -47,6 +47,12 @@ export function UploadPage({ status, onDataChanged, onPublished }: {
         setJob("");
       } catch (err) {
         if (ctrl.signal.aborted) return;
+        if (err instanceof ApiError && err.status === 404) {
+          setJob("");
+          setTraining("");
+          setError("This training job is no longer available. Your uploads are saved. You can generate a forecast again.");
+          return;
+        }
         setPollError((err as Error).message);
       }
     }

@@ -96,3 +96,5 @@ Decision: `drift_state.json` in the artifact store; no new table (ADR-0038).
 - Account onboarding (ADR-0042) uses one private workspace per self-service account and
   keeps managed workspace access through keys and scoped tokens. Workspace state uses the
   existing tenant directory on a durable volume.
+
+- **Hosted workspace storage**. Use the existing Neon database for private workspace names, warehouse rows and registry objects, with forced tenant RLS. [ADR-0043](../05-decisions/0043-durable-private-workspaces.md).

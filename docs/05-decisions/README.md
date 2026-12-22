@@ -46,5 +46,5 @@ An ADR is never edited after acceptance; a new ADR supersedes it.
 | [0039](0039-gemini-provider.md) | Gemini as a second real-model provider | Accepted |
 | [0040](0040-planner-scopes-and-workflow.md) | Application permissions, order tracking and persisted settings | Accepted |
 | [0041](0041-user-accounts-neon-auth.md) | User accounts through Neon Auth | Accepted |
-
-- [0042 – Private account workspaces and sample data](0042-account-workspaces.md)
+| [0042](0042-account-workspaces.md) | Private account workspaces and sample data | Accepted |
+| [0043](0043-durable-private-workspaces.md) | Durable private workspaces on hosted Kairos | Accepted |

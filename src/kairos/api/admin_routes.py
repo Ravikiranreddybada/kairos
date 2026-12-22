@@ -50,7 +50,7 @@ async def provision_workspace(
     call: IdempotentCall = Depends(idempotent_account),
 ) -> Any:
     def operation() -> dict[str, str]:
-        return {"name": create_workspace(s.settings.tenant_dir, req.name)}
+        return {"name": create_workspace(s.settings, req.name)}
 
     return await on_query_pool(request, call.execute, operation, 201)
 

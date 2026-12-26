@@ -68,7 +68,7 @@ jobs:
           kairos seed
           kairos train
           kairos eval --gate --out var/eval_report.json
-      - uses: actions/upload-artifact@v6 # major version
+      - uses: actions/upload-artifact@v7 # major version
         if: always()
         with: { name: eval-report, path: var/eval_report.json }
 
@@ -103,7 +103,7 @@ jobs:
           npm audit --audit-level=high
           npx playwright install --with-deps ${{ matrix.browser }}
           npm test -- --project=${{ matrix.browser }}
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: browser-results-${{ matrix.browser }}
@@ -130,7 +130,7 @@ jobs:
       - run: uv lock --check
       - run: uv sync --frozen --extra llm
       - run: .venv/bin/kairos seed && .venv/bin/kairos train && .venv/bin/kairos eval --gate --require-real --out var/eval_report.json
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always() && env.KAIROS_ANTHROPIC_API_KEY != ''
         with: { name: nightly-eval, path: var/eval_report.json }
 

@@ -22,7 +22,7 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5 # major version
+      - uses: actions/checkout@v7 # major version
         with: { fetch-depth: 0 } # gitleaks scans the whole pushed range
       - name: Scan tracked files for secrets
         uses: gitleaks/gitleaks-action@v2
@@ -84,7 +84,7 @@ jobs:
       OMP_NUM_THREADS: "4"
       OPENBLAS_NUM_THREADS: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v6
@@ -123,7 +123,7 @@ jobs:
         run: |
           echo "::error::Set the ANTHROPIC_API_KEY Actions secret to run the real-model evaluation."
           exit 1
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install uv==0.13.10
@@ -138,7 +138,7 @@ jobs:
     needs: [quality, web]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5 # major version
+      - uses: actions/checkout@v7 # major version
       - uses: docker/setup-buildx-action@v3 # major version
       - uses: docker/build-push-action@v6 # major version
         with: { context: ., target: runtime, push: false, load: true, tags: "kairos:ci", cache-from: type=gha, cache-to: "type=gha,mode=max" }
@@ -161,7 +161,7 @@ jobs:
       image: ${{ steps.image.outputs.name }}
       digest: ${{ steps.build.outputs.digest }}
     steps:
-      - uses: actions/checkout@v5 # major version
+      - uses: actions/checkout@v7 # major version
       - name: Compute image name
         id: image
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
@@ -210,7 +210,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5 # major version
+      - uses: actions/checkout@v7 # major version
       - name: Deploy published digest
         env:
           KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
